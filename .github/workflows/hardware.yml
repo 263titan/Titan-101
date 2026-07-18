@@ -1,0 +1,49 @@
+name: Hardware Lab Tests
+
+on:
+  schedule:
+    - cron: '0 22 * * 0'   # 22:00 UTC every Sunday
+  workflow_dispatch:
+    inputs:
+      device:
+        description: 'Specific device to test (leave empty for all)'
+        required: false
+        default: ''
+
+jobs:
+  hardware-tests:
+    name: Hardware-in-Loop Tests
+    runs-on: self-hosted   # Must use hardware lab runner
+    environment: hardware-lab
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'yarn'
+
+      - run: yarn install --frozen-lockfile
+
+      - name: Build DeviceSync + TruePath
+        run: |
+          yarn nx build devicesync
+          yarn nx build truepath
+          cargo build --release --workspace -p truepath-engine
+        working-directory: ${{ github.workspace }}
+
+      - name: Run hardware tests
+        env:
+          TITAN_LAB: 'true'
+          TITAN_LAB_HOST: ${{ vars.TITAN_LAB_HOST }}
+          TITAN_DEVICE_FILTER: ${{ inputs.device }}
+        run: yarn nx run tests-hardware:test
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hardware-test-results
+          path: tests/hardware/results/
+          retention-days: 90

@@ -1,0 +1,21 @@
+[package]
+name = "titanboolean"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Titan boolean path operations engine"
+license.workspace = true
+
+[lib]
+name = "titanboolean"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+criterion.workspace = true
+
+[lints]
+workspace = true

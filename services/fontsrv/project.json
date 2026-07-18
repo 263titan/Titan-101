@@ -1,0 +1,12 @@
+{
+  "name": "fontsrv",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "services/fontsrv/src",
+  "projectType": "application",
+  "tags": ["scope:service", "type:node"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/services/fontsrv", "main": "services/fontsrv/src/index.ts", "tsConfig": "services/fontsrv/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "services/fontsrv/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

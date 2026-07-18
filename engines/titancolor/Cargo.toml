@@ -1,0 +1,21 @@
+[package]
+name = "titancolor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Titan color management engine"
+license.workspace = true
+
+[lib]
+name = "titancolor"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+criterion.workspace = true
+
+[lints]
+workspace = true

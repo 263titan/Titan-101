@@ -1,0 +1,12 @@
+{
+  "name": "appearance-authority",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "authorities/appearance-authority/src",
+  "projectType": "library",
+  "tags": ["scope:authority", "type:node"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/authorities/appearance-authority", "main": "authorities/appearance-authority/src/index.ts", "tsConfig": "authorities/appearance-authority/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "authorities/appearance-authority/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

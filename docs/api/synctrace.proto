@@ -1,0 +1,28 @@
+syntax = "proto3";
+package titan.synctrace.v1;
+
+service SyncTrace {
+  rpc LogEntry    (LogEntryRequest)  returns (LogEntryResponse);
+  rpc LogBatch    (LogBatchRequest)  returns (LogBatchResponse);
+  rpc QueryLogs   (QueryLogsRequest) returns (QueryLogsResponse);
+  rpc StreamLogs  (StreamLogsRequest) returns (stream LogEntryMessage);
+  rpc RecordMetric(MetricRequest)    returns (MetricResponse);
+}
+
+message LogEntryRequest {
+  string level     = 1;
+  string message   = 2;
+  string service   = 3;
+  string timestamp = 4;
+  string context   = 5;
+  string error     = 6;
+}
+message LogEntryResponse  { bool success = 1; }
+message LogBatchRequest   { repeated LogEntryRequest entries = 1; }
+message LogBatchResponse  { int32 accepted = 1; }
+message QueryLogsRequest  { string service = 1; string level = 2; string since = 3; string until = 4; string search = 5; int32 limit = 6; int32 offset = 7; }
+message QueryLogsResponse { repeated LogEntryMessage entries = 1; int32 total = 2; }
+message StreamLogsRequest { string service = 1; string level = 2; int32 tail_lines = 3; }
+message LogEntryMessage   { string id = 1; string level = 2; string message = 3; string service = 4; string timestamp = 5; string context = 6; string error = 7; }
+message MetricRequest     { string name = 1; double value = 2; string labels = 3; }
+message MetricResponse    { bool success = 1; }

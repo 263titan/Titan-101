@@ -1,0 +1,12 @@
+{
+  "name": "titanflow",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "services/titanflow/src",
+  "projectType": "application",
+  "tags": ["scope:service", "type:node"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/services/titanflow", "main": "services/titanflow/src/index.ts", "tsConfig": "services/titanflow/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "services/titanflow/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

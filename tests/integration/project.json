@@ -1,0 +1,13 @@
+{
+  "name": "tests-integration",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "tests/integration",
+  "projectType": "application",
+  "tags": ["scope:tests", "type:integration"],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": { "command": "jest --config jest.config.ts", "cwd": "tests/integration" }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "titan-launcher",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/titan-launcher/src",
+  "projectType": "application",
+  "tags": ["scope:app", "type:electron"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/apps/titan-launcher", "main": "apps/titan-launcher/src/index.ts", "tsConfig": "apps/titan-launcher/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "apps/titan-launcher/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

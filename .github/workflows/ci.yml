@@ -1,0 +1,153 @@
+# Titan CI — Affected Build and Test
+# Runs on every push. Only rebuilds and retests affected projects.
+
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [develop, main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── Setup ─────────────────────────────────────────────────────────────────
+  setup:
+    name: Install Dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history needed for nx affected
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Nx
+        uses: actions/cache@v4
+        with:
+          path: .nx/cache
+          key: nx-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            nx-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}-
+
+  # ── Detect Affected ───────────────────────────────────────────────────────
+  affected:
+    name: Detect Affected Projects
+    runs-on: ubuntu-latest
+    needs: setup
+    outputs:
+      ts-projects: ${{ steps.affected.outputs.ts }}
+      rust-projects: ${{ steps.affected.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: affected
+        run: |
+          echo "ts=$(pnpm nx affected:apps --base=origin/develop --plain | tr '\n' ',')" >> $GITHUB_OUTPUT
+          echo "rust=$(pnpm nx affected --target=build --base=origin/develop --plain | grep -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor)' | tr '\n' ',')" >> $GITHUB_OUTPUT
+
+  # ── TypeScript Build ──────────────────────────────────────────────────────
+  build-ts:
+    name: Build (TypeScript)
+    runs-on: ubuntu-latest
+    needs: affected
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm nx affected --target=build --base=origin/develop --parallel=4
+
+  # ── Rust Engine Build ─────────────────────────────────────────────────────
+  build-rust:
+    name: Build (Rust Engines)
+    runs-on: ubuntu-latest
+    needs: affected
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          pnpm nx affected --target=build --base=origin/develop \
+            --projects=titangeometry,titanboolean,titanoffset,titancolor,truepath-engine,plotvision-engine
+
+  # ── Unit Tests ────────────────────────────────────────────────────────────
+  test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    needs: [build-ts, build-rust]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm nx affected --target=test --base=origin/develop --parallel=4 --coverage
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  # ── Lint & Type Check ─────────────────────────────────────────────────────
+  quality:
+    name: Lint & Type Check
+    runs-on: ubuntu-latest
+    needs: setup
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm nx affected --target=lint --base=origin/develop --parallel=4
+      - run: pnpm nx affected --target=typecheck --base=origin/develop --parallel=4
+      - run: cargo fmt --check --manifest-path engines/titangeometry/Cargo.toml
+      - run: cargo clippy --manifest-path engines/titangeometry/Cargo.toml -- -D warnings

@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = [
+  "engines/titangeometry",
+  "engines/titanboolean",
+  "engines/titanoffset",
+  "engines/titancolor",
+  "engines/truepath-engine",
+  "engines/plotvision-engine",
+  "engines/nest-engine",
+  "engines/titan-engine-bridge",
+  "engines/titankernel",
+  "engines/colorvision-server",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "UNLICENSED"
+rust-version = "1.85"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+rayon = "1.10"
+proptest = "1"
+criterion = { version = "0.5", features = ["html_reports"] }
+tonic = "0.13"
+prost = "0.13"
+tokio = { version = "1", features = ["full"] }
+
+[workspace.lints.rust]
+unused_must_use = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "allow", priority = -1 }
+nursery = { level = "allow", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_const_for_fn = "allow"
+cast_possible_truncation = "allow"
+suboptimal_flops = "allow"

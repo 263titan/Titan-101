@@ -1,0 +1,3 @@
+add_executable(titanrippen_tests test_rip_engine.cpp)
+target_link_libraries(titanrippen_tests PRIVATE titanrippen)
+add_test(NAME titanrippen_tests COMMAND titanrippen_tests)

@@ -1,0 +1,21 @@
+[package]
+name = "plotvision-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Titan computer vision engine for mark detection and contour tracing"
+license.workspace = true
+
+[lib]
+name = "plotvision_engine"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+criterion.workspace = true
+
+[lints]
+workspace = true

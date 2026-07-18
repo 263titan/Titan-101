@@ -1,0 +1,106 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Titan Production Suite — Docker Compose (Development)
+# Runs TitanDaemon + all gRPC services + supporting infrastructure.
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  # ── TitanDaemon (main orchestrator) ──────────────────────────────────────
+  titandaemon:
+    build:
+      context: ../..
+      dockerfile: services/titandaemon/Dockerfile.dev
+    ports:
+      - "50070:50070"
+    volumes:
+      - ../../:/app
+      - titan-spool:/var/titan/spool
+      - titan-hotfolder:/var/titan/hotfolder
+    environment:
+      - NODE_ENV=development
+      - TITAN_DAEMON_PORT=50070
+      - TITAN_SPOOL_DIR=/var/titan/spool
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(50070,'127.0.0.1',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      - synctrace
+
+  # ── gRPC Services ────────────────────────────────────────────────────────
+
+  synctrace:
+    build:
+      context: ../..
+      dockerfile: services/titandaemon/Dockerfile.dev
+    command: ["npx", "tsx", "services/synctrace/src/index.ts"]
+    ports:
+      - "50071:50070"
+    volumes:
+      - ../../:/app
+
+  truepath:
+    build:
+      context: ../..
+      dockerfile: services/titandaemon/Dockerfile.dev
+    command: ["npx", "tsx", "services/truepath/src/index.ts"]
+    ports:
+      - "50053:50053"
+    volumes:
+      - ../../:/app
+
+  plotvision:
+    build:
+      context: ../..
+      dockerfile: services/titandaemon/Dockerfile.dev
+    command: ["npx", "tsx", "services/plotvision/src/index.ts"]
+    ports:
+      - "50054:50054"
+    volumes:
+      - ../../:/app
+
+  colorvision:
+    build:
+      context: ../..
+      dockerfile: services/titandaemon/Dockerfile.dev
+    command: ["npx", "tsx", "services/colorvision/src/index.ts"]
+    ports:
+      - "50055:50055"
+    volumes:
+      - ../../:/app
+
+  fontsrv:
+    build:
+      context: ../..
+      dockerfile: services/titandaemon/Dockerfile.dev
+    command: ["npx", "tsx", "services/fontsrv/src/index.ts"]
+    ports:
+      - "50056:50056"
+    volumes:
+      - ../../:/app
+
+  production-intel:
+    build:
+      context: ../..
+      dockerfile: services/titandaemon/Dockerfile.dev
+    command: ["npx", "tsx", "services/production-intel/src/index.ts"]
+    ports:
+      - "50057:50057"
+    volumes:
+      - ../../:/app
+
+  updater:
+    build:
+      context: ../..
+      dockerfile: services/titandaemon/Dockerfile.dev
+    command: ["npx", "tsx", "services/updater/src/index.ts"]
+    ports:
+      - "50080:50080"
+    volumes:
+      - ../../:/app
+
+volumes:
+  titan-spool:
+  titan-hotfolder:

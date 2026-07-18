@@ -1,0 +1,12 @@
+{
+  "name": "production-intel",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "services/production-intel/src",
+  "projectType": "application",
+  "tags": ["scope:service", "type:node"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/services/production-intel", "main": "services/production-intel/src/index.ts", "tsConfig": "services/production-intel/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "services/production-intel/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "tests-e2e",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "tests/e2e",
+  "projectType": "application",
+  "tags": ["scope:tests", "type:e2e"],
+  "targets": {
+    "cypress": { "executor": "nx:run-commands", "options": { "command": "cypress run", "cwd": "tests/e2e" } }
+  }
+}

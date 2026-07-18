@@ -1,0 +1,27 @@
+[package]
+name = "colorvision-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "High-performance Rust gRPC color vision microservice"
+license.workspace = true
+
+[[bin]]
+name = "colorvision-server"
+path = "src/main.rs"
+
+[dependencies]
+tonic = "0.13"
+prost = "0.13"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Titan engine dependencies
+titancolor = { path = "../titancolor" }
+
+[build-dependencies]
+tonic-build = "0.13"
+
+[lints]
+workspace = true

@@ -1,0 +1,12 @@
+{
+  "name": "colorvision",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "services/colorvision/src",
+  "projectType": "application",
+  "tags": ["scope:service", "type:node"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/services/colorvision", "main": "services/colorvision/src/index.ts", "tsConfig": "services/colorvision/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "services/colorvision/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

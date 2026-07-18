@@ -1,0 +1,12 @@
+{
+  "name": "database",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/database/src",
+  "projectType": "library",
+  "tags": ["scope:lib", "type:node"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/libs/database", "main": "libs/database/src/index.ts", "tsConfig": "libs/database/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "libs/database/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

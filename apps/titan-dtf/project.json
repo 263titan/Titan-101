@@ -1,0 +1,29 @@
+{
+  "name": "titan-dtf",
+  "sourceRoot": "apps/titan-dtf/src",
+  "projectType": "application",
+  "tags": ["scope:app", "type:electron", "layer:ui"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx electron-vite build",
+        "cwd": "apps/titan-dtf"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx vitest run",
+        "cwd": "apps/titan-dtf"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx eslint src/",
+        "cwd": "apps/titan-dtf"
+      }
+    }
+  }
+}

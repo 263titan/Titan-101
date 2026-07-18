@@ -1,0 +1,13 @@
+{
+  "name": "@titan/plotvision",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "dependencies": {
+    "@grpc/grpc-js": "^1.12.0",
+    "@titan/common": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}

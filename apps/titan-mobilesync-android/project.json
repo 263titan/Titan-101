@@ -1,0 +1,12 @@
+{
+  "name": "titan-mobilesync-android",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/titan-mobilesync-android/src",
+  "projectType": "application",
+  "tags": ["scope:app", "type:react-native"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/apps/titan-mobilesync-android", "main": "apps/titan-mobilesync-android/src/index.ts", "tsConfig": "apps/titan-mobilesync-android/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "apps/titan-mobilesync-android/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

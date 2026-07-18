@@ -1,0 +1,30 @@
+{
+  "name": "titan-printsync",
+  "sourceRoot": "apps/titan-printsync/src",
+  "projectType": "application",
+  "tags": ["scope:app", "type:electron", "layer:ui"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx electron-vite build",
+        "cwd": "apps/titan-printsync"
+      },
+      "dependsOn": ["titancolor:build", "plotvision-engine:build", "titankernel:build"]
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx vitest run",
+        "cwd": "apps/titan-printsync"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx eslint src/",
+        "cwd": "apps/titan-printsync"
+      }
+    }
+  }
+}

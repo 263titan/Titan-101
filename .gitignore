@@ -1,0 +1,68 @@
+# Dependencies
+node_modules/
+.yarn/cache
+.yarn/install-state.gz
+.pnp.*
+
+# Build outputs
+dist/
+build/
+out/
+*.tsbuildinfo
+.nx/cache
+
+# Rust
+target/
+
+# C++
+*.o
+*.obj
+cmake-build-*/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+coverage/
+cypress/videos/
+cypress/screenshots/
+
+# Dev logs
+*.log
+plotsync-dev.log
+plotsync-dev2.log
+launcher-dev.log
+pnpm-install.log
+pnpm-install-err.log
+
+# Nx
+.nx/cache
+.nx/workspace-data
+
+# Temporary
+tmp/
+dep-graph.json
+
+# Certificates (dev only — production keys never committed)
+*.pem
+*.pfx
+*.p12
+!docs/**/*.pem.example

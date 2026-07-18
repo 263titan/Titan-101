@@ -1,0 +1,11 @@
+node_modules/
+dist/
+target/
+*.node
+*.dll
+*.so
+*.dylib
+.env
+*.log
+.turbo/
+.nx/

@@ -1,0 +1,22 @@
+syntax = "proto3";
+package titan.cert.v1;
+
+service CertAuthority {
+  rpc IssueLicense    (IssueLicenseRequest)    returns (IssueLicenseResponse);
+  rpc ValidateLicense (ValidateLicenseRequest) returns (ValidateLicenseResponse);
+  rpc RevokeLicense   (RevokeLicenseRequest)   returns (RevokeLicenseResponse);
+  rpc ReleaseSeat     (ReleaseSeatRequest)     returns (ReleaseSeatResponse);
+  rpc GetPublicKey    (GetPublicKeyRequest)    returns (GetPublicKeyResponse);
+}
+
+message IssueLicenseRequest  { string type = 1; int32 seats = 2; repeated string features = 3; int32 ttl_days = 4; string machine_id = 5; }
+message IssueLicenseResponse { string token = 1; string license_id = 2; string expires_at = 3; }
+message ValidateLicenseRequest  { string token = 1; string machine_id = 2; }
+message ValidateLicenseResponse { bool valid = 1; string reason = 2; VerifiedLicense license = 3; }
+message VerifiedLicense { string license_id = 1; string license_type = 2; int32 seats = 3; repeated string features = 4; string expires_at = 5; string issued_at = 6; string machine_id = 7; }
+message RevokeLicenseRequest  { string license_id = 1; string reason = 2; }
+message RevokeLicenseResponse { bool success = 1; }
+message ReleaseSeatRequest  { string license_id = 1; string machine_id = 2; }
+message ReleaseSeatResponse { bool success = 1; }
+message GetPublicKeyRequest  {}
+message GetPublicKeyResponse { string public_key = 1; }

@@ -1,0 +1,12 @@
+{
+  "name": "driver-authority",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "authorities/driver-authority/src",
+  "projectType": "library",
+  "tags": ["scope:authority", "type:node"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/authorities/driver-authority", "main": "authorities/driver-authority/src/index.ts", "tsConfig": "authorities/driver-authority/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "authorities/driver-authority/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

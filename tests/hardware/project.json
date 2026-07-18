@@ -1,0 +1,13 @@
+{
+  "name": "tests-hardware",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "tests/hardware",
+  "projectType": "application",
+  "tags": ["scope:tests", "type:hardware"],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": { "command": "jest --config jest.config.ts", "cwd": "tests/hardware" }
+    }
+  }
+}

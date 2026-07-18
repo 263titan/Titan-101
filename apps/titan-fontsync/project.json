@@ -1,0 +1,12 @@
+{
+  "name": "titan-fontsync",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/titan-fontsync/src",
+  "projectType": "application",
+  "tags": ["scope:app", "type:electron"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/apps/titan-fontsync", "main": "apps/titan-fontsync/src/index.ts", "tsConfig": "apps/titan-fontsync/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "apps/titan-fontsync/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

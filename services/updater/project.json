@@ -1,0 +1,12 @@
+{
+  "name": "updater",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "services/updater/src",
+  "projectType": "application",
+  "tags": ["scope:service", "type:node"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/services/updater", "main": "services/updater/src/index.ts", "tsConfig": "services/updater/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "services/updater/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

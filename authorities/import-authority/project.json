@@ -1,0 +1,12 @@
+{
+  "name": "import-authority",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "authorities/import-authority/src",
+  "projectType": "library",
+  "tags": ["scope:authority", "type:node"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/authorities/import-authority", "main": "authorities/import-authority/src/index.ts", "tsConfig": "authorities/import-authority/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "authorities/import-authority/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

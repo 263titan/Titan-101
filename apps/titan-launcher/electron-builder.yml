@@ -1,0 +1,42 @@
+appId: com.titan-suite.launcher
+productName: Titan Launcher
+copyright: Copyright © 2024 Titan Production Suite
+
+directories:
+  output: dist/installers
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  signingHashAlgorithms: [sha256]
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  installerIcon: assets/icon.ico
+
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  hardenedRuntime: true
+  entitlements: assets/entitlements.plist
+  entitlementsInherit: assets/entitlements.plist
+  gatekeeperAssess: false
+
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+  category: Office
+
+protocols:
+  name: Titan URL Protocol
+  schemes: [titan]
+
+publish:
+  provider: generic
+  url: ${TITAN_UPDATE_URL}

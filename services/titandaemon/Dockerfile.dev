@@ -1,0 +1,43 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# TitanDaemon — Development Dockerfile
+# Full dev environment with hot-reload, debug tools, and all engines.
+# ─────────────────────────────────────────────────────────────────────────────
+FROM node:22
+
+# Install system deps
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential curl ca-certificates pkg-config git \
+    libusb-1.0-0 usbutils && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install Rust
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.85
+ENV PATH="/root/.cargo/bin:${PATH}"
+
+# Install global dev tools
+RUN npm install -g nx tsx typescript
+
+WORKDIR /app
+
+# Copy workspace files first (layer caching)
+COPY package.json yarn.lock .yarnrc.yml ./
+COPY .yarn .yarn
+COPY Cargo.toml Cargo.lock ./
+
+# Install Node.js dependencies
+RUN corepack enable && yarn install
+
+# Copy source
+COPY . .
+
+# Build Rust engines (debug)
+RUN cargo build --workspace
+
+ENV NODE_ENV=development
+ENV TITAN_DAEMON_PORT=50070
+
+VOLUME ["/app"]
+
+EXPOSE 50070 9229
+
+CMD ["npx", "tsx", "--watch", "services/titandaemon/src/index.ts"]

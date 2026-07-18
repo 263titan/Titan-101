@@ -1,0 +1,146 @@
+syntax = "proto3";
+
+package titan.colorvision.v1;
+
+service ColorVisionService {
+  // Converts a physical spectral reflectance vector into a standard CIE Lab coordinate
+  rpc SpectralToLab (SpectralToLabRequest) returns (SpectralToLabResponse);
+
+  // Estimates a full spectral curve from standard Lab/CMYK input values and a substrate ID
+  rpc EstimateSpectral (SpectralEstimationRequest) returns (SpectralEstimationResponse);
+
+  // Evaluates delta-E across multiple light sources to check for metamerism failures
+  rpc EvaluateMetamerism (MetamerismRequest) returns (MetamerismResponse);
+
+  // Computes optimal CMYK+OGV ink recipe to spectrally match a target reflectance curve
+  rpc OptimizeInkRecipe (OptimizeInkRecipeRequest) returns (OptimizeInkRecipeResponse);
+
+  // Health check for load balancers and orchestrators
+  rpc HealthCheck (HealthCheckRequest) returns (HealthCheckResponse);
+}
+
+enum StandardIlluminant {
+  STANDARD_ILLUMINANT_UNSPECIFIED = 0;
+  STANDARD_ILLUMINANT_D50 = 1;
+  STANDARD_ILLUMINANT_D65 = 2;
+  STANDARD_ILLUMINANT_F11 = 3;       // Fluorescent storefront (TL84)
+  STANDARD_ILLUMINANT_LED_3000K = 4;  // Warm retail LED
+  STANDARD_ILLUMINANT_CUSTOM = 5;
+}
+
+enum StandardObserver {
+  STANDARD_OBSERVER_UNSPECIFIED = 0;
+  STANDARD_OBSERVER_CIE_1931_2DEG = 1;
+  STANDARD_OBSERVER_CIE_1964_10DEG = 2;
+}
+
+message SpectralVector {
+  // 36 float values representing wavelengths from 380nm to 730nm in 10nm steps
+  repeated float bands = 1;
+}
+
+message LabColor {
+  float l = 1;
+  float a = 2;
+  float b = 3;
+}
+
+message CustomIlluminant {
+  SpectralVector spectral_power_distribution = 1;
+}
+
+message SpectralToLabRequest {
+  SpectralVector spectrum = 1;
+  StandardIlluminant illuminant = 2;
+  StandardObserver observer = 3;
+  optional CustomIlluminant custom_illuminant = 4;
+}
+
+message SpectralToLabResponse {
+  LabColor lab = 1;
+}
+
+message SpectralEstimationRequest {
+  oneof source_color {
+    LabColor lab = 1;
+    bytes cmyk_densities = 2;  // Raw ink configurations matching printer crossbar matrix
+  }
+  string substrate_id = 3;
+}
+
+message SpectralEstimationResponse {
+  SpectralVector estimated_spectrum = 1;
+  float confidence_score = 2;
+}
+
+message MetamerismRequest {
+  SpectralVector reference_spectrum = 1;
+  SpectralVector sample_spectrum = 2;
+  repeated StandardIlluminant test_illuminants = 3;
+  StandardObserver observer = 4;
+}
+
+message MetamerismResult {
+  StandardIlluminant illuminant = 1;
+  float delta_e_2000 = 2;
+}
+
+message MetamerismResponse {
+  repeated MetamerismResult results = 1;
+  bool passes_threshold = 2;  // True if delta-E is within tolerance across all light sources
+}
+
+message HealthCheckRequest {}
+message HealthCheckResponse {
+  bool healthy = 1;
+  string version = 2;
+}
+
+// ── Ink Recipe Optimization ──────────────────────────────────────────────
+
+message OptimizeInkRecipeRequest {
+  // Target spectral reflectance curve (36 bands, 380–730nm, 0.0–1.0).
+  SpectralVector target_spectrum = 1;
+
+  // Substrate identifier: "coated_white", "uncoated_white", "matte_white", etc.
+  string substrate_id = 2;
+
+  // Maximum total ink coverage (sum of all channels). 0 = use server default (300%).
+  float total_ink_limit = 3;
+
+  // Maximum per-channel coverage (0–1). 0 = use server default (100%).
+  float channel_limit = 4;
+
+  // Maximum optimization iterations. 0 = use server default (2000).
+  uint32 max_iterations = 5;
+}
+
+message InkRecipe {
+  float cyan = 1;
+  float magenta = 2;
+  float yellow = 3;
+  float key = 4;
+  float orange = 5;
+  float green = 6;
+  float violet = 7;
+}
+
+message MetamericIndex {
+  float delta_e_d65 = 1;
+  float delta_e_d50 = 2;
+  float delta_e_a = 3;
+  float delta_e_f11 = 4;
+  float max_delta_e = 5;
+  bool is_metameric = 6;
+}
+
+message OptimizeInkRecipeResponse {
+  InkRecipe recipe = 1;
+  SpectralVector predicted_spectrum = 2;
+  float spectral_rms = 3;
+  float delta_e_2000 = 4;
+  MetamericIndex metameric_index = 5;
+  float total_ink_coverage = 6;
+  uint32 iterations = 7;
+  bool converged = 8;
+}

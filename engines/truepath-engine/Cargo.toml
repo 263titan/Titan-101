@@ -1,0 +1,22 @@
+[package]
+name = "truepath-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Titan cut-path optimization engine"
+license.workspace = true
+
+[lib]
+name = "truepath_engine"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde.workspace = true
+rayon.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+criterion.workspace = true
+
+[lints]
+workspace = true

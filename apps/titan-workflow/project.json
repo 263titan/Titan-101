@@ -1,0 +1,29 @@
+{
+  "name": "titan-workflow",
+  "sourceRoot": "apps/titan-workflow/src",
+  "projectType": "application",
+  "tags": ["scope:app", "type:electron", "layer:ui"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx electron-vite build",
+        "cwd": "apps/titan-workflow"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx vitest run",
+        "cwd": "apps/titan-workflow"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx eslint src/",
+        "cwd": "apps/titan-workflow"
+      }
+    }
+  }
+}

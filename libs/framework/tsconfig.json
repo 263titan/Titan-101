@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "../../dist/libs/framework",
+    "rootDir": "src",
+    "baseUrl": ".",
+    "paths": {
+      "@titan/common": ["../common/src/index.ts"],
+      "@titan/common/*": ["../common/src/*"]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

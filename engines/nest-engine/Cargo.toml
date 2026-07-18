@@ -1,0 +1,26 @@
+[package]
+name = "nest-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Titan true-shape nesting engine with No-Fit Polygon computation"
+license.workspace = true
+
+[lib]
+name = "nest_engine"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rayon.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+criterion.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "nest_bench"
+harness = false

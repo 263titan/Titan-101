@@ -1,0 +1,22 @@
+[package]
+name = "titankernel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Titan kernel — GPU acceleration, zero-copy memory, real-time I/O, hardware communication"
+license.workspace = true
+
+[lib]
+name = "titankernel"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde.workspace = true
+parking_lot = "0.12"
+
+[dev-dependencies]
+proptest.workspace = true
+criterion.workspace = true
+
+[lints]
+workspace = true

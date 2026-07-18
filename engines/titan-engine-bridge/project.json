@@ -1,0 +1,16 @@
+{
+  "name": "titan-engine-bridge",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "engines/titan-engine-bridge/src",
+  "tags": ["scope:engine", "type:napi-bridge"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "napi build --release --platform",
+        "cwd": "engines/titan-engine-bridge"
+      }
+    }
+  }
+}

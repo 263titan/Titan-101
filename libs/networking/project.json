@@ -1,0 +1,12 @@
+{
+  "name": "networking",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/networking/src",
+  "projectType": "library",
+  "tags": ["scope:lib", "type:node"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/libs/networking", "main": "libs/networking/src/index.ts", "tsConfig": "libs/networking/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "libs/networking/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

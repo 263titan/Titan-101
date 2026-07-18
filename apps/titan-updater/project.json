@@ -1,0 +1,12 @@
+{
+  "name": "titan-updater",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/titan-updater/src",
+  "projectType": "application",
+  "tags": ["scope:app", "type:node"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/apps/titan-updater", "main": "apps/titan-updater/src/index.ts", "tsConfig": "apps/titan-updater/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "apps/titan-updater/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

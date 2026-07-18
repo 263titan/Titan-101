@@ -1,0 +1,12 @@
+{
+  "name": "titandaemon",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "services/titandaemon/src",
+  "projectType": "application",
+  "tags": ["scope:service", "type:node"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/services/titandaemon", "main": "services/titandaemon/src/index.ts", "tsConfig": "services/titandaemon/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "services/titandaemon/jest.config.ts" } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

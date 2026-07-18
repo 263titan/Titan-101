@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package titan.devicesync.v1;
+
+// DeviceSync — Hardware Abstraction Layer Service
+service DeviceSync {
+  rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
+  rpc GetDeviceStatus(GetDeviceStatusRequest) returns (DeviceStatus);
+  rpc WatchDevice(WatchDeviceRequest) returns (stream DeviceStatus);
+  rpc SendJob(stream JobChunk) returns (SendJobResponse);
+  rpc CancelJob(CancelJobRequest) returns (CancelJobResponse);
+  rpc LoadDriver(LoadDriverRequest) returns (LoadDriverResponse);
+}
+
+message ListDevicesRequest {}
+
+message ListDevicesResponse {
+  repeated Device devices = 1;
+}
+
+message Device {
+  string device_id = 1;
+  string vendor = 2;
+  string model = 3;
+  DeviceType type = 4;
+  bool connected = 5;
+}
+
+enum DeviceType {
+  DEVICE_TYPE_UNSPECIFIED = 0;
+  DEVICE_TYPE_PRINTER = 1;
+  DEVICE_TYPE_CUTTER = 2;
+  DEVICE_TYPE_PRINT_AND_CUT = 3;
+}
+
+message GetDeviceStatusRequest {
+  string device_id = 1;
+}
+
+message WatchDeviceRequest {
+  string device_id = 1;
+}
+
+message DeviceStatus {
+  string device_id = 1;
+  DeviceState state = 2;
+  float ink_levels_percent = 3;
+  string current_job_id = 4;
+  float job_progress = 5;
+  repeated string error_codes = 6;
+}
+
+enum DeviceState {
+  DEVICE_STATE_UNSPECIFIED = 0;
+  DEVICE_STATE_IDLE = 1;
+  DEVICE_STATE_BUSY = 2;
+  DEVICE_STATE_ERROR = 3;
+  DEVICE_STATE_OFFLINE = 4;
+}
+
+message JobChunk {
+  string job_id = 1;
+  string device_id = 2;
+  bytes data = 3;
+  bool is_final = 4;
+}
+
+message SendJobResponse {
+  bool success = 1;
+  string job_id = 2;
+}
+
+message CancelJobRequest {
+  string job_id = 1;
+}
+
+message CancelJobResponse {
+  bool success = 1;
+}
+
+message LoadDriverRequest {
+  string driver_path = 1;  // Path to signed .ttd package
+}
+
+message LoadDriverResponse {
+  bool success = 1;
+  string driver_id = 2;
+}

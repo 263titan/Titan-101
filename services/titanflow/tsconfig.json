@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "outDir": "../../dist/services/titanflow", "baseUrl": "." },
+  "include": ["src/**/*.ts"], "exclude": ["node_modules","dist"]
+}

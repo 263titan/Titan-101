@@ -1,0 +1,37 @@
+[package]
+name = "titan-engine-bridge"
+version = "0.1.0"
+edition = "2024"
+license = "UNLICENSED"
+description = "N-API bindings for Titan Rust engines (Node.js FFI bridge)"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "2", features = ["async", "serde-json"] }
+napi-derive = "2"
+rayon = "1.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Engine dependencies
+titangeometry = { path = "../titangeometry" }
+titanboolean = { path = "../titanboolean" }
+titanoffset = { path = "../titanoffset" }
+truepath-engine = { path = "../truepath-engine" }
+plotvision-engine = { path = "../plotvision-engine" }
+titancolor = { path = "../titancolor" }
+nest-engine = { path = "../nest-engine" }
+
+[build-dependencies]
+napi-build = "2"
+
+[lints.rust]
+unused_must_use = "warn"
+unused_qualifications = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "allow", priority = -1 }
+nursery = { level = "allow", priority = -1 }

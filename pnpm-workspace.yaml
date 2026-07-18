@@ -1,0 +1,8 @@
+packages:
+  - 'apps/*'
+  - 'services/*'
+  - 'engines/*'
+  - 'authorities/*'
+  - 'libs/*'
+  - 'sdk/*'
+  - 'tests/*'

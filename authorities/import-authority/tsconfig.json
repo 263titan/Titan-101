@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "outDir": "../../dist/authorities/import-authority", "baseUrl": "." },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

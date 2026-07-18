@@ -1,0 +1,45 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: titan-postgres
+    ports: ['5432:5432']
+    environment:
+      POSTGRES_DB:       titan_dev
+      POSTGRES_USER:     titan
+      POSTGRES_PASSWORD: titan
+    volumes:
+      - titan-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U titan']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: titan-redis
+    ports: ['6379:6379']
+    command: redis-server --appendonly yes
+    volumes:
+      - titan-redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24-alpine
+    container_name: titan-clickhouse
+    ports: ['8123:8123', '9000:9000']
+    volumes:
+      - titan-chdata:/var/lib/clickhouse
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+
+volumes:
+  titan-pgdata:
+  titan-redisdata:
+  titan-chdata:

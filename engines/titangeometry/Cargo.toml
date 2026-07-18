@@ -1,0 +1,26 @@
+[package]
+name = "titangeometry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Titan 2D vector geometry engine"
+license.workspace = true
+
+[lib]
+name = "titangeometry"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rayon.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+criterion.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "geometry_bench"
+harness = false
