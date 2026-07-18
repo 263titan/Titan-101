@@ -186,11 +186,9 @@ mod tests {
 
     #[test]
     fn error_is_std_error() {
-        let e: Box<dyn std::error::Error> =
-            Box::new(OptError::DegeneratePath("test".into()));
+        let e: Box<dyn std::error::Error> = Box::new(OptError::DegeneratePath("test".into()));
         assert!(e.to_string().contains("Degenerate path"));
-        let e2: Box<dyn std::error::Error> =
-            Box::new(OptError::InvalidParameter("neg".into()));
+        let e2: Box<dyn std::error::Error> = Box::new(OptError::InvalidParameter("neg".into()));
         assert!(e2.to_string().contains("Invalid parameter"));
     }
 }

@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MemoryKind {
     Heap,
@@ -131,7 +130,10 @@ impl MemoryManager {
         Ok(())
     }
 
-    pub fn create_ring_buffer(&mut self, desc: &RingBufferDescriptor) -> Result<RingBuffer, String> {
+    pub fn create_ring_buffer(
+        &mut self,
+        desc: &RingBufferDescriptor,
+    ) -> Result<RingBuffer, String> {
         let id = self.next_ring_id;
         self.next_ring_id += 1;
         let total = desc.capacity * desc.element_size;
@@ -194,7 +196,12 @@ impl MemoryManager {
     }
 
     pub fn stats(&self) -> MemoryStats {
-        let total: u64 = self.regions.iter().filter(|r| r.allocated).map(|r| r.size as u64).sum();
+        let total: u64 = self
+            .regions
+            .iter()
+            .filter(|r| r.allocated)
+            .map(|r| r.size as u64)
+            .sum();
         let total_cap = self.heap.len() as u64;
         let allocated = self.regions.iter().filter(|r| r.allocated).count() as u32;
         let frag = if total_cap > 0 {
@@ -225,12 +232,14 @@ mod tests {
     #[test]
     fn alloc_heap_region() {
         let mut mm = MemoryManager::new(64);
-        let r = mm.allocate_region(&RegionDescriptor {
-            size: 128,
-            kind: MemoryKind::Heap,
-            access: AccessPattern::WriteOnceReadMany,
-            tag: 0,
-        }).unwrap();
+        let r = mm
+            .allocate_region(&RegionDescriptor {
+                size: 128,
+                kind: MemoryKind::Heap,
+                access: AccessPattern::WriteOnceReadMany,
+                tag: 0,
+            })
+            .unwrap();
         assert_eq!(r.size, 128);
         assert!(r.allocated);
         assert!(mm.free_region(r.id).is_ok());
@@ -239,12 +248,14 @@ mod tests {
     #[test]
     fn alloc_mmap_region() {
         let mut mm = MemoryManager::default();
-        let r = mm.allocate_region(&RegionDescriptor {
-            size: 4096,
-            kind: MemoryKind::MmapFile,
-            access: AccessPattern::Sequential,
-            tag: 1,
-        }).unwrap();
+        let r = mm
+            .allocate_region(&RegionDescriptor {
+                size: 4096,
+                kind: MemoryKind::MmapFile,
+                access: AccessPattern::Sequential,
+                tag: 1,
+            })
+            .unwrap();
         assert_eq!(r.kind, MemoryKind::MmapFile);
         assert_eq!(r.tag, 1);
     }
@@ -258,7 +269,8 @@ mod tests {
                 kind: MemoryKind::Heap,
                 access: AccessPattern::Random,
                 tag: i,
-            }).unwrap();
+            })
+            .unwrap();
         }
         assert!(mm.heap.len() > 32);
     }
@@ -272,11 +284,13 @@ mod tests {
     #[test]
     fn ring_buffer_push_pop() {
         let mut mm = MemoryManager::default();
-        let rb = mm.create_ring_buffer(&RingBufferDescriptor {
-            capacity: 4,
-            element_size: 4,
-            lock_free: false,
-        }).unwrap();
+        let rb = mm
+            .create_ring_buffer(&RingBufferDescriptor {
+                capacity: 4,
+                element_size: 4,
+                lock_free: false,
+            })
+            .unwrap();
 
         mm.ring_push(rb.id, b"abba").unwrap();
         mm.ring_push(rb.id, b"cddc").unwrap();
@@ -292,11 +306,13 @@ mod tests {
     #[test]
     fn ring_buffer_full() {
         let mut mm = MemoryManager::default();
-        let rb = mm.create_ring_buffer(&RingBufferDescriptor {
-            capacity: 2,
-            element_size: 2,
-            lock_free: false,
-        }).unwrap();
+        let rb = mm
+            .create_ring_buffer(&RingBufferDescriptor {
+                capacity: 2,
+                element_size: 2,
+                lock_free: false,
+            })
+            .unwrap();
         mm.ring_push(rb.id, b"ab").unwrap();
         mm.ring_push(rb.id, b"cd").unwrap();
         assert!(mm.ring_push(rb.id, b"ef").is_err());
@@ -305,11 +321,13 @@ mod tests {
     #[test]
     fn ring_buffer_size_mismatch() {
         let mut mm = MemoryManager::default();
-        let rb = mm.create_ring_buffer(&RingBufferDescriptor {
-            capacity: 4,
-            element_size: 4,
-            lock_free: false,
-        }).unwrap();
+        let rb = mm
+            .create_ring_buffer(&RingBufferDescriptor {
+                capacity: 4,
+                element_size: 4,
+                lock_free: false,
+            })
+            .unwrap();
         assert!(mm.ring_push(rb.id, b"abc").is_err());
     }
 
@@ -319,12 +337,14 @@ mod tests {
         let s = mm.stats();
         assert_eq!(s.regions_allocated, 0);
 
-        let _r = mm.allocate_region(&RegionDescriptor {
-            size: 512,
-            kind: MemoryKind::Heap,
-            access: AccessPattern::Sequential,
-            tag: 0,
-        }).unwrap();
+        let _r = mm
+            .allocate_region(&RegionDescriptor {
+                size: 512,
+                kind: MemoryKind::Heap,
+                access: AccessPattern::Sequential,
+                tag: 0,
+            })
+            .unwrap();
         let s = mm.stats();
         assert_eq!(s.regions_allocated, 1);
         assert_eq!(s.total_allocated, 512);

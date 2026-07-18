@@ -53,6 +53,7 @@ struct FreeRect {
 
 #[derive(Debug, Clone)]
 struct BinPacker {
+    #[allow(dead_code)]
     roll_width: f64,
     free_rects: Vec<FreeRect>,
     used_height: f64,
@@ -62,7 +63,12 @@ impl BinPacker {
     fn new(roll_width: f64) -> Self {
         Self {
             roll_width,
-            free_rects: vec![FreeRect { x: 0.0, y: 0.0, w: roll_width, h: 1_000_000.0 }],
+            free_rects: vec![FreeRect {
+                x: 0.0,
+                y: 0.0,
+                w: roll_width,
+                h: 1_000_000.0,
+            }],
             used_height: 0.0,
         }
     }
@@ -169,9 +175,13 @@ impl BinPacker {
         // Simple merge: remove rectangles fully contained within others
         let mut keep = vec![true; self.free_rects.len()];
         for i in 0..self.free_rects.len() {
-            if !keep[i] { continue; }
+            if !keep[i] {
+                continue;
+            }
             for j in (i + 1)..self.free_rects.len() {
-                if !keep[j] { continue; }
+                if !keep[j] {
+                    continue;
+                }
                 let a = &self.free_rects[i];
                 let b = &self.free_rects[j];
                 // a contains b
@@ -179,13 +189,23 @@ impl BinPacker {
                     keep[j] = false;
                 }
                 // b contains a
-                else if b.x <= a.x && b.y <= a.y && b.x + b.w >= a.x + a.w && b.y + b.h >= a.y + a.h {
+                else if b.x <= a.x
+                    && b.y <= a.y
+                    && b.x + b.w >= a.x + a.w
+                    && b.y + b.h >= a.y + a.h
+                {
                     keep[i] = false;
                     break;
                 }
             }
         }
-        self.free_rects = self.free_rects.drain(..).zip(keep).filter(|(_, k)| *k).map(|(r, _)| r).collect();
+        self.free_rects = self
+            .free_rects
+            .drain(..)
+            .zip(keep)
+            .filter(|(_, k)| *k)
+            .map(|(r, _)| r)
+            .collect();
     }
 }
 
@@ -194,11 +214,7 @@ impl BinPacker {
 /// Calculate optimal nesting layout for a set of jobs on roll media.
 /// Multi-threaded: sorts by area in parallel, packs sequentially with
 /// first-fit-decreasing guillotine heuristic.
-pub fn calculate_nesting(
-    jobs: &[InputJob],
-    roll_width_mm: f64,
-    spacing_mm: f64,
-) -> NestingResult {
+pub fn calculate_nesting(jobs: &[InputJob], roll_width_mm: f64, spacing_mm: f64) -> NestingResult {
     let start = std::time::Instant::now();
 
     // Sort jobs by area descending (parallel sort for large job counts)
@@ -206,7 +222,9 @@ pub fn calculate_nesting(
     sorted.par_sort_unstable_by(|a, b| {
         let area_a = a.width_mm * a.height_mm;
         let area_b = b.width_mm * b.height_mm;
-        area_b.partial_cmp(&area_a).unwrap_or(std::cmp::Ordering::Equal)
+        area_b
+            .partial_cmp(&area_a)
+            .unwrap_or(std::cmp::Ordering::Equal)
     });
 
     let mut packer = BinPacker::new(roll_width_mm);
@@ -313,7 +331,11 @@ pub fn calculate_nesting_with_rotation(
             total_roll_length_mm: offset_y,
             media_utilization_percent: media_utilization.round(),
             job_count: jobs.len() as u32,
-            optimization_time_ms: results.iter().map(|r| r.optimization_time_ms).sum::<f64>().round(),
+            optimization_time_ms: results
+                .iter()
+                .map(|r| r.optimization_time_ms)
+                .sum::<f64>()
+                .round(),
             efficiency_score: media_utilization.round(),
         }
     } else {
@@ -331,7 +353,13 @@ mod tests {
 
     #[test]
     fn single_job_placement() {
-        let jobs = vec![InputJob { id: 1, width_mm: 100.0, height_mm: 50.0, allow_rotation: false, label: None }];
+        let jobs = vec![InputJob {
+            id: 1,
+            width_mm: 100.0,
+            height_mm: 50.0,
+            allow_rotation: false,
+            label: None,
+        }];
         let result = calculate_nesting(&jobs, 600.0, 0.0);
         assert_eq!(result.job_count, 1);
         assert_eq!(result.placements.len(), 1);
@@ -341,8 +369,20 @@ mod tests {
     #[test]
     fn two_jobs_same_row() {
         let jobs = vec![
-            InputJob { id: 1, width_mm: 100.0, height_mm: 50.0, allow_rotation: false, label: None },
-            InputJob { id: 2, width_mm: 100.0, height_mm: 50.0, allow_rotation: false, label: None },
+            InputJob {
+                id: 1,
+                width_mm: 100.0,
+                height_mm: 50.0,
+                allow_rotation: false,
+                label: None,
+            },
+            InputJob {
+                id: 2,
+                width_mm: 100.0,
+                height_mm: 50.0,
+                allow_rotation: false,
+                label: None,
+            },
         ];
         let result = calculate_nesting(&jobs, 600.0, 0.0);
         assert_eq!(result.placements.len(), 2);
@@ -353,8 +393,20 @@ mod tests {
     #[test]
     fn job_wraps_to_new_row() {
         let jobs = vec![
-            InputJob { id: 1, width_mm: 400.0, height_mm: 100.0, allow_rotation: false, label: None },
-            InputJob { id: 2, width_mm: 300.0, height_mm: 100.0, allow_rotation: false, label: None },
+            InputJob {
+                id: 1,
+                width_mm: 400.0,
+                height_mm: 100.0,
+                allow_rotation: false,
+                label: None,
+            },
+            InputJob {
+                id: 2,
+                width_mm: 300.0,
+                height_mm: 100.0,
+                allow_rotation: false,
+                label: None,
+            },
         ];
         let result = calculate_nesting(&jobs, 500.0, 0.0);
         assert_eq!(result.placements.len(), 2);
@@ -363,9 +415,13 @@ mod tests {
 
     #[test]
     fn rotation_optimization() {
-        let jobs = vec![
-            InputJob { id: 1, width_mm: 200.0, height_mm: 50.0, allow_rotation: true, label: None },
-        ];
+        let jobs = vec![InputJob {
+            id: 1,
+            width_mm: 200.0,
+            height_mm: 50.0,
+            allow_rotation: true,
+            label: None,
+        }];
         let result = calculate_nesting(&jobs, 100.0, 0.0);
         assert_eq!(result.placements.len(), 1);
         assert!(result.placements[0].rotated);
@@ -374,8 +430,20 @@ mod tests {
     #[test]
     fn media_utilization() {
         let jobs = vec![
-            InputJob { id: 1, width_mm: 200.0, height_mm: 100.0, allow_rotation: false, label: None },
-            InputJob { id: 2, width_mm: 200.0, height_mm: 100.0, allow_rotation: false, label: None },
+            InputJob {
+                id: 1,
+                width_mm: 200.0,
+                height_mm: 100.0,
+                allow_rotation: false,
+                label: None,
+            },
+            InputJob {
+                id: 2,
+                width_mm: 200.0,
+                height_mm: 100.0,
+                allow_rotation: false,
+                label: None,
+            },
         ];
         let result = calculate_nesting(&jobs, 500.0, 0.0);
         assert!(result.media_utilization_percent > 0.0);
@@ -397,7 +465,10 @@ mod tests {
         let result = calculate_nesting(&jobs, 1200.0, 2.0);
         let elapsed = start.elapsed().as_millis();
         assert_eq!(result.job_count, 100);
-        assert!(elapsed < 50, "Nesting 100 jobs should take <50ms, took {elapsed}ms");
+        assert!(
+            elapsed < 50,
+            "Nesting 100 jobs should take <50ms, took {elapsed}ms"
+        );
     }
 
     #[test]

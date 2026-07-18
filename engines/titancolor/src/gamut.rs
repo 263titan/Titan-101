@@ -22,23 +22,87 @@ pub fn compute_gamut_boundary() -> Vec<Lab> {
     // These are the primary and secondary ink primaries plus near-neutrals.
     vec![
         // Pure primaries
-        Lab { l: 0.0, a: 0.0, b: 0.0 },       // K (black)
-        Lab { l: 100.0, a: 0.0, b: 0.0 },     // paper white
-        Lab { l: 54.0, a: 60.0, b: 48.0 },    // C (approx)
-        Lab { l: 47.0, a: 72.0, b: -16.0 },   // M (approx)
-        Lab { l: 88.0, a: -5.0, b: 86.0 },    // Y (approx)
-        Lab { l: 28.0, a: 60.0, b: -45.0 },   // R = M+Y
-        Lab { l: 46.0, a: -40.0, b: -42.0 },  // G = C+Y
-        Lab { l: 25.0, a: 20.0, b: -50.0 },   // B = C+M
-        Lab { l: 60.0, a: 0.0, b: 0.0 },      // 50% gray
-        Lab { l: 30.0, a: 0.0, b: 0.0 },      // 75% gray
-        Lab { l: 80.0, a: 0.0, b: 0.0 },      // 25% gray
+        Lab {
+            l: 0.0,
+            a: 0.0,
+            b: 0.0,
+        }, // K (black)
+        Lab {
+            l: 100.0,
+            a: 0.0,
+            b: 0.0,
+        }, // paper white
+        Lab {
+            l: 54.0,
+            a: 60.0,
+            b: 48.0,
+        }, // C (approx)
+        Lab {
+            l: 47.0,
+            a: 72.0,
+            b: -16.0,
+        }, // M (approx)
+        Lab {
+            l: 88.0,
+            a: -5.0,
+            b: 86.0,
+        }, // Y (approx)
+        Lab {
+            l: 28.0,
+            a: 60.0,
+            b: -45.0,
+        }, // R = M+Y
+        Lab {
+            l: 46.0,
+            a: -40.0,
+            b: -42.0,
+        }, // G = C+Y
+        Lab {
+            l: 25.0,
+            a: 20.0,
+            b: -50.0,
+        }, // B = C+M
+        Lab {
+            l: 60.0,
+            a: 0.0,
+            b: 0.0,
+        }, // 50% gray
+        Lab {
+            l: 30.0,
+            a: 0.0,
+            b: 0.0,
+        }, // 75% gray
+        Lab {
+            l: 80.0,
+            a: 0.0,
+            b: 0.0,
+        }, // 25% gray
         // Extended gamut edges (darker / more saturated)
-        Lab { l: 45.0, a: 75.0, b: 10.0 },    // warm red
-        Lab { l: 38.0, a: 15.0, b: -55.0 },   // violet
-        Lab { l: 70.0, a: -35.0, b: 20.0 },   // light green
-        Lab { l: 55.0, a: 50.0, b: -30.0 },   // magenta-heavy
-        Lab { l: 80.0, a: 10.0, b: 60.0 },    // light yellow
+        Lab {
+            l: 45.0,
+            a: 75.0,
+            b: 10.0,
+        }, // warm red
+        Lab {
+            l: 38.0,
+            a: 15.0,
+            b: -55.0,
+        }, // violet
+        Lab {
+            l: 70.0,
+            a: -35.0,
+            b: 20.0,
+        }, // light green
+        Lab {
+            l: 55.0,
+            a: 50.0,
+            b: -30.0,
+        }, // magenta-heavy
+        Lab {
+            l: 80.0,
+            a: 10.0,
+            b: 60.0,
+        }, // light yellow
     ]
 }
 
@@ -91,7 +155,11 @@ fn clamp_to_gamut(lab: Lab) -> Lab {
     let max_c = max_chroma_for_lightness(l);
     let c = (lab.a * lab.a + lab.b * lab.b).sqrt();
     if c <= max_c || c < 1e-12 {
-        Lab { l, a: lab.a, b: lab.b }
+        Lab {
+            l,
+            a: lab.a,
+            b: lab.b,
+        }
     } else {
         let scale = max_c / c;
         Lab {
@@ -108,7 +176,11 @@ fn compress_gamut_proportional(lab: Lab) -> Lab {
     let max_c = max_chroma_for_lightness(l);
     let c = (lab.a * lab.a + lab.b * lab.b).sqrt();
     if c <= max_c || c < 1e-12 {
-        Lab { l, a: lab.a, b: lab.b }
+        Lab {
+            l,
+            a: lab.a,
+            b: lab.b,
+        }
     } else {
         // Smooth compression: move chroma toward boundary
         let ratio = max_c / c;
@@ -256,7 +328,11 @@ mod tests {
         let profile = dummy_profile();
         // L*=50, a*=0, b*=0 should be in gamut
         assert!(is_in_gamut(
-            Lab { l: 50.0, a: 0.0, b: 0.0 },
+            Lab {
+                l: 50.0,
+                a: 0.0,
+                b: 0.0
+            },
             &profile
         ));
     }
@@ -265,7 +341,11 @@ mod tests {
     fn in_gamut_paper_white() {
         let profile = dummy_profile();
         assert!(is_in_gamut(
-            Lab { l: 100.0, a: 0.0, b: 0.0 },
+            Lab {
+                l: 100.0,
+                a: 0.0,
+                b: 0.0
+            },
             &profile
         ));
     }
@@ -274,11 +354,19 @@ mod tests {
     fn not_in_gamut_extreme_lightness() {
         let profile = dummy_profile();
         assert!(!is_in_gamut(
-            Lab { l: -5.0, a: 0.0, b: 0.0 },
+            Lab {
+                l: -5.0,
+                a: 0.0,
+                b: 0.0
+            },
             &profile
         ));
         assert!(!is_in_gamut(
-            Lab { l: 110.0, a: 0.0, b: 0.0 },
+            Lab {
+                l: 110.0,
+                a: 0.0,
+                b: 0.0
+            },
             &profile
         ));
     }

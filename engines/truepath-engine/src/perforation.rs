@@ -37,10 +37,7 @@ pub fn generate_perforations(
             };
 
             if cutting {
-                let start = Point::new(
-                    seg.start.x + dir_x * pos,
-                    seg.start.y + dir_y * pos,
-                );
+                let start = Point::new(seg.start.x + dir_x * pos, seg.start.y + dir_y * pos);
                 let end = Point::new(
                     seg.start.x + dir_x * segment_end,
                     seg.start.y + dir_y * segment_end,

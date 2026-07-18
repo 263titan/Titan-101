@@ -4,13 +4,13 @@
 //! Outperforms legacy bounding-box nesters by understanding actual contour geometry,
 //! allowing interlocking of complex shapes with grain direction awareness.
 
-pub mod nfp;
 pub mod nest;
+pub mod nfp;
 pub mod polygon;
 
-pub use nfp::{slide_along_nfp, Nfp};
-pub use nest::{nest_true_shape, NestShape, PlacedShape, TrueShapeNestResult};
-pub use polygon::{minkowski_difference, minkowski_sum, Pt, Polygon};
+pub use nest::{NestShape, PlacedShape, TrueShapeNestResult, nest_true_shape};
+pub use nfp::{Nfp, slide_along_nfp};
+pub use polygon::{Polygon, Pt, minkowski_difference, minkowski_sum};
 
 pub const fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")

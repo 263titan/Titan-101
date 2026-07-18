@@ -67,8 +67,7 @@ impl RasterPipeline {
 
     /// Creates a pipeline from a printhead state with default settings.
     pub fn from_head_state(head: PrintheadState, passes: u32) -> Self {
-        let halftoner =
-            AdaptiveHalftoner::new(head, HalftoneConfig::default(), passes);
+        let halftoner = AdaptiveHalftoner::new(head, HalftoneConfig::default(), passes);
         Self::new(halftoner, PipelineConfig::default())
     }
 
@@ -81,12 +80,7 @@ impl RasterPipeline {
     ///
     /// # Returns
     /// A vector of `RasterBand` structs, one per band per pass.
-    pub fn process_page(
-        &self,
-        contone_cmyk: &[u8],
-        width: u32,
-        height: u32,
-    ) -> Vec<RasterBand> {
+    pub fn process_page(&self, contone_cmyk: &[u8], width: u32, height: u32) -> Vec<RasterBand> {
         let stride = width as usize * 4;
         let mut bands = Vec::new();
 
@@ -101,7 +95,7 @@ impl RasterPipeline {
                 for y in 0..band_h as usize {
                     let page_y = band_start as usize + y;
                     for x in 0..width as usize {
-                        let src_idx = page_y * stride + x * 4 + channel as usize;
+                        let src_idx = page_y * stride + x * 4 + channel;
                         if src_idx < contone_cmyk.len() {
                             channel_data[y * width as usize + x] = contone_cmyk[src_idx];
                         }
@@ -110,7 +104,7 @@ impl RasterPipeline {
 
                 // Apply linearization LUT if available
                 if channel < self.config.linearization_luts.len() {
-                    let lut = &self.config.linearization_luts[channel as usize];
+                    let lut = &self.config.linearization_luts[channel];
                     if lut.len() == 256 {
                         for v in &mut channel_data {
                             *v = lut[*v as usize];
@@ -138,12 +132,7 @@ impl RasterPipeline {
     }
 
     /// Processes a single-channel grayscale image.
-    pub fn process_grayscale(
-        &self,
-        contone: &[u8],
-        width: u32,
-        height: u32,
-    ) -> Vec<RasterBand> {
+    pub fn process_grayscale(&self, contone: &[u8], width: u32, height: u32) -> Vec<RasterBand> {
         let mut bands = Vec::new();
 
         for band_start in (0..height).step_by(self.config.band_height as usize) {
@@ -196,8 +185,7 @@ impl RasterPipeline {
                 let src_start = y * band_stride;
                 let dst_start = page_y * stride;
 
-                if src_start + band_stride <= band.data.len()
-                    && dst_start + stride <= output.len()
+                if src_start + band_stride <= band.data.len() && dst_start + stride <= output.len()
                 {
                     output[dst_start..dst_start + band_stride]
                         .copy_from_slice(&band.data[src_start..src_start + band_stride]);
@@ -234,14 +222,8 @@ impl RasterPipeline {
 }
 
 /// Pass-mask: maps each pixel to its physical nozzle index.
-pub fn generate_pass_mask(
-    height: u32,
-    nozzle_count: u32,
-    passes: u32,
-) -> Vec<u32> {
-    (0..height)
-        .map(|y| (y + passes) % nozzle_count)
-        .collect()
+pub fn generate_pass_mask(height: u32, nozzle_count: u32, passes: u32) -> Vec<u32> {
+    (0..height).map(|y| (y + passes) % nozzle_count).collect()
 }
 
 /// Estimate memory usage for a page at given dimensions.

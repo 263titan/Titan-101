@@ -76,17 +76,24 @@ pub fn generate_test_image(config: &SimulationConfig) -> Vec<u8> {
             let val = match config.gradient {
                 GradientType::Solid => config.fill_level,
                 GradientType::LinearHorizontal => {
-                    if w <= 1 { 0 } else { (x as f64 / (w - 1) as f64 * 255.0) as u8 }
+                    if w <= 1 {
+                        0
+                    } else {
+                        (x as f64 / (w - 1) as f64 * 255.0) as u8
+                    }
                 }
                 GradientType::LinearVertical => {
-                    if h <= 1 { 0 } else { (y as f64 / (h - 1) as f64 * 255.0) as u8 }
+                    if h <= 1 {
+                        0
+                    } else {
+                        (y as f64 / (h - 1) as f64 * 255.0) as u8
+                    }
                 }
                 GradientType::Radial => {
                     let cx = w as f64 / 2.0;
                     let cy = h as f64 / 2.0;
-                    let max_dist = ((cx * cx + cy * cy) as f64).sqrt();
-                    let dist =
-                        ((x as f64 - cx).powi(2) + (y as f64 - cy).powi(2)).sqrt();
+                    let max_dist = (cx * cx + cy * cy).sqrt();
+                    let dist = ((x as f64 - cx).powi(2) + (y as f64 - cy).powi(2)).sqrt();
                     (255.0 * (1.0 - dist / max_dist)).clamp(0.0, 255.0) as u8
                 }
                 GradientType::Ramp => {
@@ -154,11 +161,7 @@ pub fn simulate_adaptive(
     config: &SimulationConfig,
     passes: u32,
 ) -> SimulationResult {
-    let toner = AdaptiveHalftoner::new(
-        head.clone(),
-        HalftoneConfig::default(),
-        passes,
-    );
+    let toner = AdaptiveHalftoner::new(head.clone(), HalftoneConfig::default(), passes);
     let input = generate_test_image(config);
     let dot_mask = toner.process_smart_mask(&input, config.width, config.height);
 
@@ -181,11 +184,7 @@ pub struct ComparisonResult {
 }
 
 /// Run a full comparison between static and adaptive halftoning.
-pub fn compare(
-    head: &PrintheadState,
-    config: &SimulationConfig,
-    passes: u32,
-) -> ComparisonResult {
+pub fn compare(head: &PrintheadState, config: &SimulationConfig, passes: u32) -> ComparisonResult {
     let static_result = simulate_static(head, config, passes);
     let adaptive_result = simulate_adaptive(head, config, passes);
 
@@ -274,11 +273,7 @@ fn analyze_result(dot_mask: &[u8], width: u32, height: u32) -> SimulationResult 
     let variance = if diffs.is_empty() {
         0.0
     } else {
-        diffs
-            .iter()
-            .map(|d| (d - mean_diff).powi(2))
-            .sum::<f64>()
-            / diffs.len() as f64
+        diffs.iter().map(|d| (d - mean_diff).powi(2)).sum::<f64>() / diffs.len() as f64
     };
     let banding_index = variance.sqrt();
 

@@ -10,19 +10,23 @@ pub mod registration;
 pub mod types;
 
 pub use calibrate::{distort_point, estimate_radial_distortion, undistort_point};
-pub use contour::{contour_perimeter, shoelace_area, simplify_rdp, sobel_edge_magnitude, trace_contours};
+pub use contour::{
+    contour_perimeter, shoelace_area, simplify_rdp, sobel_edge_magnitude, trace_contours,
+};
 pub use detect::detect_marks;
 pub use hal::{
     CarriageCameraHardware, FramePayload, LaserReading, LensDistortion, MobileSyncStreamSocket,
     OpticalLaserProbe, RegistrationSensor, SensorTelemetry, SensorType,
 };
-pub use homography::{apply_affine, apply_homography, compute_affine, compute_homography, reprojection_error};
+pub use homography::{
+    apply_affine, apply_homography, compute_affine, compute_homography, reprojection_error,
+};
 pub use inline_camera::*;
 pub use mark_profiles::{DetectedFeature, MarkProfileType, TargetGeometry};
 pub use pipeline::{
-    generate_toolpath, interpolate_continuous_transform, BarcodeData, CommandType, CutJob,
-    CutJobMetadata, CutPath, ExecutionChainManager, MarginBarcodeDecoder, RegistrationResult,
-    ToolpathCommand,
+    BarcodeData, CommandType, CutJob, CutJobMetadata, CutPath, ExecutionChainManager,
+    MarginBarcodeDecoder, RegistrationResult, ToolpathCommand, generate_toolpath,
+    interpolate_continuous_transform,
 };
 pub use registration::{AffineTransform2D, RegistrationPipeline};
 pub use types::*;

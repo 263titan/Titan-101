@@ -1,9 +1,7 @@
-use titancolor::spectral::{
-    SpectralProfile, SPECTRAL_BANDS,
-};
+use titancolor::spectral::{SPECTRAL_BANDS, SpectralProfile};
 
-use crate::colorvision::v1::*;
 use crate::colorvision::v1::color_vision_service_server::ColorVisionService;
+use crate::colorvision::v1::*;
 use crate::tables;
 
 #[derive(Debug, Default)]
@@ -44,9 +42,11 @@ impl ColorVisionService for ColorVisionServiceImpl {
         let req = request.into_inner();
 
         let lab = match req.source_color {
-            Some(spectral_estimation_request::SourceColor::Lab(l)) => {
-                titancolor::Lab { l: l.l as f64, a: l.a as f64, b: l.b as f64 }
-            }
+            Some(spectral_estimation_request::SourceColor::Lab(l)) => titancolor::Lab {
+                l: l.l as f64,
+                a: l.a as f64,
+                b: l.b as f64,
+            },
             Some(spectral_estimation_request::SourceColor::CmykDensities(d)) => {
                 if d.len() < 4 {
                     return Err(tonic::Status::invalid_argument(
@@ -79,10 +79,16 @@ impl ColorVisionService for ColorVisionServiceImpl {
             bands[i] = (substrate_reflectance[i] * l_norm * chroma_factor).clamp(0.0, 1.0);
         }
 
-        let confidence = if req.substrate_id.is_empty() { 0.6 } else { 0.85 };
+        let confidence = if req.substrate_id.is_empty() {
+            0.6
+        } else {
+            0.85
+        };
 
         Ok(tonic::Response::new(SpectralEstimationResponse {
-            estimated_spectrum: Some(SpectralVector { bands: bands.to_vec() }),
+            estimated_spectrum: Some(SpectralVector {
+                bands: bands.to_vec(),
+            }),
             confidence_score: confidence,
         }))
     }
@@ -119,8 +125,8 @@ impl ColorVisionService for ColorVisionServiceImpl {
         let mut passes = true;
 
         for ill_val in &illuminants {
-            let ill_enum = StandardIlluminant::try_from(*ill_val)
-                .unwrap_or(StandardIlluminant::D50);
+            let ill_enum =
+                StandardIlluminant::try_from(*ill_val).unwrap_or(StandardIlluminant::D50);
             let spd = resolve_illuminant_spd(ill_enum)
                 .map_err(|e| tonic::Status::internal(format!("{e}")))?;
 
@@ -219,12 +225,12 @@ impl ColorVisionService for ColorVisionServiceImpl {
     }
 }
 
+#[allow(clippy::result_large_err)]
 fn resolve_illuminant(
     ill: i32,
     custom: Option<&CustomIlluminant>,
 ) -> Result<&'static [f32; SPECTRAL_BANDS], tonic::Status> {
-    let ill_enum = StandardIlluminant::try_from(ill)
-        .unwrap_or(StandardIlluminant::D50);
+    let ill_enum = StandardIlluminant::try_from(ill).unwrap_or(StandardIlluminant::D50);
     match ill_enum {
         StandardIlluminant::D50 => Ok(&titancolor::spectral::ILLUMINANT_D50),
         StandardIlluminant::D65 => Ok(&titancolor::spectral::ILLUMINANT_D65),
@@ -232,7 +238,9 @@ fn resolve_illuminant(
         StandardIlluminant::Led3000k => Ok(&titancolor::spectral::ILLUMINANT_LED_3000K),
         StandardIlluminant::Custom => {
             let c = custom.ok_or_else(|| {
-                tonic::Status::invalid_argument("CUSTOM illuminant requires spectral_power_distribution")
+                tonic::Status::invalid_argument(
+                    "CUSTOM illuminant requires spectral_power_distribution",
+                )
             })?;
             let spd = c
                 .spectral_power_distribution

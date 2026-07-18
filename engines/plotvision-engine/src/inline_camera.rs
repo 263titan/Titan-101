@@ -11,7 +11,7 @@
 //! 4. Feed RGB to titancolor's ai_spectro for spectral reconstruction
 //! 5. Compute correction factors and apply to upcoming print rows
 
-use crate::types::{Point, ImageBuffer};
+use crate::types::{ImageBuffer, Point};
 use serde::{Deserialize, Serialize};
 
 /// Standard inline calibration target layout.
@@ -403,17 +403,53 @@ pub fn compute_correction_factors(
 
 /// Convert density + channel to expected Lab color.
 fn density_to_lab(density: f64, channel: &str) -> Lab {
-    let paper = Lab { l: 95.0, a: -0.5, b: 1.0 };
+    let paper = Lab {
+        l: 95.0,
+        a: -0.5,
+        b: 1.0,
+    };
     let ink = match channel {
-        "c" => Lab { l: 55.0, a: -38.0, b: -50.0 },
-        "m" => Lab { l: 47.0, a: 72.0, b: -3.0 },
-        "y" => Lab { l: 90.0, a: -5.0, b: 90.0 },
-        "k" => Lab { l: 17.0, a: 0.0, b: 0.0 },
+        "c" => Lab {
+            l: 55.0,
+            a: -38.0,
+            b: -50.0,
+        },
+        "m" => Lab {
+            l: 47.0,
+            a: 72.0,
+            b: -3.0,
+        },
+        "y" => Lab {
+            l: 90.0,
+            a: -5.0,
+            b: 90.0,
+        },
+        "k" => Lab {
+            l: 17.0,
+            a: 0.0,
+            b: 0.0,
+        },
         "paper" => return paper,
-        "gray25" => Lab { l: 80.0, a: 0.0, b: 0.0 },
-        "gray50" => Lab { l: 58.0, a: 0.0, b: 0.0 },
-        "gray75" => Lab { l: 35.0, a: 0.0, b: 0.0 },
-        _ => Lab { l: 50.0, a: 0.0, b: 0.0 },
+        "gray25" => Lab {
+            l: 80.0,
+            a: 0.0,
+            b: 0.0,
+        },
+        "gray50" => Lab {
+            l: 58.0,
+            a: 0.0,
+            b: 0.0,
+        },
+        "gray75" => Lab {
+            l: 35.0,
+            a: 0.0,
+            b: 0.0,
+        },
+        _ => Lab {
+            l: 50.0,
+            a: 0.0,
+            b: 0.0,
+        },
     };
 
     Lab {
@@ -425,7 +461,11 @@ fn density_to_lab(density: f64, channel: &str) -> Lab {
 
 /// Linearize sRGB.
 fn linearize(c: f64) -> f64 {
-    if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 /// Convert RGB [0,1] to Lab.
@@ -443,12 +483,20 @@ fn rgb_to_lab(rgb: [f64; 3]) -> Lab {
 fn xyz_to_lab(xyz: [f64; 3]) -> Lab {
     let f = |t: f64| {
         let d: f64 = 6.0 / 29.0;
-        if t > d.powi(3) { t.cbrt() } else { t / (3.0 * d * d) + 4.0 / 29.0 }
+        if t > d.powi(3) {
+            t.cbrt()
+        } else {
+            t / (3.0 * d * d) + 4.0 / 29.0
+        }
     };
     let fx = f(xyz[0] / 0.95047);
     let fy = f(xyz[1] / 1.0);
     let fz = f(xyz[2] / 1.08889);
-    Lab { l: 116.0 * fy - 16.0, a: 500.0 * (fx - fy), b: 200.0 * (fy - fz) }
+    Lab {
+        l: 116.0 * fy - 16.0,
+        a: 500.0 * (fx - fy),
+        b: 200.0 * (fy - fz),
+    }
 }
 
 /// CIEDE2000 ΔE between two Lab colors.
@@ -468,32 +516,50 @@ fn delta_e_2000(c1: Lab, c2: Lab) -> f64 {
     let c1p = (a1p * a1p + c1.b * c1.b).sqrt();
     let c2p = (a2p * a2p + c2.b * c2.b).sqrt();
 
-    let h1p = if c1.b == 0.0 && a1p == 0.0 { 0.0 } else {
+    let h1p = if c1.b == 0.0 && a1p == 0.0 {
+        0.0
+    } else {
         let mut h = rad2deg(c1.b.atan2(a1p));
-        if h < 0.0 { h += 360.0; }
+        if h < 0.0 {
+            h += 360.0;
+        }
         h
     };
-    let h2p = if c2.b == 0.0 && a2p == 0.0 { 0.0 } else {
+    let h2p = if c2.b == 0.0 && a2p == 0.0 {
+        0.0
+    } else {
         let mut h = rad2deg(c2.b.atan2(a2p));
-        if h < 0.0 { h += 360.0; }
+        if h < 0.0 {
+            h += 360.0;
+        }
         h
     };
 
     let dl = c2.l - c1.l;
     let dc = c2p - c1p;
-    let dh = if c1p * c2p == 0.0 { 0.0 }
-    else if (h2p - h1p).abs() <= 180.0 { h2p - h1p }
-    else if h2p - h1p > 180.0 { h2p - h1p - 360.0 }
-    else { h2p - h1p + 360.0 };
+    let dh = if c1p * c2p == 0.0 {
+        0.0
+    } else if (h2p - h1p).abs() <= 180.0 {
+        h2p - h1p
+    } else if h2p - h1p > 180.0 {
+        h2p - h1p - 360.0
+    } else {
+        h2p - h1p + 360.0
+    };
 
     let dhv = 2.0 * (c1p * c2p).sqrt() * deg2rad(dh / 2.0).sin();
     let l_avg = 0.5 * (c1.l + c2.l);
     let cp_avg = 0.5 * (c1p + c2p);
 
-    let hp_avg = if c1p * c2p == 0.0 { h1p + h2p }
-    else if (h1p - h2p).abs() <= 180.0 { 0.5 * (h1p + h2p) }
-    else if h1p + h2p < 360.0 { 0.5 * (h1p + h2p + 360.0) }
-    else { 0.5 * (h1p + h2p - 360.0) };
+    let hp_avg = if c1p * c2p == 0.0 {
+        h1p + h2p
+    } else if (h1p - h2p).abs() <= 180.0 {
+        0.5 * (h1p + h2p)
+    } else if h1p + h2p < 360.0 {
+        0.5 * (h1p + h2p + 360.0)
+    } else {
+        0.5 * (h1p + h2p - 360.0)
+    };
 
     let t = 1.0 - 0.17 * deg2rad(hp_avg - 30.0).cos()
         + 0.24 * deg2rad(2.0 * hp_avg).cos()
@@ -614,8 +680,16 @@ mod tests {
 
     #[test]
     fn delta_e_symmetric() {
-        let a = Lab { l: 50.0, a: 20.0, b: -10.0 };
-        let b = Lab { l: 60.0, a: -5.0, b: 15.0 };
+        let a = Lab {
+            l: 50.0,
+            a: 20.0,
+            b: -10.0,
+        };
+        let b = Lab {
+            l: 60.0,
+            a: -5.0,
+            b: 15.0,
+        };
         let de1 = delta_e_2000(a, b);
         let de2 = delta_e_2000(b, a);
         assert!((de1 - de2).abs() < 0.001);

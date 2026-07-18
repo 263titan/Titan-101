@@ -60,10 +60,8 @@ pub fn apply_blade_offset(path: &CutPath, offset_mm: f64) -> CutPath {
         for i in 0..result_segments.len() {
             let next = (i + 1) % result_segments.len();
             // Average the shared point between consecutive segments
-            let avg_x =
-                (result_segments[i].end.x + result_segments[next].start.x) * 0.5;
-            let avg_y =
-                (result_segments[i].end.y + result_segments[next].start.y) * 0.5;
+            let avg_x = (result_segments[i].end.x + result_segments[next].start.x) * 0.5;
+            let avg_y = (result_segments[i].end.y + result_segments[next].start.y) * 0.5;
             let avg = Point::new(avg_x, avg_y);
             result_segments[i].end = avg;
             result_segments[next].start = avg;

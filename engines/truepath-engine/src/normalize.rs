@@ -106,7 +106,14 @@ mod tests {
         };
         let closed = close_open_paths(&path, 0.01);
         assert!(closed.closed);
-        assert!(closed.segments.last().unwrap().end.almost_eq(Point::new(0.0, 0.0)));
+        assert!(
+            closed
+                .segments
+                .last()
+                .unwrap()
+                .end
+                .almost_eq(Point::new(0.0, 0.0))
+        );
     }
 
     #[test]

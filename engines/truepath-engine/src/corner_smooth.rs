@@ -73,11 +73,7 @@ pub fn smooth_corner_arc(
 /// Smooth corners in a cut path where the turning angle exceeds `angle_threshold_deg`.
 ///
 /// Sharp corners are replaced with small arcs of the given `radius_mm`.
-pub fn smooth_corners(
-    path: &mut CutPath,
-    angle_threshold_deg: f64,
-    radius_mm: f64,
-) {
+pub fn smooth_corners(path: &mut CutPath, angle_threshold_deg: f64, radius_mm: f64) {
     if path.segments.len() < 3 || radius_mm < 1e-6 || angle_threshold_deg <= 0.0 {
         return;
     }
@@ -133,7 +129,6 @@ pub fn smooth_corners(
     path.segments = new_segments;
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,19 +149,28 @@ mod tests {
     #[test]
     fn angle_straight_line() {
         let angle = corner_angle(&pt(0.0, 0.0), &pt(1.0, 0.0), &pt(2.0, 0.0));
-        assert!(angle < 1.0, "straight line turning angle should be ~0, got {angle}");
+        assert!(
+            angle < 1.0,
+            "straight line turning angle should be ~0, got {angle}"
+        );
     }
 
     #[test]
     fn angle_right_angle() {
         let angle = corner_angle(&pt(0.0, 0.0), &pt(1.0, 0.0), &pt(1.0, 1.0));
-        assert!((angle - 90.0).abs() < 1.0, "right angle turning should be ~90, got {angle}");
+        assert!(
+            (angle - 90.0).abs() < 1.0,
+            "right angle turning should be ~90, got {angle}"
+        );
     }
 
     #[test]
     fn angle_sharp_reversal() {
         let angle = corner_angle(&pt(0.0, 0.0), &pt(1.0, 0.0), &pt(0.0, 0.0));
-        assert!((angle - 180.0).abs() < 1.0, "reversal turning angle should be ~180, got {angle}");
+        assert!(
+            (angle - 180.0).abs() < 1.0,
+            "reversal turning angle should be ~180, got {angle}"
+        );
     }
 
     #[test]

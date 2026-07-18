@@ -95,34 +95,234 @@ pub struct CalibrationMatrix {
 fn sid_targets_for_standard(standard: FograStandard) -> Vec<SidTarget> {
     match standard {
         FograStandard::Fogra51 => vec![
-            SidTarget { channel: InkChannel::Cyan,    density: 1.40, lab: LabTarget { l: 55.0, a: -38.0, b: -50.0 }, tolerance_plus: 0.05, tolerance_minus: 0.05 },
-            SidTarget { channel: InkChannel::Magenta, density: 1.45, lab: LabTarget { l: 48.0, a: 74.0,  b: -6.0  }, tolerance_plus: 0.05, tolerance_minus: 0.05 },
-            SidTarget { channel: InkChannel::Yellow,  density: 1.00, lab: LabTarget { l: 89.0, a: -5.0,  b: 93.0  }, tolerance_plus: 0.05, tolerance_minus: 0.05 },
-            SidTarget { channel: InkChannel::Black,   density: 1.70, lab: LabTarget { l: 16.0, a: 0.0,   b: 0.0   }, tolerance_plus: 0.05, tolerance_minus: 0.05 },
+            SidTarget {
+                channel: InkChannel::Cyan,
+                density: 1.40,
+                lab: LabTarget {
+                    l: 55.0,
+                    a: -38.0,
+                    b: -50.0,
+                },
+                tolerance_plus: 0.05,
+                tolerance_minus: 0.05,
+            },
+            SidTarget {
+                channel: InkChannel::Magenta,
+                density: 1.45,
+                lab: LabTarget {
+                    l: 48.0,
+                    a: 74.0,
+                    b: -6.0,
+                },
+                tolerance_plus: 0.05,
+                tolerance_minus: 0.05,
+            },
+            SidTarget {
+                channel: InkChannel::Yellow,
+                density: 1.00,
+                lab: LabTarget {
+                    l: 89.0,
+                    a: -5.0,
+                    b: 93.0,
+                },
+                tolerance_plus: 0.05,
+                tolerance_minus: 0.05,
+            },
+            SidTarget {
+                channel: InkChannel::Black,
+                density: 1.70,
+                lab: LabTarget {
+                    l: 16.0,
+                    a: 0.0,
+                    b: 0.0,
+                },
+                tolerance_plus: 0.05,
+                tolerance_minus: 0.05,
+            },
         ],
         FograStandard::Fogra52 => vec![
-            SidTarget { channel: InkChannel::Cyan,    density: 1.05, lab: LabTarget { l: 60.0, a: -30.0, b: -40.0 }, tolerance_plus: 0.06, tolerance_minus: 0.06 },
-            SidTarget { channel: InkChannel::Magenta, density: 1.10, lab: LabTarget { l: 52.0, a: 60.0,  b: -5.0  }, tolerance_plus: 0.06, tolerance_minus: 0.06 },
-            SidTarget { channel: InkChannel::Yellow,  density: 0.80, lab: LabTarget { l: 90.0, a: -4.0,  b: 80.0  }, tolerance_plus: 0.06, tolerance_minus: 0.06 },
-            SidTarget { channel: InkChannel::Black,   density: 1.30, lab: LabTarget { l: 20.0, a: 0.0,   b: 0.0   }, tolerance_plus: 0.06, tolerance_minus: 0.06 },
+            SidTarget {
+                channel: InkChannel::Cyan,
+                density: 1.05,
+                lab: LabTarget {
+                    l: 60.0,
+                    a: -30.0,
+                    b: -40.0,
+                },
+                tolerance_plus: 0.06,
+                tolerance_minus: 0.06,
+            },
+            SidTarget {
+                channel: InkChannel::Magenta,
+                density: 1.10,
+                lab: LabTarget {
+                    l: 52.0,
+                    a: 60.0,
+                    b: -5.0,
+                },
+                tolerance_plus: 0.06,
+                tolerance_minus: 0.06,
+            },
+            SidTarget {
+                channel: InkChannel::Yellow,
+                density: 0.80,
+                lab: LabTarget {
+                    l: 90.0,
+                    a: -4.0,
+                    b: 80.0,
+                },
+                tolerance_plus: 0.06,
+                tolerance_minus: 0.06,
+            },
+            SidTarget {
+                channel: InkChannel::Black,
+                density: 1.30,
+                lab: LabTarget {
+                    l: 20.0,
+                    a: 0.0,
+                    b: 0.0,
+                },
+                tolerance_plus: 0.06,
+                tolerance_minus: 0.06,
+            },
         ],
         FograStandard::Fogra53 => vec![
-            SidTarget { channel: InkChannel::Cyan,    density: 0.90, lab: LabTarget { l: 62.0, a: -25.0, b: -35.0 }, tolerance_plus: 0.08, tolerance_minus: 0.08 },
-            SidTarget { channel: InkChannel::Magenta, density: 0.95, lab: LabTarget { l: 55.0, a: 52.0,  b: -4.0  }, tolerance_plus: 0.08, tolerance_minus: 0.08 },
-            SidTarget { channel: InkChannel::Yellow,  density: 0.70, lab: LabTarget { l: 91.0, a: -3.0,  b: 70.0  }, tolerance_plus: 0.08, tolerance_minus: 0.08 },
-            SidTarget { channel: InkChannel::Black,   density: 1.10, lab: LabTarget { l: 24.0, a: 0.0,   b: 0.0   }, tolerance_plus: 0.08, tolerance_minus: 0.08 },
+            SidTarget {
+                channel: InkChannel::Cyan,
+                density: 0.90,
+                lab: LabTarget {
+                    l: 62.0,
+                    a: -25.0,
+                    b: -35.0,
+                },
+                tolerance_plus: 0.08,
+                tolerance_minus: 0.08,
+            },
+            SidTarget {
+                channel: InkChannel::Magenta,
+                density: 0.95,
+                lab: LabTarget {
+                    l: 55.0,
+                    a: 52.0,
+                    b: -4.0,
+                },
+                tolerance_plus: 0.08,
+                tolerance_minus: 0.08,
+            },
+            SidTarget {
+                channel: InkChannel::Yellow,
+                density: 0.70,
+                lab: LabTarget {
+                    l: 91.0,
+                    a: -3.0,
+                    b: 70.0,
+                },
+                tolerance_plus: 0.08,
+                tolerance_minus: 0.08,
+            },
+            SidTarget {
+                channel: InkChannel::Black,
+                density: 1.10,
+                lab: LabTarget {
+                    l: 24.0,
+                    a: 0.0,
+                    b: 0.0,
+                },
+                tolerance_plus: 0.08,
+                tolerance_minus: 0.08,
+            },
         ],
         FograStandard::Gracol2006 => vec![
-            SidTarget { channel: InkChannel::Cyan,    density: 1.50, lab: LabTarget { l: 54.0, a: -39.0, b: -51.0 }, tolerance_plus: 0.04, tolerance_minus: 0.04 },
-            SidTarget { channel: InkChannel::Magenta, density: 1.55, lab: LabTarget { l: 46.0, a: 76.0,  b: -7.0  }, tolerance_plus: 0.04, tolerance_minus: 0.04 },
-            SidTarget { channel: InkChannel::Yellow,  density: 1.05, lab: LabTarget { l: 89.0, a: -6.0,  b: 95.0  }, tolerance_plus: 0.04, tolerance_minus: 0.04 },
-            SidTarget { channel: InkChannel::Black,   density: 1.80, lab: LabTarget { l: 15.0, a: 0.0,   b: 0.0   }, tolerance_plus: 0.04, tolerance_minus: 0.04 },
+            SidTarget {
+                channel: InkChannel::Cyan,
+                density: 1.50,
+                lab: LabTarget {
+                    l: 54.0,
+                    a: -39.0,
+                    b: -51.0,
+                },
+                tolerance_plus: 0.04,
+                tolerance_minus: 0.04,
+            },
+            SidTarget {
+                channel: InkChannel::Magenta,
+                density: 1.55,
+                lab: LabTarget {
+                    l: 46.0,
+                    a: 76.0,
+                    b: -7.0,
+                },
+                tolerance_plus: 0.04,
+                tolerance_minus: 0.04,
+            },
+            SidTarget {
+                channel: InkChannel::Yellow,
+                density: 1.05,
+                lab: LabTarget {
+                    l: 89.0,
+                    a: -6.0,
+                    b: 95.0,
+                },
+                tolerance_plus: 0.04,
+                tolerance_minus: 0.04,
+            },
+            SidTarget {
+                channel: InkChannel::Black,
+                density: 1.80,
+                lab: LabTarget {
+                    l: 15.0,
+                    a: 0.0,
+                    b: 0.0,
+                },
+                tolerance_plus: 0.04,
+                tolerance_minus: 0.04,
+            },
         ],
         FograStandard::Swop2006 => vec![
-            SidTarget { channel: InkChannel::Cyan,    density: 1.30, lab: LabTarget { l: 57.0, a: -35.0, b: -46.0 }, tolerance_plus: 0.06, tolerance_minus: 0.06 },
-            SidTarget { channel: InkChannel::Magenta, density: 1.35, lab: LabTarget { l: 49.0, a: 70.0,  b: -6.0  }, tolerance_plus: 0.06, tolerance_minus: 0.06 },
-            SidTarget { channel: InkChannel::Yellow,  density: 0.95, lab: LabTarget { l: 89.0, a: -5.0,  b: 88.0  }, tolerance_plus: 0.06, tolerance_minus: 0.06 },
-            SidTarget { channel: InkChannel::Black,   density: 1.60, lab: LabTarget { l: 17.0, a: 0.0,   b: 0.0   }, tolerance_plus: 0.06, tolerance_minus: 0.06 },
+            SidTarget {
+                channel: InkChannel::Cyan,
+                density: 1.30,
+                lab: LabTarget {
+                    l: 57.0,
+                    a: -35.0,
+                    b: -46.0,
+                },
+                tolerance_plus: 0.06,
+                tolerance_minus: 0.06,
+            },
+            SidTarget {
+                channel: InkChannel::Magenta,
+                density: 1.35,
+                lab: LabTarget {
+                    l: 49.0,
+                    a: 70.0,
+                    b: -6.0,
+                },
+                tolerance_plus: 0.06,
+                tolerance_minus: 0.06,
+            },
+            SidTarget {
+                channel: InkChannel::Yellow,
+                density: 0.95,
+                lab: LabTarget {
+                    l: 89.0,
+                    a: -5.0,
+                    b: 88.0,
+                },
+                tolerance_plus: 0.06,
+                tolerance_minus: 0.06,
+            },
+            SidTarget {
+                channel: InkChannel::Black,
+                density: 1.60,
+                lab: LabTarget {
+                    l: 17.0,
+                    a: 0.0,
+                    b: 0.0,
+                },
+                tolerance_plus: 0.06,
+                tolerance_minus: 0.06,
+            },
         ],
     }
 }
@@ -182,7 +382,10 @@ fn compute_tvi_curve(channel: InkChannel, standard: FograStandard) -> Vec<TviPoi
         .map(|i| {
             let input = f64::from(i) / 100.0;
             let effective = 1.0 - (1.0 - input).powf(1.0 + base_gain);
-            TviPoint { input, output: effective.clamp(0.0, 1.0) }
+            TviPoint {
+                input,
+                output: effective.clamp(0.0, 1.0),
+            }
         })
         .collect()
 }
@@ -203,7 +406,10 @@ fn compute_density_curve(tvi: &[TviPoint], sid: f64) -> Vec<DensityPoint> {
             } else {
                 -((1.0 - effective).log10()) * sid
             };
-            DensityPoint { tone_value: p.input, density: density.clamp(0.0, sid * 1.1) }
+            DensityPoint {
+                tone_value: p.input,
+                density: density.clamp(0.0, sid * 1.1),
+            }
         })
         .collect()
 }
@@ -241,23 +447,37 @@ pub fn compute_calibration_matrix(standard: FograStandard) -> CalibrationMatrix 
     let til = total_ink_limit(standard);
     let pwd = paper_white_density(standard);
 
-    let channels: Vec<ChannelCalibrationLut> = [InkChannel::Cyan, InkChannel::Magenta, InkChannel::Yellow, InkChannel::Black]
-        .iter()
-        .map(|&ch| {
-            let tvi_curve = compute_tvi_curve(ch, standard);
-            let density_curve = compute_density_curve(&tvi_curve, sid_targets.iter().find(|s| s.channel == ch).map_or(1.0, |s| s.density));
-            let entries = compute_inverse_tvi(&tvi_curve);
-            let sid = sid_targets.iter().find(|s| s.channel == ch).map_or(1.0, |s| s.density);
+    let channels: Vec<ChannelCalibrationLut> = [
+        InkChannel::Cyan,
+        InkChannel::Magenta,
+        InkChannel::Yellow,
+        InkChannel::Black,
+    ]
+    .iter()
+    .map(|&ch| {
+        let tvi_curve = compute_tvi_curve(ch, standard);
+        let density_curve = compute_density_curve(
+            &tvi_curve,
+            sid_targets
+                .iter()
+                .find(|s| s.channel == ch)
+                .map_or(1.0, |s| s.density),
+        );
+        let entries = compute_inverse_tvi(&tvi_curve);
+        let sid = sid_targets
+            .iter()
+            .find(|s| s.channel == ch)
+            .map_or(1.0, |s| s.density);
 
-            ChannelCalibrationLut {
-                channel: ch,
-                entries,
-                tvi_curve,
-                density_curve,
-                sid_target: sid,
-            }
-        })
-        .collect();
+        ChannelCalibrationLut {
+            channel: ch,
+            entries,
+            tvi_curve,
+            density_curve,
+            sid_target: sid,
+        }
+    })
+    .collect();
 
     // Compute NPDC (Neutral Print Density Curve) — shared across channels
     let npdc_entries: Vec<TviPoint> = (0..=100)
@@ -265,19 +485,31 @@ pub fn compute_calibration_matrix(standard: FograStandard) -> CalibrationMatrix 
             let x = f64::from(i) / 100.0;
             // Neutral gray: all channels at equal tone value
             // Effective density = average of all channel densities
-            let avg_density: f64 = channels.iter().map(|c| {
-                c.density_curve[i as usize].density
-            }).sum::<f64>() / 4.0;
+            let avg_density: f64 = channels
+                .iter()
+                .map(|c| c.density_curve[i as usize].density)
+                .sum::<f64>()
+                / 4.0;
             let max_density = til / 100.0; // approximate
-            let normalized = if max_density > 0.0 { avg_density / max_density } else { x };
-            TviPoint { input: x, output: normalized.clamp(0.0, 1.0) }
+            let normalized = if max_density > 0.0 {
+                avg_density / max_density
+            } else {
+                x
+            };
+            TviPoint {
+                input: x,
+                output: normalized.clamp(0.0, 1.0),
+            }
         })
         .collect();
 
     // Compliance score: how close the NPDC is to the ideal neutral line
-    let compliance_score = 1.0 - npdc_entries.iter().map(|p| {
-        (p.output - p.input).abs()
-    }).sum::<f64>() / npdc_entries.len() as f64;
+    let compliance_score = 1.0
+        - npdc_entries
+            .iter()
+            .map(|p| (p.output - p.input).abs())
+            .sum::<f64>()
+            / npdc_entries.len() as f64;
 
     CalibrationMatrix {
         standard,
@@ -339,13 +571,19 @@ mod tests {
 
     #[test]
     fn tvi_curve_monotonically_increasing() {
-        for ch in [InkChannel::Cyan, InkChannel::Magenta, InkChannel::Yellow, InkChannel::Black] {
+        for ch in [
+            InkChannel::Cyan,
+            InkChannel::Magenta,
+            InkChannel::Yellow,
+            InkChannel::Black,
+        ] {
             let tvi = compute_tvi_curve(ch, FograStandard::Fogra51);
             for i in 1..tvi.len() {
                 assert!(
                     tvi[i].output >= tvi[i - 1].output - 0.001,
                     "TVI not monotonic for {:?} at index {}",
-                    ch, i
+                    ch,
+                    i
                 );
             }
         }
@@ -371,7 +609,12 @@ mod tests {
     #[test]
     fn correction_lut_length_256() {
         let matrix = compute_calibration_matrix(FograStandard::Fogra51);
-        for ch in [InkChannel::Cyan, InkChannel::Magenta, InkChannel::Yellow, InkChannel::Black] {
+        for ch in [
+            InkChannel::Cyan,
+            InkChannel::Magenta,
+            InkChannel::Yellow,
+            InkChannel::Black,
+        ] {
             let lut = generate_correction_lut(&matrix, ch);
             assert_eq!(lut.len(), 256);
         }
@@ -422,6 +665,9 @@ mod tests {
     fn paper_white_density_varies_by_standard() {
         let pwd51 = paper_white_density(FograStandard::Fogra51);
         let pwd53 = paper_white_density(FograStandard::Fogra53);
-        assert!(pwd51 < pwd53, "Coated should have lower paper white density than newsprint");
+        assert!(
+            pwd51 < pwd53,
+            "Coated should have lower paper white density than newsprint"
+        );
     }
 }

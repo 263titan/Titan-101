@@ -111,52 +111,45 @@ pub use crate::types::Lab;
 
 /// Standard illuminant SPDs (sampled at 10nm from 400–700nm).
 const D50_SPD: [f64; 31] = [
-    0.8530, 0.8780, 0.9040, 0.9240, 0.9420, 0.9590, 0.9740, 0.9850,
-    0.9930, 0.9990, 1.0030, 1.0060, 1.0070, 1.0080, 1.0070, 1.0060,
-    1.0040, 1.0010, 0.9980, 0.9940, 0.9890, 0.9840, 0.9780, 0.9710,
+    0.8530, 0.8780, 0.9040, 0.9240, 0.9420, 0.9590, 0.9740, 0.9850, 0.9930, 0.9990, 1.0030, 1.0060,
+    1.0070, 1.0080, 1.0070, 1.0060, 1.0040, 1.0010, 0.9980, 0.9940, 0.9890, 0.9840, 0.9780, 0.9710,
     0.9640, 0.9550, 0.9460, 0.9360, 0.9250, 0.9140, 0.9020,
 ];
 
 const D65_SPD: [f64; 31] = [
-    0.8275, 0.8712, 0.9149, 0.9250, 0.9340, 0.9710, 1.0040, 1.0140,
-    1.0070, 0.9970, 0.9920, 0.9850, 0.9780, 0.9720, 0.9680, 0.9640,
-    0.9610, 0.9570, 0.9490, 0.9420, 0.9350, 0.9280, 0.9190, 0.9070,
+    0.8275, 0.8712, 0.9149, 0.9250, 0.9340, 0.9710, 1.0040, 1.0140, 1.0070, 0.9970, 0.9920, 0.9850,
+    0.9780, 0.9720, 0.9680, 0.9640, 0.9610, 0.9570, 0.9490, 0.9420, 0.9350, 0.9280, 0.9190, 0.9070,
     0.8960, 0.8950, 0.8930, 0.8940, 0.8960, 0.8970, 0.8990,
 ];
 
 const A_SPD: [f64; 31] = [
-    0.0916, 0.1090, 0.1280, 0.1490, 0.1710, 0.1950, 0.2200, 0.2470,
-    0.2750, 0.3040, 0.3350, 0.3670, 0.4000, 0.4340, 0.4690, 0.5050,
-    0.5410, 0.5780, 0.6150, 0.6520, 0.6890, 0.7260, 0.7620, 0.7980,
+    0.0916, 0.1090, 0.1280, 0.1490, 0.1710, 0.1950, 0.2200, 0.2470, 0.2750, 0.3040, 0.3350, 0.3670,
+    0.4000, 0.4340, 0.4690, 0.5050, 0.5410, 0.5780, 0.6150, 0.6520, 0.6890, 0.7260, 0.7620, 0.7980,
     0.8330, 0.8670, 0.9000, 0.9310, 0.9610, 0.9900, 1.0170,
 ];
 
 const F11_SPD: [f64; 31] = [
-    0.3800, 0.5200, 0.6400, 0.7200, 0.6500, 0.5200, 0.4400, 0.4800,
-    0.5500, 0.6100, 0.6300, 0.6000, 0.5400, 0.5200, 0.5500, 0.5900,
-    0.6100, 0.6000, 0.5800, 0.5600, 0.5400, 0.5300, 0.5200, 0.5200,
+    0.3800, 0.5200, 0.6400, 0.7200, 0.6500, 0.5200, 0.4400, 0.4800, 0.5500, 0.6100, 0.6300, 0.6000,
+    0.5400, 0.5200, 0.5500, 0.5900, 0.6100, 0.6000, 0.5800, 0.5600, 0.5400, 0.5300, 0.5200, 0.5200,
     0.5300, 0.5400, 0.5500, 0.5600, 0.5700, 0.5800, 0.5900,
 ];
 
 /// CIE 1931 2° standard observer (31 bands at 10nm from 400–700nm).
 const OBSERVER_X: [f64; 31] = [
-    0.0143, 0.0233, 0.0435, 0.0776, 0.1344, 0.2148, 0.3282, 0.5030,
-    0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570,
-    0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320,
+    0.0143, 0.0233, 0.0435, 0.0776, 0.1344, 0.2148, 0.3282, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950,
+    0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320,
     0.0170, 0.0082, 0.0041, 0.0021, 0.0010, 0.0005, 0.0003,
 ];
 
 const OBSERVER_Y: [f64; 31] = [
-    0.0004, 0.0012, 0.0040, 0.0116, 0.0230, 0.0380, 0.0600, 0.0910,
-    0.1390, 0.2080, 0.3230, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950,
-    0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650,
+    0.0004, 0.0012, 0.0040, 0.0116, 0.0230, 0.0380, 0.0600, 0.0910, 0.1390, 0.2080, 0.3230, 0.5030,
+    0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650,
     0.1750, 0.1070, 0.0610, 0.0320, 0.0170, 0.0082, 0.0041,
 ];
 
 const OBSERVER_Z: [f64; 31] = [
-    0.0679, 0.1102, 0.2074, 0.3713, 0.6456, 1.0390, 1.3856, 1.6229,
-    1.7471, 1.7826, 1.7721, 1.7441, 1.6692, 1.5281, 1.2876, 1.0419,
-    0.8130, 0.6162, 0.4652, 0.3533, 0.2720, 0.2123, 0.1582, 0.1117,
+    0.0679, 0.1102, 0.2074, 0.3713, 0.6456, 1.0390, 1.3856, 1.6229, 1.7471, 1.7826, 1.7721, 1.7441,
+    1.6692, 1.5281, 1.2876, 1.0419, 0.8130, 0.6162, 0.4652, 0.3533, 0.2720, 0.2123, 0.1582, 0.1117,
     0.0782, 0.0573, 0.0422, 0.0298, 0.0203, 0.0134, 0.0087,
 ];
 
@@ -172,12 +165,12 @@ pub fn analyze_hyperspectral_line(
     spatial_resolution_mm: f64,
     swir_data: Option<&[Vec<f64>]>,
 ) -> HyperspectralAnalysisResult {
-    let spatial_positions = spectral_cube.len();
+    let _spatial_positions = spectral_cube.len();
     let spectral_bands = spectral_cube.first().map_or(0, |v| v.len());
 
     // Visible spectrum analysis (bands 0–30 for 400–700nm at 10nm steps)
     let vis_bands = spectral_bands.min(31);
-    let swir_bands = swir_data.map_or(0, |d| d.first().map_or(0, |v| v.len()));
+    let _swir_bands = swir_data.map_or(0, |d| d.first().map_or(0, |v| v.len()));
 
     // 1. Coating uniformity from visible bands
     let coating_uniformity = compute_coating_uniformity(spectral_cube, vis_bands);
@@ -243,9 +236,11 @@ fn compute_coating_uniformity(cube: &[Vec<f64>], vis_bands: usize) -> f64 {
     }
 
     let mean = avg_reflectances.iter().sum::<f64>() / avg_reflectances.len() as f64;
-    let variance = avg_reflectances.iter()
+    let variance = avg_reflectances
+        .iter()
         .map(|&r| (r - mean).powi(2))
-        .sum::<f64>() / avg_reflectances.len() as f64;
+        .sum::<f64>()
+        / avg_reflectances.len() as f64;
     let stddev = variance.sqrt();
 
     // Uniformity = 1 - (stddev / mean), clamped to [0, 1]
@@ -271,9 +266,8 @@ fn compute_ink_thickness_swir(swir_cube: &[Vec<f64>]) -> f64 {
     }
 
     // Average SWIR reflectance
-    let avg_reflectance: f64 = swir_cube.iter()
-        .flat_map(|row| row.iter())
-        .sum::<f64>() / (swir_cube.len() * bands) as f64;
+    let avg_reflectance: f64 =
+        swir_cube.iter().flat_map(|row| row.iter()).sum::<f64>() / (swir_cube.len() * bands) as f64;
 
     // Ink thickness correlates with absorption depth in SWIR
     // Thicker ink → lower reflectance in SWIR
@@ -289,9 +283,11 @@ fn estimate_ink_thickness_visible(cube: &[Vec<f64>]) -> f64 {
     }
 
     let bands = cube[0].len().min(31);
-    let avg_reflectance: f64 = cube.iter()
+    let avg_reflectance: f64 = cube
+        .iter()
         .map(|row| row[..bands].iter().sum::<f64>() / bands as f64)
-        .sum::<f64>() / cube.len() as f64;
+        .sum::<f64>()
+        / cube.len() as f64;
 
     let absorption_depth = 1.0 - avg_reflectance;
     (absorption_depth * 8.0).clamp(0.3, 4.0)
@@ -322,21 +318,35 @@ fn assess_drying_state_swir(swir_cube: &[Vec<f64>]) -> DryingState {
     }
 
     // Average reflectance at water absorption bands vs baseline
-    let avg_baseline: f64 = swir_cube.iter()
+    let avg_baseline: f64 = swir_cube
+        .iter()
         .map(|row| row.get(band_baseline).copied().unwrap_or(0.5))
-        .sum::<f64>() / swir_cube.len() as f64;
+        .sum::<f64>()
+        / swir_cube.len() as f64;
 
-    let avg_1450: f64 = swir_cube.iter()
+    let avg_1450: f64 = swir_cube
+        .iter()
         .map(|row| row.get(band_1450).copied().unwrap_or(0.5))
-        .sum::<f64>() / swir_cube.len() as f64;
+        .sum::<f64>()
+        / swir_cube.len() as f64;
 
-    let avg_1940: f64 = swir_cube.iter()
+    let avg_1940: f64 = swir_cube
+        .iter()
         .map(|row| row.get(band_1940).copied().unwrap_or(0.5))
-        .sum::<f64>() / swir_cube.len() as f64;
+        .sum::<f64>()
+        / swir_cube.len() as f64;
 
     // Moisture ratio: lower reflectance at water bands = more moisture
-    let moisture_1450 = if avg_baseline > 1e-10 { 1.0 - avg_1450 / avg_baseline } else { 0.0 };
-    let moisture_1940 = if avg_baseline > 1e-10 { 1.0 - avg_1940 / avg_baseline } else { 0.0 };
+    let moisture_1450 = if avg_baseline > 1e-10 {
+        1.0 - avg_1450 / avg_baseline
+    } else {
+        0.0
+    };
+    let moisture_1940 = if avg_baseline > 1e-10 {
+        1.0 - avg_1940 / avg_baseline
+    } else {
+        0.0
+    };
     let moisture_index = (moisture_1450 + moisture_1940) / 2.0;
 
     // Baseline too low means substrate has lost internal moisture (over-dried)
@@ -357,10 +367,26 @@ fn assess_drying_state_swir(swir_cube: &[Vec<f64>]) -> DryingState {
 fn evaluate_metamerism(cube: &[Vec<f64>], vis_bands: usize) -> MetamerismEvaluation {
     if cube.is_empty() || vis_bands == 0 {
         return MetamerismEvaluation {
-            d50_lab: Lab { l: 0.0, a: 0.0, b: 0.0 },
-            d65_lab: Lab { l: 0.0, a: 0.0, b: 0.0 },
-            a_lab: Lab { l: 0.0, a: 0.0, b: 0.0 },
-            f11_lab: Lab { l: 0.0, a: 0.0, b: 0.0 },
+            d50_lab: Lab {
+                l: 0.0,
+                a: 0.0,
+                b: 0.0,
+            },
+            d65_lab: Lab {
+                l: 0.0,
+                a: 0.0,
+                b: 0.0,
+            },
+            a_lab: Lab {
+                l: 0.0,
+                a: 0.0,
+                b: 0.0,
+            },
+            f11_lab: Lab {
+                l: 0.0,
+                a: 0.0,
+                b: 0.0,
+            },
             max_delta_e: 0.0,
             grade: "imperceptible".to_string(),
         };
@@ -369,7 +395,10 @@ fn evaluate_metamerism(cube: &[Vec<f64>], vis_bands: usize) -> MetamerismEvaluat
     // Average spectrum across spatial positions
     let avg_spectrum: Vec<f64> = (0..vis_bands)
         .map(|band| {
-            let sum: f64 = cube.iter().map(|row| row.get(band).copied().unwrap_or(0.0)).sum();
+            let sum: f64 = cube
+                .iter()
+                .map(|row| row.get(band).copied().unwrap_or(0.0))
+                .sum();
             sum / cube.len() as f64
         })
         .collect();
@@ -416,20 +445,30 @@ fn analyze_substrate_swir(swir_cube: &[Vec<f64>]) -> SubstrateFlags {
 
     // OBA detection: strong absorption in 350-420nm (visible) but we're in SWIR
     // Use the 960-1100nm region as baseline for OBA fluorescence
-    let avg_960_1100: f64 = swir_cube.iter()
+    let avg_960_1100: f64 = swir_cube
+        .iter()
         .take(bands / 4)
         .flat_map(|row| row.iter())
-        .sum::<f64>() / (swir_cube.len() * bands / 4).max(1) as f64;
+        .sum::<f64>()
+        / (swir_cube.len() * bands / 4).max(1) as f64;
 
-    let oba_level = if avg_960_1100 > 0.85 { 0.7 } else if avg_960_1100 > 0.7 { 0.3 } else { 0.1 };
+    let oba_level = if avg_960_1100 > 0.85 {
+        0.7
+    } else if avg_960_1100 > 0.7 {
+        0.3
+    } else {
+        0.1
+    };
 
     // Moisture from 1900-2100nm absorption
     let moisture = if bands > 80 {
         let band_1900 = bands * 7 / 10;
         let band_2100 = bands * 8 / 10;
-        let avg_1900_2100: f64 = swir_cube.iter()
+        let avg_1900_2100: f64 = swir_cube
+            .iter()
             .flat_map(|row| row.iter().skip(band_1900).take(band_2100 - band_1900))
-            .sum::<f64>() / (swir_cube.len() * (band_2100 - band_1900)).max(1) as f64;
+            .sum::<f64>()
+            / (swir_cube.len() * (band_2100 - band_1900)).max(1) as f64;
         (1.0 - avg_1900_2100).clamp(0.0, 1.0)
     } else {
         0.0
@@ -437,7 +476,13 @@ fn analyze_substrate_swir(swir_cube: &[Vec<f64>]) -> SubstrateFlags {
 
     SubstrateFlags {
         optical_brightener_level: oba_level,
-        coating_type: if avg_960_1100 > 0.8 { "glossy".to_string() } else if avg_960_1100 > 0.6 { "satin".to_string() } else { "matte".to_string() },
+        coating_type: if avg_960_1100 > 0.8 {
+            "glossy".to_string()
+        } else if avg_960_1100 > 0.6 {
+            "satin".to_string()
+        } else {
+            "matte".to_string()
+        },
         estimated_gsm: 150.0 + avg_960_1100 * 100.0,
         fiber_type: "woodfree".to_string(),
         moisture_content: moisture,
@@ -485,12 +530,20 @@ fn spectrum_to_lab_illuminant(spectrum: &[f64], illuminant: &[f64; 31]) -> Lab {
 fn xyz_to_lab(xyz: [f64; 3]) -> Lab {
     let f = |t: f64| {
         let d: f64 = 6.0 / 29.0;
-        if t > d.powi(3) { t.cbrt() } else { t / (3.0 * d * d) + 4.0 / 29.0 }
+        if t > d.powi(3) {
+            t.cbrt()
+        } else {
+            t / (3.0 * d * d) + 4.0 / 29.0
+        }
     };
     let fx = f(xyz[0] / 0.9642);
     let fy = f(xyz[1] / 1.0);
     let fz = f(xyz[2] / 0.8251);
-    Lab { l: 116.0 * fy - 16.0, a: 500.0 * (fx - fy), b: 200.0 * (fy - fz) }
+    Lab {
+        l: 116.0 * fy - 16.0,
+        a: 500.0 * (fx - fy),
+        b: 200.0 * (fy - fz),
+    }
 }
 
 /// CIEDE2000 ΔE.
@@ -510,30 +563,50 @@ fn delta_e_2000(c1: Lab, c2: Lab) -> f64 {
     let c1p = (a1p * a1p + c1.b * c1.b).sqrt();
     let c2p = (a2p * a2p + c2.b * c2.b).sqrt();
 
-    let h1p = if c1.b == 0.0 && a1p == 0.0 { 0.0 } else {
+    let h1p = if c1.b == 0.0 && a1p == 0.0 {
+        0.0
+    } else {
         let mut h = rad2deg(c1.b.atan2(a1p));
-        if h < 0.0 { h += 360.0; } h
+        if h < 0.0 {
+            h += 360.0;
+        }
+        h
     };
-    let h2p = if c2.b == 0.0 && a2p == 0.0 { 0.0 } else {
+    let h2p = if c2.b == 0.0 && a2p == 0.0 {
+        0.0
+    } else {
         let mut h = rad2deg(c2.b.atan2(a2p));
-        if h < 0.0 { h += 360.0; } h
+        if h < 0.0 {
+            h += 360.0;
+        }
+        h
     };
 
     let dl = c2.l - c1.l;
     let dc = c2p - c1p;
-    let dh = if c1p * c2p == 0.0 { 0.0 }
-    else if (h2p - h1p).abs() <= 180.0 { h2p - h1p }
-    else if h2p - h1p > 180.0 { h2p - h1p - 360.0 }
-    else { h2p - h1p + 360.0 };
+    let dh = if c1p * c2p == 0.0 {
+        0.0
+    } else if (h2p - h1p).abs() <= 180.0 {
+        h2p - h1p
+    } else if h2p - h1p > 180.0 {
+        h2p - h1p - 360.0
+    } else {
+        h2p - h1p + 360.0
+    };
 
     let dhv = 2.0 * (c1p * c2p).sqrt() * deg2rad(dh / 2.0).sin();
     let l_avg = 0.5 * (c1.l + c2.l);
     let cp_avg = 0.5 * (c1p + c2p);
 
-    let hp_avg = if c1p * c2p == 0.0 { h1p + h2p }
-    else if (h1p - h2p).abs() <= 180.0 { 0.5 * (h1p + h2p) }
-    else if h1p + h2p < 360.0 { 0.5 * (h1p + h2p + 360.0) }
-    else { 0.5 * (h1p + h2p - 360.0) };
+    let hp_avg = if c1p * c2p == 0.0 {
+        h1p + h2p
+    } else if (h1p - h2p).abs() <= 180.0 {
+        0.5 * (h1p + h2p)
+    } else if h1p + h2p < 360.0 {
+        0.5 * (h1p + h2p + 360.0)
+    } else {
+        0.5 * (h1p + h2p - 360.0)
+    };
 
     let t = 1.0 - 0.17 * deg2rad(hp_avg - 30.0).cos()
         + 0.24 * deg2rad(2.0 * hp_avg).cos()
@@ -568,7 +641,8 @@ fn estimate_snr(cube: &[Vec<f64>]) -> f64 {
     }
 
     let mean = all_values.iter().sum::<f64>() / all_values.len() as f64;
-    let variance = all_values.iter().map(|&v| (v - mean).powi(2)).sum::<f64>() / all_values.len() as f64;
+    let variance =
+        all_values.iter().map(|&v| (v - mean).powi(2)).sum::<f64>() / all_values.len() as f64;
     let stddev = variance.sqrt();
 
     // SNR = mean / stddev (in linear), convert to dB

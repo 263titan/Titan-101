@@ -85,9 +85,8 @@ pub fn delta_e_2000(l1: f64, a1: f64, b1: f64, l2: f64, a2: f64, b2: f64) -> f64
         h2_prime - h1_prime + 360.0
     };
 
-    let delta_h_prime_val = 2.0
-        * (c1_prime * c2_prime).sqrt()
-        * (deg2rad(delta_h_prime / 2.0)).sin();
+    let delta_h_prime_val =
+        2.0 * (c1_prime * c2_prime).sqrt() * (deg2rad(delta_h_prime / 2.0)).sin();
 
     // ── Step 3: Compute average hue for rotation / weighting ──
 
@@ -104,17 +103,15 @@ pub fn delta_e_2000(l1: f64, a1: f64, b1: f64, l2: f64, a2: f64, b2: f64) -> f64
         0.5 * (h1_prime + h2_prime - 360.0)
     };
 
-    let t = 1.0
-        - 0.17 * (deg2rad(h_prime_avg - 30.0)).cos()
+    let t = 1.0 - 0.17 * (deg2rad(h_prime_avg - 30.0)).cos()
         + 0.24 * (deg2rad(2.0 * h_prime_avg)).cos()
         + 0.32 * (deg2rad(3.0 * h_prime_avg + 6.0)).cos()
         - 0.20 * (deg2rad(4.0 * h_prime_avg - 63.0)).cos();
 
     // ── Step 4: Apply SL, SC, SH corrections ──
 
-    let s_l = 1.0
-        + 0.015 * (l_prime_avg - 50.0).powi(2)
-            / (20.0 + (l_prime_avg - 50.0).powi(2)).sqrt();
+    let s_l =
+        1.0 + 0.015 * (l_prime_avg - 50.0).powi(2) / (20.0 + (l_prime_avg - 50.0).powi(2)).sqrt();
 
     let s_c = 1.0 + 0.045 * c_prime_avg;
 
@@ -147,6 +144,7 @@ pub fn delta_e_2000(l1: f64, a1: f64, b1: f64, l2: f64, a2: f64, b2: f64) -> f64
 /// # Panics
 /// Never.
 #[must_use]
+#[allow(clippy::too_many_arguments)]
 pub fn delta_e_cmc(
     l1: f64,
     a1: f64,
@@ -207,21 +205,19 @@ pub fn delta_e_cmc(
     let c_avg = 0.5 * (c1 + c2);
 
     // Weighting functions
-    let s_l = if l1 < 16.0 { 0.511 } else { 0.04073 * l1 + 1.057 };
+    let s_l = if l1 < 16.0 {
+        0.511
+    } else {
+        0.04073 * l1 + 1.057
+    };
     let s_c = 0.0638 * c_avg + 1.0;
-    let s_h = {
-        let t_val = if c_avg < 0.000001 {
-            1.0
-        } else {
-            1.0 + 0.015 * c_avg
-        };
-        t_val
+    let s_h = if c_avg < 0.000001 {
+        1.0
+    } else {
+        1.0 + 0.015 * c_avg
     };
 
-    ((dl / (l_weight * s_l)).powi(2)
-        + (dc / (c_weight * s_c)).powi(2)
-        + (dh / s_h).powi(2))
-    .sqrt()
+    ((dl / (l_weight * s_l)).powi(2) + (dc / (c_weight * s_c)).powi(2) + (dh / s_h).powi(2)).sqrt()
 }
 
 /// CIE94 colour difference.
@@ -232,15 +228,7 @@ pub fn delta_e_cmc(
 /// # Panics
 /// Never.
 #[must_use]
-pub fn delta_e_1994(
-    l1: f64,
-    a1: f64,
-    b1: f64,
-    l2: f64,
-    a2: f64,
-    b2: f64,
-    is_textile: bool,
-) -> f64 {
+pub fn delta_e_1994(l1: f64, a1: f64, b1: f64, l2: f64, a2: f64, b2: f64, is_textile: bool) -> f64 {
     let c1 = (a1 * a1 + b1 * b1).sqrt();
     let c2 = (a2 * a2 + b2 * b2).sqrt();
     let c_avg = 0.5 * (c1 + c2);
@@ -263,8 +251,7 @@ pub fn delta_e_1994(
     let s_c = 1.0 + k_1 * c_avg;
     let s_h = 1.0 + k_2 * c_avg;
 
-    ((dl / (k_l * s_l)).powi(2) + (dc / (k_c * s_c)).powi(2) + (dh / (k_h * s_h)).powi(2))
-        .sqrt()
+    ((dl / (k_l * s_l)).powi(2) + (dc / (k_c * s_c)).powi(2) + (dh / (k_h * s_h)).powi(2)).sqrt()
 }
 
 /// DIN99 colour difference — a perceptually uniform space derived from CIE L*a*b*.
@@ -320,7 +307,11 @@ mod tests {
 
     #[test]
     fn de76_same_color() {
-        assert!(approx_eq(delta_e_1976(50.0, 0.0, 0.0, 50.0, 0.0, 0.0), 0.0, EPSILON));
+        assert!(approx_eq(
+            delta_e_1976(50.0, 0.0, 0.0, 50.0, 0.0, 0.0),
+            0.0,
+            EPSILON
+        ));
     }
 
     #[test]
@@ -366,7 +357,11 @@ mod tests {
         // verify monotonicity and ordering properties.
         //
         // Pair 1: identical gray → 0
-        assert!(approx_eq(delta_e_2000(50.0, 0.0, 0.0, 50.0, 0.0, 0.0), 0.0, 1e-10));
+        assert!(approx_eq(
+            delta_e_2000(50.0, 0.0, 0.0, 50.0, 0.0, 0.0),
+            0.0,
+            1e-10
+        ));
         // Pair 2: small lightness change at mid-gray
         let de_llight = delta_e_2000(50.0, 0.0, 0.0, 55.0, 0.0, 0.0);
         assert!(approx_eq(de_llight, 5.0, 0.5)); // SL ≈ 1.0 near L=50, so ~5

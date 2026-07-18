@@ -63,9 +63,9 @@ pub struct TrueShapeNestResult {
 struct OrientedShape {
     polygon: Polygon,
     angle_rad: f64,
-    width: f64,
-    height: f64,
-    area: f64,
+    _width: f64,
+    _height: f64,
+    _area: f64,
 }
 
 impl OrientedShape {
@@ -79,9 +79,9 @@ impl OrientedShape {
         Self {
             polygon: rotated,
             angle_rad: angle,
-            width: w,
-            height: h,
-            area,
+            _width: w,
+            _height: h,
+            _area: area,
         }
     }
 }
@@ -181,7 +181,7 @@ impl NestState {
                     Pt::new(0.0, -spacing),
                 ];
                 for d in &dirs {
-                    if nfp.contains(test_centroid.add(*d)) {
+                    if nfp.contains(test_centroid.translate(*d)) {
                         return false;
                     }
                 }
@@ -265,10 +265,13 @@ pub fn nest_true_shape(
         .map(|s| generate_orientations(s, angle_step_deg))
         .collect();
 
-    let total_area: f64 = shapes.iter().map(|s| {
-        let poly = Polygon::new(s.contour.iter().map(|&(x, y)| Pt::new(x, y)).collect());
-        poly.abs_area()
-    }).sum();
+    let total_area: f64 = shapes
+        .iter()
+        .map(|s| {
+            let poly = Polygon::new(s.contour.iter().map(|&(x, y)| Pt::new(x, y)).collect());
+            poly.abs_area()
+        })
+        .sum();
 
     let mut best_result: Option<TrueShapeNestResult> = None;
 
@@ -405,12 +408,7 @@ mod tests {
         let half = size / 2.0;
         NestShape {
             id,
-            contour: vec![
-                (-half, -half),
-                (half, -half),
-                (half, half),
-                (-half, half),
-            ],
+            contour: vec![(-half, -half), (half, -half), (half, half), (-half, half)],
             allow_rotation: false,
             spacing_mm: 2.0,
             grain_lock: None,
@@ -492,7 +490,9 @@ mod tests {
 
     #[test]
     fn multi_iteration_picks_best() {
-        let shapes: Vec<NestShape> = (0..5).map(|i| square_shape(i, 20.0 + i as f64 * 5.0)).collect();
+        let shapes: Vec<NestShape> = (0..5)
+            .map(|i| square_shape(i, 20.0 + i as f64 * 5.0))
+            .collect();
         let r1 = nest_true_shape(&shapes, 200.0, 1, 90.0);
         let r5 = nest_true_shape(&shapes, 200.0, 5, 90.0);
         // More iterations should be at least as good

@@ -273,9 +273,17 @@ mod tests {
 
     #[test]
     fn optical_laser_not_calibrated_at_boundaries() {
-        let bad1 = OpticalLaserProbe { offset_x: 0.0, offset_y: 0.0, threshold_trigger: 0.0 };
+        let bad1 = OpticalLaserProbe {
+            offset_x: 0.0,
+            offset_y: 0.0,
+            threshold_trigger: 0.0,
+        };
         assert!(!bad1.is_calibrated());
-        let bad2 = OpticalLaserProbe { offset_x: 0.0, offset_y: 0.0, threshold_trigger: 1.0 };
+        let bad2 = OpticalLaserProbe {
+            offset_x: 0.0,
+            offset_y: 0.0,
+            threshold_trigger: 1.0,
+        };
         assert!(!bad2.is_calibrated());
     }
 
@@ -305,7 +313,12 @@ mod tests {
             offset_x: 5.0,
             offset_y: -2.0,
             network_connected: true,
-            dynamic_optics: LensDistortion { cx: 160.0, cy: 120.0, k1: -0.25, k2: 0.05 },
+            dynamic_optics: LensDistortion {
+                cx: 160.0,
+                cy: 120.0,
+                k1: -0.25,
+                k2: 0.05,
+            },
         };
         assert!(connected.is_calibrated());
         assert_eq!(connected.tool_offset(), (5.0, -2.0));
@@ -325,7 +338,12 @@ mod tests {
             offset_x: 0.0,
             offset_y: 0.0,
             network_connected: true,
-            dynamic_optics: LensDistortion { cx: 320.0, cy: 240.0, k1: -0.3, k2: 0.1 },
+            dynamic_optics: LensDistortion {
+                cx: 320.0,
+                cy: 240.0,
+                k1: -0.3,
+                k2: 0.1,
+            },
         };
         let buffer = vec![128u8; 640 * 480];
         let telemetry = socket.wrap_incoming_buffer(640, 480, &buffer);

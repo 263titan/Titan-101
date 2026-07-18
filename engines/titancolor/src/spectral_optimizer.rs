@@ -31,7 +31,7 @@
 //! - Maximum iterations configurable (default: 2000)
 
 use crate::spectral::{ColorError, SPECTRAL_BANDS, SpectralProfile};
-use crate::spectral_metrics::{evaluate_metamerism, spectral_rms, MetamericResult};
+use crate::spectral_metrics::{MetamericResult, evaluate_metamerism, spectral_rms};
 
 // ── Ink Channel Definitions ────────────────────────────────────────────────
 
@@ -97,51 +97,44 @@ pub struct InkProperties {
 pub const INK_K_CMYKOGV: [[f32; SPECTRAL_BANDS]; NUM_CHANNELS] = [
     // ── Cyan (absorbs red: 580–700 nm) ──
     [
-        0.05, 0.05, 0.04, 0.04, 0.04, 0.04, 0.05, 0.05, 0.06, 0.07,
-        0.08, 0.10, 0.14, 0.22, 0.38, 0.65, 1.10, 1.70, 2.40, 3.00,
-        3.40, 3.60, 3.70, 3.80, 3.90, 4.00, 4.10, 4.20, 4.30, 4.30,
+        0.05, 0.05, 0.04, 0.04, 0.04, 0.04, 0.05, 0.05, 0.06, 0.07, 0.08, 0.10, 0.14, 0.22, 0.38,
+        0.65, 1.10, 1.70, 2.40, 3.00, 3.40, 3.60, 3.70, 3.80, 3.90, 4.00, 4.10, 4.20, 4.30, 4.30,
         4.20, 4.10, 3.90, 3.60, 3.30, 3.00,
     ],
     // ── Magenta (absorbs green: 490–580 nm) ──
     [
-        0.04, 0.04, 0.04, 0.04, 0.04, 0.05, 0.06, 0.08, 0.12, 0.20,
-        0.35, 0.60, 1.00, 1.60, 2.40, 3.10, 3.50, 3.40, 3.00, 2.50,
-        2.00, 1.60, 1.20, 0.85, 0.55, 0.35, 0.22, 0.14, 0.10, 0.08,
+        0.04, 0.04, 0.04, 0.04, 0.04, 0.05, 0.06, 0.08, 0.12, 0.20, 0.35, 0.60, 1.00, 1.60, 2.40,
+        3.10, 3.50, 3.40, 3.00, 2.50, 2.00, 1.60, 1.20, 0.85, 0.55, 0.35, 0.22, 0.14, 0.10, 0.08,
         0.07, 0.06, 0.06, 0.05, 0.05, 0.05,
     ],
     // ── Yellow (absorbs blue: 380–480 nm) ──
     [
-        3.50, 3.60, 3.70, 3.80, 3.80, 3.70, 3.50, 3.20, 2.80, 2.20,
-        1.60, 1.00, 0.55, 0.28, 0.14, 0.08, 0.05, 0.04, 0.04, 0.03,
-        0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03,
+        3.50, 3.60, 3.70, 3.80, 3.80, 3.70, 3.50, 3.20, 2.80, 2.20, 1.60, 1.00, 0.55, 0.28, 0.14,
+        0.08, 0.05, 0.04, 0.04, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03,
         0.03, 0.03, 0.03, 0.03, 0.03, 0.03,
     ],
     // ── Key/Black (broadband absorber) ──
     [
-        2.00, 2.10, 2.20, 2.30, 2.40, 2.50, 2.60, 2.70, 2.80, 2.90,
-        3.00, 3.10, 3.20, 3.30, 3.40, 3.50, 3.60, 3.70, 3.80, 3.90,
-        4.00, 4.10, 4.20, 4.30, 4.40, 4.50, 4.50, 4.50, 4.50, 4.50,
+        2.00, 2.10, 2.20, 2.30, 2.40, 2.50, 2.60, 2.70, 2.80, 2.90, 3.00, 3.10, 3.20, 3.30, 3.40,
+        3.50, 3.60, 3.70, 3.80, 3.90, 4.00, 4.10, 4.20, 4.30, 4.40, 4.50, 4.50, 4.50, 4.50, 4.50,
         4.50, 4.50, 4.50, 4.40, 4.30, 4.20,
     ],
     // ── Orange (absorbs blue-green: 400–530 nm) ──
     [
-        0.80, 0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.10, 1.00, 0.85,
-        0.65, 0.40, 0.22, 0.12, 0.07, 0.05, 0.04, 0.04, 0.04, 0.04,
-        0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04,
+        0.80, 0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.10, 1.00, 0.85, 0.65, 0.40, 0.22, 0.12, 0.07,
+        0.05, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04,
         0.04, 0.04, 0.04, 0.04, 0.04, 0.04,
     ],
     // ── Green (absorbs blue+red: 400–480 + 590–700 nm) ──
     [
-        1.80, 1.90, 2.00, 2.10, 2.20, 2.30, 2.30, 2.20, 2.00, 1.60,
-        1.10, 0.60, 0.28, 0.12, 0.06, 0.04, 0.04, 0.05, 0.08, 0.15,
-        0.30, 0.55, 0.90, 1.40, 2.00, 2.60, 3.00, 3.20, 3.30, 3.30,
+        1.80, 1.90, 2.00, 2.10, 2.20, 2.30, 2.30, 2.20, 2.00, 1.60, 1.10, 0.60, 0.28, 0.12, 0.06,
+        0.04, 0.04, 0.05, 0.08, 0.15, 0.30, 0.55, 0.90, 1.40, 2.00, 2.60, 3.00, 3.20, 3.30, 3.30,
         3.20, 3.00, 2.80, 2.50, 2.20, 2.00,
     ],
     // ── Violet (absorbs green-yellow: 490–580 nm, weaker than magenta) ──
     [
-        0.10, 0.12, 0.15, 0.18, 0.22, 0.28, 0.35, 0.45, 0.60, 0.80,
-        1.10, 1.40, 1.60, 1.70, 1.65, 1.50, 1.30, 1.10, 0.85, 0.65,
-        0.48, 0.35, 0.25, 0.18, 0.13, 0.10, 0.08, 0.07, 0.06, 0.06,
+        0.10, 0.12, 0.15, 0.18, 0.22, 0.28, 0.35, 0.45, 0.60, 0.80, 1.10, 1.40, 1.60, 1.70, 1.65,
+        1.50, 1.30, 1.10, 0.85, 0.65, 0.48, 0.35, 0.25, 0.18, 0.13, 0.10, 0.08, 0.07, 0.06, 0.06,
         0.06, 0.06, 0.06, 0.06, 0.06, 0.06,
     ],
 ];
@@ -154,51 +147,44 @@ pub const INK_K_CMYKOGV: [[f32; SPECTRAL_BANDS]; NUM_CHANNELS] = [
 pub const INK_S_CMYKOGV: [[f32; SPECTRAL_BANDS]; NUM_CHANNELS] = [
     // ── Cyan ──
     [
-        0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.02, 0.02, 0.02, 0.03,
-        0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.10, 0.11, 0.12,
-        0.12, 0.13, 0.13, 0.13, 0.13, 0.14, 0.14, 0.14, 0.14, 0.14,
+        0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.02, 0.02, 0.02, 0.03, 0.03, 0.04, 0.05, 0.06, 0.07,
+        0.08, 0.09, 0.10, 0.11, 0.12, 0.12, 0.13, 0.13, 0.13, 0.13, 0.14, 0.14, 0.14, 0.14, 0.14,
         0.14, 0.14, 0.13, 0.13, 0.12, 0.11,
     ],
     // ── Magenta ──
     [
-        0.01, 0.01, 0.01, 0.01, 0.01, 0.02, 0.02, 0.02, 0.03, 0.04,
-        0.05, 0.06, 0.07, 0.08, 0.09, 0.10, 0.10, 0.10, 0.09, 0.08,
-        0.08, 0.07, 0.06, 0.05, 0.05, 0.04, 0.04, 0.03, 0.03, 0.03,
+        0.01, 0.01, 0.01, 0.01, 0.01, 0.02, 0.02, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09,
+        0.10, 0.10, 0.10, 0.09, 0.08, 0.08, 0.07, 0.06, 0.05, 0.05, 0.04, 0.04, 0.03, 0.03, 0.03,
         0.03, 0.03, 0.03, 0.03, 0.02, 0.02,
     ],
     // ── Yellow ──
     [
-        0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.03, 0.03, 0.03,
-        0.04, 0.04, 0.05, 0.05, 0.06, 0.06, 0.06, 0.06, 0.06, 0.07,
-        0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07,
+        0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.03, 0.03, 0.03, 0.04, 0.04, 0.05, 0.05, 0.06,
+        0.06, 0.06, 0.06, 0.06, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07,
         0.07, 0.07, 0.07, 0.07, 0.07, 0.07,
     ],
     // ── Key/Black ──
     [
-        0.15, 0.15, 0.16, 0.16, 0.17, 0.17, 0.18, 0.18, 0.19, 0.19,
-        0.20, 0.20, 0.21, 0.21, 0.22, 0.22, 0.23, 0.23, 0.24, 0.24,
-        0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25,
+        0.15, 0.15, 0.16, 0.16, 0.17, 0.17, 0.18, 0.18, 0.19, 0.19, 0.20, 0.20, 0.21, 0.21, 0.22,
+        0.22, 0.23, 0.23, 0.24, 0.24, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25,
         0.25, 0.24, 0.24, 0.23, 0.23, 0.22,
     ],
     // ── Orange ──
     [
-        0.01, 0.01, 0.01, 0.01, 0.01, 0.02, 0.02, 0.02, 0.02, 0.03,
-        0.03, 0.04, 0.04, 0.05, 0.05, 0.06, 0.06, 0.06, 0.06, 0.06,
-        0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06,
+        0.01, 0.01, 0.01, 0.01, 0.01, 0.02, 0.02, 0.02, 0.02, 0.03, 0.03, 0.04, 0.04, 0.05, 0.05,
+        0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06,
         0.06, 0.06, 0.06, 0.06, 0.06, 0.06,
     ],
     // ── Green ──
     [
-        0.08, 0.08, 0.09, 0.09, 0.10, 0.10, 0.11, 0.11, 0.11, 0.10,
-        0.09, 0.08, 0.07, 0.06, 0.05, 0.05, 0.05, 0.06, 0.07, 0.08,
-        0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.21, 0.22, 0.22, 0.22,
+        0.08, 0.08, 0.09, 0.09, 0.10, 0.10, 0.11, 0.11, 0.11, 0.10, 0.09, 0.08, 0.07, 0.06, 0.05,
+        0.05, 0.05, 0.06, 0.07, 0.08, 0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.21, 0.22, 0.22, 0.22,
         0.21, 0.20, 0.19, 0.18, 0.16, 0.15,
     ],
     // ── Violet ──
     [
-        0.01, 0.01, 0.02, 0.02, 0.02, 0.03, 0.03, 0.04, 0.05, 0.06,
-        0.07, 0.08, 0.09, 0.09, 0.09, 0.08, 0.08, 0.07, 0.06, 0.05,
-        0.05, 0.04, 0.04, 0.03, 0.03, 0.03, 0.02, 0.02, 0.02, 0.02,
+        0.01, 0.01, 0.02, 0.02, 0.02, 0.03, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.09, 0.09,
+        0.08, 0.08, 0.07, 0.06, 0.05, 0.05, 0.04, 0.04, 0.03, 0.03, 0.03, 0.02, 0.02, 0.02, 0.02,
         0.02, 0.02, 0.02, 0.02, 0.02, 0.02,
     ],
 ];
@@ -322,7 +308,7 @@ pub fn forward_model_two_constant(
     let mut bands = [0.0f32; SPECTRAL_BANDS];
     let n_inks = inks.len().min(recipe.len());
 
-    for lambda_idx in 0..SPECTRAL_BANDS {
+    for (lambda_idx, band) in bands.iter_mut().enumerate().take(SPECTRAL_BANDS) {
         let r_sub = substrate.reflectance[lambda_idx].clamp(0.001, 0.999);
         let mut total_k = (1.0 - r_sub).powi(2) / (2.0 * r_sub);
         let mut total_s = 1.0;
@@ -336,7 +322,7 @@ pub fn forward_model_two_constant(
         let k_over_s = total_k / total_s.max(0.001);
         let k_over_s_clamped = k_over_s.clamp(KS_MIN, KS_MAX);
         let r = 1.0 + k_over_s_clamped - (k_over_s_clamped.powi(2) + 2.0 * k_over_s_clamped).sqrt();
-        bands[lambda_idx] = r.clamp(0.0, 1.0);
+        *band = r.clamp(0.0, 1.0);
     }
 
     SpectralProfile { bands }
@@ -453,7 +439,11 @@ impl NelderMeadOptimizer {
         // Construct N offset vertices.
         for i in 0..n {
             let mut coords = v0_coords;
-            let step = if coords[i] == 0.0 { 0.05 } else { 0.05 * coords[i] };
+            let step = if coords[i] == 0.0 {
+                0.05
+            } else {
+                0.05 * coords[i]
+            };
             coords[i] = (coords[i] + step).clamp(0.0, 1.0);
 
             vertices[i + 1] = Vertex {
@@ -478,20 +468,16 @@ impl NelderMeadOptimizer {
 
             // Compute centroid of the best N points.
             let mut centroid = [0.0f32; MAX_INK_CHANNELS];
-            for i in 0..n {
-                let mut sum = 0.0;
-                for j in 0..n {
-                    sum += vertices[j].coords[i];
-                }
-                centroid[i] = sum / (n as f32);
+            for (i, c) in centroid.iter_mut().enumerate().take(n) {
+                *c = vertices[..n].iter().map(|v| v.coords[i]).sum::<f32>() / n as f32;
             }
 
             // Reflection.
             let alpha = 1.0f32;
             let mut reflected = [0.0f32; MAX_INK_CHANNELS];
             for i in 0..n {
-                reflected[i] = (centroid[i] + alpha * (centroid[i] - vertices[n].coords[i]))
-                    .clamp(0.0, 1.0);
+                reflected[i] =
+                    (centroid[i] + alpha * (centroid[i] - vertices[n].coords[i])).clamp(0.0, 1.0);
             }
             let r_obj = objective_fn(&reflected[0..n]);
 
@@ -508,8 +494,8 @@ impl NelderMeadOptimizer {
                 let gamma = 2.0f32;
                 let mut expanded = [0.0f32; MAX_INK_CHANNELS];
                 for i in 0..n {
-                    expanded[i] = (centroid[i] + gamma * (reflected[i] - centroid[i]))
-                        .clamp(0.0, 1.0);
+                    expanded[i] =
+                        (centroid[i] + gamma * (reflected[i] - centroid[i])).clamp(0.0, 1.0);
                 }
                 let e_obj = objective_fn(&expanded[0..n]);
                 if e_obj < r_obj {
@@ -531,8 +517,8 @@ impl NelderMeadOptimizer {
             let mut contracted = [0.0f32; MAX_INK_CHANNELS];
             let must_contract = if r_obj >= vertices[n - 1].objective_value {
                 for i in 0..n {
-                    contracted[i] = (centroid[i] + beta * (reflected[i] - centroid[i]))
-                        .clamp(0.0, 1.0);
+                    contracted[i] =
+                        (centroid[i] + beta * (reflected[i] - centroid[i])).clamp(0.0, 1.0);
                 }
                 true
             } else {
@@ -756,13 +742,13 @@ pub fn optimize_weighted(
         }
 
         let mut centroid = [0.0f32; NUM_CHANNELS];
-        for i in 0..n {
-            for ch in 0..n {
-                centroid[ch] += simplex[i][ch];
+        for simplex_row in &simplex[..n] {
+            for (ch, c) in centroid.iter_mut().enumerate().take(n) {
+                *c += simplex_row[ch];
             }
         }
-        for ch in 0..n {
-            centroid[ch] /= n as f32;
+        for c in centroid.iter_mut().take(n) {
+            *c /= n as f32;
         }
 
         let mut reflected = [0.0f32; NUM_CHANNELS];
@@ -800,18 +786,13 @@ pub fn optimize_weighted(
                 obj[n] = obj_c;
             } else {
                 for i in 1..n1 {
+                    #[allow(clippy::needless_range_loop)]
                     for ch in 0..n {
                         simplex[i][ch] = (simplex[0][ch]
                             + sigma * (simplex[i][ch] - simplex[0][ch]))
                             .clamp(0.0, config.channel_limit);
                     }
-                    obj[i] = objective(
-                        &simplex[i],
-                        target,
-                        substrate,
-                        w_spectral,
-                        w_perceptual,
-                    );
+                    obj[i] = objective(&simplex[i], target, substrate, w_spectral, w_perceptual);
                 }
             }
         }
@@ -821,16 +802,10 @@ pub fn optimize_weighted(
             let total: f32 = simplex[i].iter().sum();
             if total > config.total_ink_limit {
                 let scale = config.total_ink_limit / total;
-                for ch in 0..n {
-                    simplex[i][ch] *= scale;
+                for s in simplex[i][..n].iter_mut() {
+                    *s *= scale;
                 }
-                obj[i] = objective(
-                    &simplex[i],
-                    target,
-                    substrate,
-                    w_spectral,
-                    w_perceptual,
-                );
+                obj[i] = objective(&simplex[i], target, substrate, w_spectral, w_perceptual);
             }
         }
     }
@@ -865,9 +840,7 @@ mod tests {
     #[test]
     fn two_constant_km_forward_bounds() {
         let sub = SubstrateProperties::coated_white();
-        let inks: Vec<InkProperties> = (0..NUM_CHANNELS)
-            .map(ink_properties_for)
-            .collect();
+        let inks: Vec<InkProperties> = (0..NUM_CHANNELS).map(ink_properties_for).collect();
         let recipe = [0.5, 0.2, 0.1, 0.3, 0.0, 0.0, 0.0];
 
         let profile = forward_model_two_constant(&recipe, &sub, &inks);
@@ -879,9 +852,7 @@ mod tests {
     #[test]
     fn two_constant_km_zero_recipe_near_substrate() {
         let sub = SubstrateProperties::coated_white();
-        let inks: Vec<InkProperties> = (0..NUM_CHANNELS)
-            .map(ink_properties_for)
-            .collect();
+        let inks: Vec<InkProperties> = (0..NUM_CHANNELS).map(ink_properties_for).collect();
         let recipe = [0.0; NUM_CHANNELS];
 
         let profile = forward_model_two_constant(&recipe, &sub, &inks);
@@ -993,8 +964,16 @@ mod tests {
         };
 
         let result = optimizer.optimize(&[0.1, 0.1], objective).unwrap();
-        assert!((result[0] - target[0]).abs() < 1e-2, "x0={}, expected ~0.4", result[0]);
-        assert!((result[1] - target[1]).abs() < 1e-2, "x1={}, expected ~0.7", result[1]);
+        assert!(
+            (result[0] - target[0]).abs() < 1e-2,
+            "x0={}, expected ~0.4",
+            result[0]
+        );
+        assert!(
+            (result[1] - target[1]).abs() < 1e-2,
+            "x1={}, expected ~0.7",
+            result[1]
+        );
     }
 
     #[test]
@@ -1023,19 +1002,17 @@ mod tests {
         let inks = vec![
             InkProperties {
                 k: [
-                    0.1, 0.1, 0.1, 0.1, 0.2, 0.3, 0.5, 0.8, 0.9, 0.9,
-                    0.9, 0.8, 0.7, 0.5, 0.3, 0.2, 0.1, 0.1, 0.1, 0.1,
-                    0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1,
-                    0.1, 0.1, 0.1, 0.1, 0.1, 0.1,
+                    0.1, 0.1, 0.1, 0.1, 0.2, 0.3, 0.5, 0.8, 0.9, 0.9, 0.9, 0.8, 0.7, 0.5, 0.3, 0.2,
+                    0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1,
+                    0.1, 0.1, 0.1, 0.1,
                 ],
                 s: [0.1; SPECTRAL_BANDS],
             },
             InkProperties {
                 k: [
-                    0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1,
-                    0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.2, 0.3, 0.5, 0.8,
-                    0.9, 0.9, 0.9, 0.8, 0.7, 0.5, 0.3, 0.2, 0.1, 0.1,
-                    0.1, 0.1, 0.1, 0.1, 0.1, 0.1,
+                    0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1,
+                    0.2, 0.3, 0.5, 0.8, 0.9, 0.9, 0.9, 0.8, 0.7, 0.5, 0.3, 0.2, 0.1, 0.1, 0.1, 0.1,
+                    0.1, 0.1, 0.1, 0.1,
                 ],
                 s: [0.1; SPECTRAL_BANDS],
             },
@@ -1089,7 +1066,9 @@ mod tests {
     fn optimize_black_target_gives_high_ink() {
         let sub = Substrate::coated_white();
         let target_bands = [0.05f32; SPECTRAL_BANDS];
-        let target = SpectralProfile { bands: target_bands };
+        let target = SpectralProfile {
+            bands: target_bands,
+        };
         let result = quick_optimize(&target, &sub).unwrap();
 
         assert!(
@@ -1126,7 +1105,9 @@ mod tests {
         config.total_ink_limit = 1.5;
 
         let target_bands = [0.03f32; SPECTRAL_BANDS];
-        let target = SpectralProfile { bands: target_bands };
+        let target = SpectralProfile {
+            bands: target_bands,
+        };
         let result = optimize(&target, &sub, &config).unwrap();
 
         assert!(
@@ -1158,7 +1139,9 @@ mod tests {
     fn metameric_result_structure() {
         let sub = Substrate::coated_white();
         let target_bands = [0.4f32; SPECTRAL_BANDS];
-        let target = SpectralProfile { bands: target_bands };
+        let target = SpectralProfile {
+            bands: target_bands,
+        };
         let result = quick_optimize(&target, &sub).unwrap();
 
         assert_eq!(result.metameric.delta_e_per_illuminant.len(), 4);
@@ -1215,7 +1198,12 @@ mod tests {
         assert!(coated.reflectance.iter().all(|&r| (r - 0.95).abs() < 0.001));
 
         let uncoated = SubstrateProperties::uncoated_white();
-        assert!(uncoated.reflectance.iter().all(|&r| (r - 0.88).abs() < 0.001));
+        assert!(
+            uncoated
+                .reflectance
+                .iter()
+                .all(|&r| (r - 0.88).abs() < 0.001)
+        );
 
         let gray = SubstrateProperties::gray();
         assert!(gray.reflectance.iter().all(|&r| (r - 0.50).abs() < 0.001));

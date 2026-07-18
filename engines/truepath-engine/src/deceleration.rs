@@ -193,22 +193,41 @@ mod tests {
         };
         let profile = compute_deceleration_profile(&path, 300.0, 3000.0, 3);
         // Vertex 1 = (1,0): corner, must decelerate
-        assert!(profile[1].max_feed_rate < 300.0, "corner vertex should decelerate: got {}", profile[1].max_feed_rate);
+        assert!(
+            profile[1].max_feed_rate < 300.0,
+            "corner vertex should decelerate: got {}",
+            profile[1].max_feed_rate
+        );
         // Vertex 2 = (1,1): corner, must decelerate
-        assert!(profile[2].max_feed_rate < 300.0, "corner vertex should decelerate: got {}", profile[2].max_feed_rate);
+        assert!(
+            profile[2].max_feed_rate < 300.0,
+            "corner vertex should decelerate: got {}",
+            profile[2].max_feed_rate
+        );
     }
 
     #[test]
     fn osulating_radius_straight() {
-        let r = osculating_radius(&Point::new(0.0, 0.0), &Point::new(1.0, 0.0), &Point::new(2.0, 0.0));
+        let r = osculating_radius(
+            &Point::new(0.0, 0.0),
+            &Point::new(1.0, 0.0),
+            &Point::new(2.0, 0.0),
+        );
         assert!(r > 1e10, "collinear points should have infinite radius");
     }
 
     #[test]
     fn osulating_radius_right_angle() {
-        let r = osculating_radius(&Point::new(0.0, 0.0), &Point::new(1.0, 0.0), &Point::new(1.0, 1.0));
+        let r = osculating_radius(
+            &Point::new(0.0, 0.0),
+            &Point::new(1.0, 0.0),
+            &Point::new(1.0, 1.0),
+        );
         // Right angle: a=(0,0), b=(1,0), c=(1,1) → ab=1, ac=√2, bc=1, area=0.5 → R = 1*√2*1/(4*0.5) = √2/2 ≈ 0.707
-        assert!(r > 0.5 && r < 1.5, "right angle corner radius should be ~0.707, got {r}");
+        assert!(
+            r > 0.5 && r < 1.5,
+            "right angle corner radius should be ~0.707, got {r}"
+        );
     }
 
     #[test]
@@ -248,7 +267,11 @@ mod tests {
         };
         let profile = compute_deceleration_profile(&path, 300.0, 3000.0, 5);
         // Vertex 1 = corner: radius is tiny, must decelerate hard
-        assert!(profile[1].max_feed_rate < 300.0, "corner must decelerate: {}", profile[1].max_feed_rate);
+        assert!(
+            profile[1].max_feed_rate < 300.0,
+            "corner must decelerate: {}",
+            profile[1].max_feed_rate
+        );
         // Vertex 0: backward pass should limit entry speed
         assert!(profile[0].max_feed_rate <= 300.0);
     }

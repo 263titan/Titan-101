@@ -257,7 +257,8 @@ fn clip_intersect(subject: &Polygon, clip: &Polygon) -> Vec<Polygon> {
 
             if curr_inside {
                 if !prev_inside {
-                    if let Some(inter) = line_line_intersect(previous, current, edge_start, edge_end)
+                    if let Some(inter) =
+                        line_line_intersect(previous, current, edge_start, edge_end)
                     {
                         output.push(inter);
                     }
@@ -284,8 +285,8 @@ fn clip_union(subject: &Polygon, clip: &Polygon) -> Vec<Polygon> {
     let subject_edges = collect_edges_with_xpoints(subject, clip);
     let clip_edges = collect_edges_with_xpoints(clip, subject);
 
-    let has_any_xpoint = subject_edges.iter().any(|v| !v.is_empty())
-        || clip_edges.iter().any(|v| !v.is_empty());
+    let has_any_xpoint =
+        subject_edges.iter().any(|v| !v.is_empty()) || clip_edges.iter().any(|v| !v.is_empty());
 
     if !has_any_xpoint {
         if subject.contains_point(clip.vertices[0]) {
@@ -309,8 +310,8 @@ fn clip_subtract(subject: &Polygon, clip: &Polygon) -> Vec<Polygon> {
     let subject_edges = collect_edges_with_xpoints(subject, clip);
     let clip_edges = collect_edges_with_xpoints(clip, subject);
 
-    let has_any_xpoint = subject_edges.iter().any(|v| !v.is_empty())
-        || clip_edges.iter().any(|v| !v.is_empty());
+    let has_any_xpoint =
+        subject_edges.iter().any(|v| !v.is_empty()) || clip_edges.iter().any(|v| !v.is_empty());
 
     if !has_any_xpoint {
         if clip.contains_point(subject.vertices[0]) {
@@ -344,10 +345,7 @@ fn line_line_intersect(a0: Point, a1: Point, b0: Point, b1: Point) -> Option<Poi
     }
     let r = ((b0.x - a0.x) * db.y - (b0.y - a0.y) * db.x) / denom;
     if (-1e-10..=1.0 + 1e-10).contains(&r) {
-        Some(Point::new(
-            a0.x + r * da.x,
-            a0.y + r * da.y,
-        ))
+        Some(Point::new(a0.x + r * da.x, a0.y + r * da.y))
     } else {
         None
     }
@@ -367,7 +365,11 @@ fn collect_edges_with_xpoints(polygon: &Polygon, other: &Polygon) -> Vec<Vec<XPo
                 xpts.push(xp);
             }
         }
-        xpts.sort_by(|a, b| a.t_a.partial_cmp(&b.t_a).unwrap_or(std::cmp::Ordering::Equal));
+        xpts.sort_by(|a, b| {
+            a.t_a
+                .partial_cmp(&b.t_a)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         result.push(xpts);
     }
     result
@@ -471,10 +473,7 @@ fn build_split_loops(
     loops
 }
 
-fn walk_union(
-    _subject_loops: Vec<Vec<usize>>,
-    _clip_loops: Vec<Vec<usize>>,
-) -> Vec<Polygon> {
+fn walk_union(_subject_loops: Vec<Vec<usize>>, _clip_loops: Vec<Vec<usize>>) -> Vec<Polygon> {
     // Simplified: for union, we merge the two polygons' convex hulls
     // A production implementation would follow the Weiler-Atherton graph traversal.
     // For now, use the convex hull approach as a fallback.
@@ -482,10 +481,7 @@ fn walk_union(
     vec![]
 }
 
-fn walk_subtract(
-    _subject_loops: Vec<Vec<usize>>,
-    _clip_loops: Vec<Vec<usize>>,
-) -> Vec<Polygon> {
+fn walk_subtract(_subject_loops: Vec<Vec<usize>>, _clip_loops: Vec<Vec<usize>>) -> Vec<Polygon> {
     vec![]
 }
 
@@ -496,7 +492,10 @@ fn walk_subtract(
 /// Compute the Minkowski sum of two convex polygons.
 /// Both must be counter-clockwise wound.
 pub fn minkowski_sum(a: &Polygon, b: &Polygon) -> Polygon {
-    assert!(a.len() >= 3 && b.len() >= 3, "Need at least 3 vertices each");
+    assert!(
+        a.len() >= 3 && b.len() >= 3,
+        "Need at least 3 vertices each"
+    );
     let mut result = Vec::new();
 
     // Find bottom-left vertex of each

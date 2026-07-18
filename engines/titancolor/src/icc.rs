@@ -226,7 +226,10 @@ mod tests {
     #[test]
     fn validate_unsupported_version() {
         let data = make_test_icc("RGB ", "Lab ", 0x01000000);
-        assert_eq!(validate_icc(&data), Err(IccError::UnsupportedVersion(0x01000000)));
+        assert_eq!(
+            validate_icc(&data),
+            Err(IccError::UnsupportedVersion(0x01000000))
+        );
     }
 
     #[test]

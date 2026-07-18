@@ -26,7 +26,7 @@ impl Pt {
     }
 
     #[inline]
-    pub fn sub(self, other: Self) -> Self {
+    pub fn subtract(self, other: Self) -> Self {
         Self {
             x: self.x - other.x,
             y: self.y - other.y,
@@ -34,7 +34,7 @@ impl Pt {
     }
 
     #[inline]
-    pub fn add(self, other: Self) -> Self {
+    pub fn translate(self, other: Self) -> Self {
         Self {
             x: self.x + other.x,
             y: self.y + other.y,
@@ -70,7 +70,12 @@ impl Polygon {
     /// Create an axis-aligned rectangle.
     pub fn rect(x: f64, y: f64, w: f64, h: f64) -> Self {
         Self {
-            verts: vec![Pt::new(x, y), Pt::new(x + w, y), Pt::new(x + w, y + h), Pt::new(x, y + h)],
+            verts: vec![
+                Pt::new(x, y),
+                Pt::new(x + w, y),
+                Pt::new(x + w, y + h),
+                Pt::new(x, y + h),
+            ],
         }
     }
 
@@ -180,7 +185,9 @@ impl Polygon {
             if yi != yj {
                 let xi = self.verts[i].x;
                 let xj = self.verts[j].x;
-                if p.x < (xj - xi) * (p.y - self.verts[i].y) / (self.verts[j].y - self.verts[i].y) + xi {
+                if p.x
+                    < (xj - xi) * (p.y - self.verts[i].y) / (self.verts[j].y - self.verts[i].y) + xi
+                {
                     inside = !inside;
                 }
             }
@@ -206,7 +213,7 @@ impl Polygon {
             while lower.len() >= 2 {
                 let q = lower[lower.len() - 2];
                 let r = lower[lower.len() - 1];
-                if (r.sub(q)).cross(p.sub(q)) <= 0.0 {
+                if (r.subtract(q)).cross(p.subtract(q)) <= 0.0 {
                     lower.pop();
                 } else {
                     break;
@@ -220,7 +227,7 @@ impl Polygon {
             while upper.len() >= 2 {
                 let q = upper[upper.len() - 2];
                 let r = upper[upper.len() - 1];
-                if (r.sub(q)).cross(p.sub(q)) <= 0.0 {
+                if (r.subtract(q)).cross(p.subtract(q)) <= 0.0 {
                     upper.pop();
                 } else {
                     break;
@@ -252,7 +259,7 @@ impl Polygon {
 
         for i in 0..n {
             let j = (i + 1) % n;
-            let edge = hull.verts[j].sub(hull.verts[i]);
+            let edge = hull.verts[j].subtract(hull.verts[i]);
             let edge_len = edge.len_sq().sqrt();
             if edge_len < 1e-12 {
                 continue;
@@ -333,7 +340,7 @@ pub fn minkowski_sum(a: &Polygon, b: &Polygon) -> Polygon {
 
     let mut i = 0usize;
     let mut j = 0usize;
-    result.push(a.verts[ia].add(b.verts[ib]));
+    result.push(a.verts[ia].translate(b.verts[ib]));
 
     while i < na || j < nb {
         let ai = a.verts[(ia + i) % na];
@@ -341,21 +348,21 @@ pub fn minkowski_sum(a: &Polygon, b: &Polygon) -> Polygon {
         let bj = b.verts[(ib + j) % nb];
         let bj_next = b.verts[(ib + j + 1) % nb];
 
-        let ea = ai_next.sub(ai);
-        let eb = bj_next.sub(bj);
+        let ea = ai_next.subtract(ai);
+        let eb = bj_next.subtract(bj);
 
         let cross = ea.cross(eb);
 
         if j >= nb || (i < na && cross > 1e-12) {
             i += 1;
-            result.push(a.verts[(ia + i) % na].add(bj));
+            result.push(a.verts[(ia + i) % na].translate(bj));
         } else if i >= na || cross < -1e-12 {
             j += 1;
-            result.push(ai.add(b.verts[(ib + j) % nb]));
+            result.push(ai.translate(b.verts[(ib + j) % nb]));
         } else {
             i += 1;
             j += 1;
-            result.push(a.verts[(ia + i) % na].add(b.verts[(ib + j) % nb]));
+            result.push(a.verts[(ia + i) % na].translate(b.verts[(ib + j) % nb]));
         }
 
         if i + j > na + nb + 2 {
@@ -385,7 +392,7 @@ mod tests {
         let b = Pt::new(1.0, 2.0);
         assert!((a.dot(b) - 11.0).abs() < 1e-10);
         assert!((a.cross(b) - 2.0).abs() < 1e-10);
-        let c = a.sub(b);
+        let c = a.subtract(b);
         assert!((c.x - 2.0).abs() < 1e-10);
         assert!((c.y - 2.0).abs() < 1e-10);
     }
@@ -398,7 +405,11 @@ mod tests {
 
     #[test]
     fn triangle_area() {
-        let p = Polygon::new(vec![Pt::new(0.0, 0.0), Pt::new(4.0, 0.0), Pt::new(0.0, 3.0)]);
+        let p = Polygon::new(vec![
+            Pt::new(0.0, 0.0),
+            Pt::new(4.0, 0.0),
+            Pt::new(0.0, 3.0),
+        ]);
         assert!((p.abs_area() - 6.0).abs() < 1e-10);
     }
 

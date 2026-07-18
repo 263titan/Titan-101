@@ -61,8 +61,12 @@ impl BarcodeData {
     pub fn encode(&self) -> String {
         let payload = format!(
             "TITAN|{}|{}|{}|{}|{}|{}|",
-            self.job_id, self.sequence, self.media_width_mm, self.media_height_mm,
-            self.mark_profile_id, self.mark_count,
+            self.job_id,
+            self.sequence,
+            self.media_width_mm,
+            self.media_height_mm,
+            self.mark_profile_id,
+            self.mark_count,
         );
         let crc = crc8(payload.as_bytes());
         format!("{payload}{crc:02x}")
@@ -77,7 +81,7 @@ impl BarcodeData {
         }
         let body = &payload[..payload.len() - 2];
         let stated = u8::from_str_radix(&payload[payload.len() - 2..], 16).ok();
-        stated.map_or(false, |s| s == crc8(body.as_bytes()))
+        stated.is_some_and(|s| s == crc8(body.as_bytes()))
     }
 }
 
@@ -268,8 +272,7 @@ pub fn interpolate_continuous_transform(
     // For now, use the most recent successful result
     let best = results
         .iter()
-        .filter(|r| r.success && r.transform.is_some())
-        .last()?;
+        .rfind(|r| r.success && r.transform.is_some())?;
 
     best.transform.clone()
 }

@@ -174,19 +174,10 @@ pub fn split_into_panels(config: &PanelSplitConfig) -> PanelSplitResult {
 
         // Source region: where this panel reads from the full artwork
         let source_x = if is_first { 0.0 } else { cursor_x - overlap };
-        let panel_w = if is_last {
-            w - source_x
-        } else {
-            max_w
-        };
+        let panel_w = if is_last { w - source_x } else { max_w };
 
-        let crop_marks = generate_panel_crop_marks(
-            panel_w,
-            h,
-            config.gutter_mm,
-            overlap_left,
-            overlap_right,
-        );
+        let crop_marks =
+            generate_panel_crop_marks(panel_w, h, config.gutter_mm, overlap_left, overlap_right);
 
         panels.push(PanelDescriptor {
             panel_index: i,
@@ -210,7 +201,11 @@ pub fn split_into_panels(config: &PanelSplitConfig) -> PanelSplitResult {
         });
 
         total_overlap += overlap_left;
-        cursor_x += if is_first { max_w } else { effective_subsequent };
+        cursor_x += if is_first {
+            max_w
+        } else {
+            effective_subsequent
+        };
     }
 
     let total_media_w: f64 = panels.iter().map(|p| p.panel_width_mm).sum();
@@ -231,14 +226,46 @@ pub fn split_into_panels(config: &PanelSplitConfig) -> PanelSplitResult {
 /// Generate corner crop marks for a single-panel layout.
 fn generate_corner_marks(w: f64, h: f64, _gutter: f64) -> Vec<CropMark> {
     vec![
-        CropMark { x_mm: 0.0, y_mm: 0.0, orientation: CropMarkOrientation::Horizontal },
-        CropMark { x_mm: 0.0, y_mm: 0.0, orientation: CropMarkOrientation::Vertical },
-        CropMark { x_mm: w, y_mm: 0.0, orientation: CropMarkOrientation::Horizontal },
-        CropMark { x_mm: w, y_mm: 0.0, orientation: CropMarkOrientation::Vertical },
-        CropMark { x_mm: 0.0, y_mm: h, orientation: CropMarkOrientation::Horizontal },
-        CropMark { x_mm: 0.0, y_mm: h, orientation: CropMarkOrientation::Vertical },
-        CropMark { x_mm: w, y_mm: h, orientation: CropMarkOrientation::Horizontal },
-        CropMark { x_mm: w, y_mm: h, orientation: CropMarkOrientation::Vertical },
+        CropMark {
+            x_mm: 0.0,
+            y_mm: 0.0,
+            orientation: CropMarkOrientation::Horizontal,
+        },
+        CropMark {
+            x_mm: 0.0,
+            y_mm: 0.0,
+            orientation: CropMarkOrientation::Vertical,
+        },
+        CropMark {
+            x_mm: w,
+            y_mm: 0.0,
+            orientation: CropMarkOrientation::Horizontal,
+        },
+        CropMark {
+            x_mm: w,
+            y_mm: 0.0,
+            orientation: CropMarkOrientation::Vertical,
+        },
+        CropMark {
+            x_mm: 0.0,
+            y_mm: h,
+            orientation: CropMarkOrientation::Horizontal,
+        },
+        CropMark {
+            x_mm: 0.0,
+            y_mm: h,
+            orientation: CropMarkOrientation::Vertical,
+        },
+        CropMark {
+            x_mm: w,
+            y_mm: h,
+            orientation: CropMarkOrientation::Horizontal,
+        },
+        CropMark {
+            x_mm: w,
+            y_mm: h,
+            orientation: CropMarkOrientation::Vertical,
+        },
     ]
 }
 
@@ -250,32 +277,87 @@ fn generate_panel_crop_marks(
     overlap_left: f64,
     overlap_right: f64,
 ) -> Vec<CropMark> {
-    let mut marks = Vec::new();
-
-    // Four corner marks
-    marks.push(CropMark { x_mm: 0.0, y_mm: 0.0, orientation: CropMarkOrientation::Horizontal });
-    marks.push(CropMark { x_mm: 0.0, y_mm: 0.0, orientation: CropMarkOrientation::Vertical });
-    marks.push(CropMark { x_mm: w, y_mm: 0.0, orientation: CropMarkOrientation::Horizontal });
-    marks.push(CropMark { x_mm: w, y_mm: 0.0, orientation: CropMarkOrientation::Vertical });
-    marks.push(CropMark { x_mm: 0.0, y_mm: h, orientation: CropMarkOrientation::Horizontal });
-    marks.push(CropMark { x_mm: 0.0, y_mm: h, orientation: CropMarkOrientation::Vertical });
-    marks.push(CropMark { x_mm: w, y_mm: h, orientation: CropMarkOrientation::Horizontal });
-    marks.push(CropMark { x_mm: w, y_mm: h, orientation: CropMarkOrientation::Vertical });
+    let mut marks = vec![
+        CropMark {
+            x_mm: 0.0,
+            y_mm: 0.0,
+            orientation: CropMarkOrientation::Horizontal,
+        },
+        CropMark {
+            x_mm: 0.0,
+            y_mm: 0.0,
+            orientation: CropMarkOrientation::Vertical,
+        },
+        CropMark {
+            x_mm: w,
+            y_mm: 0.0,
+            orientation: CropMarkOrientation::Horizontal,
+        },
+        CropMark {
+            x_mm: w,
+            y_mm: 0.0,
+            orientation: CropMarkOrientation::Vertical,
+        },
+        CropMark {
+            x_mm: 0.0,
+            y_mm: h,
+            orientation: CropMarkOrientation::Horizontal,
+        },
+        CropMark {
+            x_mm: 0.0,
+            y_mm: h,
+            orientation: CropMarkOrientation::Vertical,
+        },
+        CropMark {
+            x_mm: w,
+            y_mm: h,
+            orientation: CropMarkOrientation::Horizontal,
+        },
+        CropMark {
+            x_mm: w,
+            y_mm: h,
+            orientation: CropMarkOrientation::Vertical,
+        },
+    ];
 
     // Overlap zone indicators — dashed registration lines within the overlap region
     if overlap_left > 0.0 {
-        marks.push(CropMark { x_mm: overlap_left, y_mm: 0.0, orientation: CropMarkOrientation::Vertical });
-        marks.push(CropMark { x_mm: overlap_left, y_mm: h, orientation: CropMarkOrientation::Vertical });
+        marks.push(CropMark {
+            x_mm: overlap_left,
+            y_mm: 0.0,
+            orientation: CropMarkOrientation::Vertical,
+        });
+        marks.push(CropMark {
+            x_mm: overlap_left,
+            y_mm: h,
+            orientation: CropMarkOrientation::Vertical,
+        });
     }
     if overlap_right > 0.0 {
-        marks.push(CropMark { x_mm: w - overlap_right, y_mm: 0.0, orientation: CropMarkOrientation::Vertical });
-        marks.push(CropMark { x_mm: w - overlap_right, y_mm: h, orientation: CropMarkOrientation::Vertical });
+        marks.push(CropMark {
+            x_mm: w - overlap_right,
+            y_mm: 0.0,
+            orientation: CropMarkOrientation::Vertical,
+        });
+        marks.push(CropMark {
+            x_mm: w - overlap_right,
+            y_mm: h,
+            orientation: CropMarkOrientation::Vertical,
+        });
     }
 
     // Center horizontal marks for alignment guidance
     let mid_y = h / 2.0;
-    marks.push(CropMark { x_mm: 0.0, y_mm: mid_y, orientation: CropMarkOrientation::Horizontal });
-    marks.push(CropMark { x_mm: w, y_mm: mid_y, orientation: CropMarkOrientation::Horizontal });
+    marks.push(CropMark {
+        x_mm: 0.0,
+        y_mm: mid_y,
+        orientation: CropMarkOrientation::Horizontal,
+    });
+    marks.push(CropMark {
+        x_mm: w,
+        y_mm: mid_y,
+        orientation: CropMarkOrientation::Horizontal,
+    });
 
     marks
 }
@@ -380,7 +462,10 @@ mod tests {
             }
         }
         let covered = coverage.iter().filter(|&&v| v).count();
-        assert_eq!(covered, 5000, "Artwork width must be fully covered by panels");
+        assert_eq!(
+            covered, 5000,
+            "Artwork width must be fully covered by panels"
+        );
     }
 
     #[test]

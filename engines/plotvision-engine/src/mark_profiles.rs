@@ -33,12 +33,7 @@ pub struct DetectedFeature {
 
 impl TargetGeometry {
     /// Verifies if a detected contour matches the expected geometric profile bounds.
-    pub fn verify_contour_dimensions(
-        &self,
-        width: f32,
-        height: f32,
-        aspect_ratio: f32,
-    ) -> bool {
+    pub fn verify_contour_dimensions(&self, width: f32, height: f32, aspect_ratio: f32) -> bool {
         let size_tolerance = self.nominal_size_mm * 0.20; // 20% tolerance ceiling
         let min_size = self.nominal_size_mm - size_tolerance;
         let max_size = self.nominal_size_mm + size_tolerance;
@@ -189,7 +184,10 @@ mod tests {
             target_local_point: (0.0, 0.0),
         };
         // Two parallel lines: same slope
-        assert!(geo.extract_l_crop_intersection((2.0, 1.0), (2.0, 5.0)).is_none());
+        assert!(
+            geo.extract_l_crop_intersection((2.0, 1.0), (2.0, 5.0))
+                .is_none()
+        );
     }
 
     #[test]
@@ -227,13 +225,25 @@ mod tests {
         };
         // All white pixels — no mass
         let pixels = vec![255u8; 100];
-        assert!(geo.calculate_circle_centroid(&pixels, 10, 0, 0, 10, 10).is_none());
+        assert!(
+            geo.calculate_circle_centroid(&pixels, 10, 0, 0, 10, 10)
+                .is_none()
+        );
     }
 
     #[test]
     fn mark_profile_types_distinct() {
-        assert_ne!(MarkProfileType::GraphtecLCrop, MarkProfileType::SummaOposCircle);
-        assert_ne!(MarkProfileType::SummaOposCircle, MarkProfileType::RolandSquareBlock);
-        assert_ne!(MarkProfileType::RolandSquareBlock, MarkProfileType::ContinuousSegment);
+        assert_ne!(
+            MarkProfileType::GraphtecLCrop,
+            MarkProfileType::SummaOposCircle
+        );
+        assert_ne!(
+            MarkProfileType::SummaOposCircle,
+            MarkProfileType::RolandSquareBlock
+        );
+        assert_ne!(
+            MarkProfileType::RolandSquareBlock,
+            MarkProfileType::ContinuousSegment
+        );
     }
 }

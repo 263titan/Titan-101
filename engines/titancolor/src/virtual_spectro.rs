@@ -138,9 +138,7 @@ fn interpolate_luts(a: &[f64], b: &[f64], t: f64) -> Vec<f64> {
     let t_clamped = t.clamp(0.0, 1.0);
     let inv_t = 1.0 - t_clamped;
 
-    (0..256)
-        .map(|i| a[i] * inv_t + b[i] * t_clamped)
-        .collect()
+    (0..256).map(|i| a[i] * inv_t + b[i] * t_clamped).collect()
 }
 
 /// Generate a fresh-head identity LUT (input = output).
@@ -161,11 +159,7 @@ fn generate_channel_lut(channel: char, head_mileage_meters: f64) -> Vec<f64> {
 
     // Drift-compensated LUT: invert the expected degradation
     // If drift = 0.94 (6% fade), we boost input by ~6.3% to compensate
-    let compensation = if drift < 0.999 {
-        1.0 / drift
-    } else {
-        1.0
-    };
+    let compensation = if drift < 0.999 { 1.0 / drift } else { 1.0 };
 
     identity
         .iter()
@@ -225,13 +219,33 @@ pub fn compute_virtual_linearization(
     let (confidence, community_id, source_label) = if let Some(ref profile) = best_match {
         let blend_factor = compute_profile_blend_factor(profile, mileage);
 
-        final_luts.c = interpolate_luts(&final_luts.c, &profile_lut_channel(&profile.linearization_luts, 0), blend_factor);
-        final_luts.m = interpolate_luts(&final_luts.m, &profile_lut_channel(&profile.linearization_luts, 1), blend_factor);
-        final_luts.y = interpolate_luts(&final_luts.y, &profile_lut_channel(&profile.linearization_luts, 2), blend_factor);
-        final_luts.k = interpolate_luts(&final_luts.k, &profile_lut_channel(&profile.linearization_luts, 3), blend_factor);
+        final_luts.c = interpolate_luts(
+            &final_luts.c,
+            &profile_lut_channel(&profile.linearization_luts, 0),
+            blend_factor,
+        );
+        final_luts.m = interpolate_luts(
+            &final_luts.m,
+            &profile_lut_channel(&profile.linearization_luts, 1),
+            blend_factor,
+        );
+        final_luts.y = interpolate_luts(
+            &final_luts.y,
+            &profile_lut_channel(&profile.linearization_luts, 2),
+            blend_factor,
+        );
+        final_luts.k = interpolate_luts(
+            &final_luts.k,
+            &profile_lut_channel(&profile.linearization_luts, 3),
+            blend_factor,
+        );
 
         let conf = compute_confidence(profile, mileage);
-        (conf, Some(profile.profile_id.clone()), "Community+AI".to_string())
+        (
+            conf,
+            Some(profile.profile_id.clone()),
+            "Community+AI".to_string(),
+        )
     } else {
         // Pure algorithmic — no community data
         (0.82, None, "AI_PREDICTIVE".to_string())
@@ -335,7 +349,8 @@ fn profile_lut_channel(luts: &[f64], channel_index: usize) -> Vec<f64> {
 /// - Community profile has many validations
 /// - Community profile has high compliance score
 fn compute_profile_blend_factor(profile: &CommunityProfile, current_mileage: f64) -> f64 {
-    let mileage_proximity = 1.0 - ((profile.head_mileage_meters - current_mileage).abs() / 10000.0).min(1.0);
+    let mileage_proximity =
+        1.0 - ((profile.head_mileage_meters - current_mileage).abs() / 10000.0).min(1.0);
     let validation_factor = (profile.validation_count.min(20) as f64 / 20.0).min(1.0);
     let compliance_factor = profile.compliance_score;
 
@@ -467,7 +482,10 @@ mod tests {
                 let lut = generate_channel_lut(ch, mileage as f64);
                 assert_eq!(lut.len(), 256, "channel {ch} mileage {mileage}");
                 for &v in &lut {
-                    assert!((0.0..=1.0).contains(&v), "channel {ch} mileage {mileage} value {v}");
+                    assert!(
+                        (0.0..=1.0).contains(&v),
+                        "channel {ch} mileage {mileage} value {v}"
+                    );
                 }
             }
         }

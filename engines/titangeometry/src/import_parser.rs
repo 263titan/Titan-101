@@ -67,7 +67,7 @@ pub fn parse_pdf_structure(data: &[u8]) -> ImportManifest {
 
     // ── Phase 1: Header validation ──────────────────────────────────────
     let has_valid_header = data.len() >= 8 && data.starts_with(b"%PDF-");
-    let version = if has_valid_header {
+    let _version = if has_valid_header {
         String::from_utf8_lossy(&data[1..8]).trim().to_string()
     } else {
         "unknown".into()
@@ -145,17 +145,23 @@ pub fn parse_pdf_structure(data: &[u8]) -> ImportManifest {
         }
 
         // Detect transparency group
-        if find_pattern(window, b"/TransGroup").is_some() || find_pattern(window, b"/Group <<").is_some() {
+        if find_pattern(window, b"/TransGroup").is_some()
+            || find_pattern(window, b"/Group <<").is_some()
+        {
             has_transparency = true;
         }
 
         // Detect spot colors
-        if find_pattern(window, b"/Separation").is_some() || find_pattern(window, b"/DeviceN").is_some() {
+        if find_pattern(window, b"/Separation").is_some()
+            || find_pattern(window, b"/DeviceN").is_some()
+        {
             has_spot_colors = true;
         }
 
         // Detect ICC profiles
-        if find_pattern(window, b"/ICCBased").is_some() || find_pattern(window, b"/Profile").is_some() {
+        if find_pattern(window, b"/ICCBased").is_some()
+            || find_pattern(window, b"/Profile").is_some()
+        {
             has_embedded_icc = true;
         }
 
@@ -193,7 +199,8 @@ pub fn parse_pdf_structure(data: &[u8]) -> ImportManifest {
         .map(|p| p.width_pixels_300dpi as u64 * p.height_pixels_300dpi as u64)
         .sum();
     let channels = if has_spot_colors { 6 } else { 4 }; // CMYK + spot
-    let estimated_render_memory_mb = (total_pixel_area * channels as u64) as f64 / (1024.0 * 1024.0);
+    let estimated_render_memory_mb =
+        (total_pixel_area * channels as u64) as f64 / (1024.0 * 1024.0);
 
     let ingest_time_ms = start.elapsed().as_secs_f64() * 1000.0;
 
@@ -230,7 +237,10 @@ fn find_pattern(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 }
 
 fn count_pattern(haystack: &[u8], needle: &[u8]) -> usize {
-    haystack.windows(needle.len()).filter(|w| *w == needle).count()
+    haystack
+        .windows(needle.len())
+        .filter(|w| *w == needle)
+        .count()
 }
 
 fn extract_rectangle(data: &[u8]) -> Option<[f64; 4]> {
@@ -261,8 +271,15 @@ fn extract_font_name(data: &[u8]) -> Option<String> {
 fn extract_color_space_name(data: &[u8]) -> Option<String> {
     let text = String::from_utf8_lossy(data);
     let known = [
-        "DeviceCMYK", "DeviceRGB", "DeviceGray", "ICCBased",
-        "Separation", "DeviceN", "Lab", "CalRGB", "CalGray",
+        "DeviceCMYK",
+        "DeviceRGB",
+        "DeviceGray",
+        "ICCBased",
+        "Separation",
+        "DeviceN",
+        "Lab",
+        "CalRGB",
+        "CalGray",
     ];
     for cs in &known {
         if text.contains(cs) {

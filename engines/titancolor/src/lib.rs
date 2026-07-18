@@ -8,8 +8,8 @@ pub mod ai_spectro;
 pub mod convert;
 pub mod delta_e;
 pub mod fogra;
-pub mod gamut;
 pub mod g7;
+pub mod gamut;
 pub mod icc;
 pub mod multispectral;
 pub mod spectral;
@@ -24,8 +24,8 @@ pub use ai_spectro::*;
 pub use convert::*;
 pub use delta_e::*;
 pub use fogra::*;
-pub use gamut::*;
 pub use g7::*;
+pub use gamut::*;
 pub use icc::*;
 pub use multispectral::*;
 pub use spectral::*;
@@ -76,7 +76,11 @@ mod tests {
 
     #[test]
     fn lab_to_srgb_roundtrip_red() {
-        let rgb = Srgb { r: 1.0, g: 0.0, b: 0.0 };
+        let rgb = Srgb {
+            r: 1.0,
+            g: 0.0,
+            b: 0.0,
+        };
         let lab = srgb_to_lab(rgb.r, rgb.g, rgb.b);
         let rgb2 = lab_to_srgb(lab.l, lab.a, lab.b);
         assert!((rgb.r - rgb2.r).abs() < 0.001);
@@ -87,7 +91,11 @@ mod tests {
     #[test]
     fn nearest_pantone_known() {
         let lib = pantone_lab_library();
-        let target = Lab { l: 15.0, a: 0.0, b: 0.0 }; // near black
+        let target = Lab {
+            l: 15.0,
+            a: 0.0,
+            b: 0.0,
+        }; // near black
         let (nearest, de) = nearest_spot_color(target, &lib);
         assert_eq!(nearest.name, "Process Black");
         assert!(de < 3.0);
@@ -95,7 +103,11 @@ mod tests {
 
     #[test]
     fn gamut_mapping_perceptual_preserves_l() {
-        let lab = Lab { l: 50.0, a: 120.0, b: 120.0 };
+        let lab = Lab {
+            l: 50.0,
+            a: 120.0,
+            b: 120.0,
+        };
         let mapped = map_to_gamut(lab, RenderingIntent::Perceptual);
         // Lightness should be preserved approximately
         assert!((mapped.l - 50.0).abs() < 5.0);
@@ -114,10 +126,12 @@ mod tests {
 
     #[test]
     fn g7_verify_neutral() {
-        let measurements: Vec<(f64, f64)> = (0..=10).map(|i| {
-            let x = f64::from(i) / 10.0;
-            (x, x)
-        }).collect();
+        let measurements: Vec<(f64, f64)> = (0..=10)
+            .map(|i| {
+                let x = f64::from(i) / 10.0;
+                (x, x)
+            })
+            .collect();
         let npdc = compute_npdc(&measurements);
         let (pass, _) = verify_g7_neutrality(&npdc);
         assert!(pass);

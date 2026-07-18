@@ -180,12 +180,7 @@ impl AdaptiveHalftoner {
     }
 
     /// Processes all four CMYK channels.
-    pub fn process_cmyk(
-        &self,
-        cmyk_buffer: &[u8],
-        width: u32,
-        height: u32,
-    ) -> Vec<u8> {
+    pub fn process_cmyk(&self, cmyk_buffer: &[u8], width: u32, height: u32) -> Vec<u8> {
         let mut output = vec![0u8; cmyk_buffer.len()];
         let stride = width as usize * 4;
 
@@ -193,7 +188,8 @@ impl AdaptiveHalftoner {
             let mut channel_data = vec![0u8; (width * height) as usize];
             for y in 0..height as usize {
                 for x in 0..width as usize {
-                    channel_data[y * width as usize + x] = cmyk_buffer[y * stride + x * 4 + channel];
+                    channel_data[y * width as usize + x] =
+                        cmyk_buffer[y * stride + x * 4 + channel];
                 }
             }
 
@@ -236,8 +232,7 @@ impl AdaptiveHalftoner {
                 let dynamic_threshold = if defect_severity > 0.9 {
                     f32::INFINITY // Impossible to fire
                 } else if defect_severity > 0.0 {
-                    self.config.threshold
-                        + (defect_severity * self.config.defect_ramp * 1000.0)
+                    self.config.threshold + (defect_severity * self.config.defect_ramp * 1000.0)
                 } else {
                     self.config.threshold
                 };
@@ -253,10 +248,7 @@ impl AdaptiveHalftoner {
                 matrix.distribute_error(
                     &mut error_buffer,
                     error,
-                    x,
-                    y,
-                    w,
-                    h,
+                    &DiffusionCoords { x, y, w, h },
                     &self.head_state,
                     self.passes,
                 );
@@ -267,12 +259,7 @@ impl AdaptiveHalftoner {
     }
 
     /// Processes a contone buffer and returns the dot coverage percentage.
-    pub fn compute_dot_coverage(
-        &self,
-        contone_buffer: &[u8],
-        width: u32,
-        height: u32,
-    ) -> f64 {
+    pub fn compute_dot_coverage(&self, contone_buffer: &[u8], width: u32, height: u32) -> f64 {
         let binary = self.process_smart_mask(contone_buffer, width, height);
         let total = binary.len() as f64;
         let filled = binary.iter().filter(|&&v| v > 0).count() as f64;
@@ -372,15 +359,19 @@ pub enum DefectAction {
 // Diffusion Matrix Trait and Implementations
 // ═══════════════════════════════════════════════════════════════════════════════
 
+struct DiffusionCoords {
+    x: usize,
+    y: usize,
+    w: usize,
+    h: usize,
+}
+
 trait DiffusionMatrix {
     fn distribute_error(
         &self,
         buffer: &mut [f32],
         error: f32,
-        x: usize,
-        y: usize,
-        w: usize,
-        h: usize,
+        coords: &DiffusionCoords,
         head: &PrintheadState,
         pass: u32,
     );
@@ -394,13 +385,11 @@ impl DiffusionMatrix for FloydSteinbergMatrix {
         &self,
         buffer: &mut [f32],
         error: f32,
-        x: usize,
-        y: usize,
-        w: usize,
-        h: usize,
+        coords: &DiffusionCoords,
         _head: &PrintheadState,
         _pass: u32,
     ) {
+        let DiffusionCoords { x, y, w, h } = *coords;
         // Right: 7/16
         if x + 1 < w {
             buffer[y * w + x + 1] += error * 0.4375;
@@ -428,13 +417,11 @@ impl DiffusionMatrix for JarvisJudiceNinkeMatrix {
         &self,
         buffer: &mut [f32],
         error: f32,
-        x: usize,
-        y: usize,
-        w: usize,
-        h: usize,
+        coords: &DiffusionCoords,
         _head: &PrintheadState,
         _pass: u32,
     ) {
+        let DiffusionCoords { x, y, w, h } = *coords;
         let coeffs: &[(i32, i32, f32)] = &[
             (1, 0, 7.0 / 48.0),
             (2, 0, 5.0 / 48.0),
@@ -468,13 +455,11 @@ impl DiffusionMatrix for StuckiMatrix {
         &self,
         buffer: &mut [f32],
         error: f32,
-        x: usize,
-        y: usize,
-        w: usize,
-        h: usize,
+        coords: &DiffusionCoords,
         _head: &PrintheadState,
         _pass: u32,
     ) {
+        let DiffusionCoords { x, y, w, h } = *coords;
         let coeffs: &[(i32, i32, f32)] = &[
             (1, 0, 8.0 / 42.0),
             (2, 0, 4.0 / 42.0),
@@ -508,13 +493,11 @@ impl DiffusionMatrix for BurkesMatrix {
         &self,
         buffer: &mut [f32],
         error: f32,
-        x: usize,
-        y: usize,
-        w: usize,
-        h: usize,
+        coords: &DiffusionCoords,
         _head: &PrintheadState,
         _pass: u32,
     ) {
+        let DiffusionCoords { x, y, w, h } = *coords;
         let coeffs: &[(i32, i32, f32)] = &[
             (1, 0, 8.0 / 16.0),
             (2, 0, 4.0 / 16.0),

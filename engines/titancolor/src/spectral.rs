@@ -37,7 +37,11 @@ impl fmt::Display for ColorError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidBandCount { expected, found } => {
-                write!(f, "Expected {} spectral channels, received {}", expected, found)
+                write!(
+                    f,
+                    "Expected {} spectral channels, received {}",
+                    expected, found
+                )
             }
             Self::InvalidSubstrateData(msg) => write!(f, "Substrate error: {}", msg),
             Self::MathDomainError(msg) => write!(f, "Spectral math error: {}", msg),
@@ -48,24 +52,21 @@ impl fmt::Display for ColorError {
 // ── CIE 1931 2° Standard Observer (380–730 nm, 10 nm) ──────────────────────
 
 pub const OBSERVER_X: [f32; SPECTRAL_BANDS] = [
-    0.0014, 0.0042, 0.0143, 0.0435, 0.1344, 0.2839, 0.3483, 0.3362, 0.2908, 0.1954,
-    0.0956, 0.0320, 0.0049, 0.0093, 0.0633, 0.1655, 0.2904, 0.4334, 0.5945, 0.7621,
-    0.9163, 1.0263, 1.0622, 1.0026, 0.8544, 0.6424, 0.4479, 0.2835, 0.1649, 0.0874,
-    0.0468, 0.0227, 0.0114, 0.0058, 0.0029, 0.0014,
+    0.0014, 0.0042, 0.0143, 0.0435, 0.1344, 0.2839, 0.3483, 0.3362, 0.2908, 0.1954, 0.0956, 0.0320,
+    0.0049, 0.0093, 0.0633, 0.1655, 0.2904, 0.4334, 0.5945, 0.7621, 0.9163, 1.0263, 1.0622, 1.0026,
+    0.8544, 0.6424, 0.4479, 0.2835, 0.1649, 0.0874, 0.0468, 0.0227, 0.0114, 0.0058, 0.0029, 0.0014,
 ];
 
 pub const OBSERVER_Y: [f32; SPECTRAL_BANDS] = [
-    0.0000, 0.0001, 0.0004, 0.0012, 0.0040, 0.0116, 0.0230, 0.0380, 0.0600, 0.0910,
-    0.1390, 0.2080, 0.3230, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520,
-    0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320,
-    0.0170, 0.0082, 0.0041, 0.0021, 0.0010, 0.0005,
+    0.0000, 0.0001, 0.0004, 0.0012, 0.0040, 0.0116, 0.0230, 0.0380, 0.0600, 0.0910, 0.1390, 0.2080,
+    0.3230, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030,
+    0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320, 0.0170, 0.0082, 0.0041, 0.0021, 0.0010, 0.0005,
 ];
 
 pub const OBSERVER_Z: [f32; SPECTRAL_BANDS] = [
-    0.0065, 0.0201, 0.0679, 0.2074, 0.6456, 1.3856, 1.7471, 1.7721, 1.6692, 1.2876,
-    0.8130, 0.4652, 0.2720, 0.1582, 0.0782, 0.0422, 0.0203, 0.0087, 0.0039, 0.0013,
-    0.0004, 0.0001, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000,
-    0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000,
+    0.0065, 0.0201, 0.0679, 0.2074, 0.6456, 1.3856, 1.7471, 1.7721, 1.6692, 1.2876, 0.8130, 0.4652,
+    0.2720, 0.1582, 0.0782, 0.0422, 0.0203, 0.0087, 0.0039, 0.0013, 0.0004, 0.0001, 0.0000, 0.0000,
+    0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000,
 ];
 
 // ── Standard Illuminant SPDs (380–730 nm, 10 nm) ───────────────────────────
@@ -74,43 +75,38 @@ pub const OBSERVER_Z: [f32; SPECTRAL_BANDS] = [
 /// Source: ISO/CIE 11664-2:2022, via colour-science v0.4.x.
 /// Normalized to 100 at 560 nm. White-point chromaticity: x=0.31272, y=0.32903.
 pub const ILLUMINANT_D65: [f32; SPECTRAL_BANDS] = [
-    49.98, 54.65, 82.75, 91.49, 93.43, 86.68, 104.86, 117.01, 117.81, 114.86,
-    115.92, 108.81, 109.35, 107.80, 104.79, 107.69, 104.41, 104.05, 100.00, 96.33,
-    95.79, 88.69, 90.01, 89.60, 87.70, 83.29, 83.70, 80.03, 80.21, 82.28,
-    78.28, 69.72, 71.61, 74.35, 61.60, 69.89,
+    49.98, 54.65, 82.75, 91.49, 93.43, 86.68, 104.86, 117.01, 117.81, 114.86, 115.92, 108.81,
+    109.35, 107.80, 104.79, 107.69, 104.41, 104.05, 100.00, 96.33, 95.79, 88.69, 90.01, 89.60,
+    87.70, 83.29, 83.70, 80.03, 80.21, 82.28, 78.28, 69.72, 71.61, 74.35, 61.60, 69.89,
 ];
 
 /// CIE standard illuminant D50 (380–730 nm, 10 nm intervals).
 /// Source: ISO/CIE 11664-2:2022, via colour-science v0.4.x.
 /// Normalized to 100 at 560 nm. White-point chromaticity: x=0.34567, y=0.35850.
 pub const ILLUMINANT_D50: [f32; SPECTRAL_BANDS] = [
-    24.49, 29.87, 49.31, 56.51, 60.03, 57.82, 74.83, 87.25, 90.61, 91.37,
-    95.11, 91.96, 95.72, 96.61, 97.13, 102.10, 100.75, 102.32, 100.00, 97.73,
-    98.92, 93.50, 97.69, 99.27, 99.04, 95.72, 98.86, 95.67, 98.19, 103.00,
-    99.13, 87.38, 91.60, 92.89, 76.85, 86.51,
+    24.49, 29.87, 49.31, 56.51, 60.03, 57.82, 74.83, 87.25, 90.61, 91.37, 95.11, 91.96, 95.72,
+    96.61, 97.13, 102.10, 100.75, 102.32, 100.00, 97.73, 98.92, 93.50, 97.69, 99.27, 99.04, 95.72,
+    98.86, 95.67, 98.19, 103.00, 99.13, 87.38, 91.60, 92.89, 76.85, 86.51,
 ];
 
 pub const ILLUMINANT_A: [f32; SPECTRAL_BANDS] = [
-    9.84, 12.09, 14.78, 17.99, 21.82, 26.31, 31.53, 37.55, 44.46, 52.32,
-    61.16, 71.03, 82.00, 94.10, 107.40, 121.90, 137.60, 154.60, 172.80, 192.40,
-    213.20, 235.30, 258.70, 283.30, 309.20, 336.20, 364.40, 393.80, 424.30, 455.80,
-    488.40, 522.00, 556.50, 591.90, 628.20, 665.30,
+    9.84, 12.09, 14.78, 17.99, 21.82, 26.31, 31.53, 37.55, 44.46, 52.32, 61.16, 71.03, 82.00,
+    94.10, 107.40, 121.90, 137.60, 154.60, 172.80, 192.40, 213.20, 235.30, 258.70, 283.30, 309.20,
+    336.20, 364.40, 393.80, 424.30, 455.80, 488.40, 522.00, 556.50, 591.90, 628.20, 665.30,
 ];
 
 /// F11 fluorescent (TL84) — narrow-band peaks simulate real storefront lighting.
 pub const ILLUMINANT_F11: [f32; SPECTRAL_BANDS] = [
-    18.47, 22.87, 19.62, 33.43, 40.11, 36.28, 53.71, 61.24, 60.38, 61.52,
-    71.62, 74.37, 82.88, 84.42, 86.39, 88.97, 92.10, 95.47, 95.15, 93.10,
-    94.82, 96.14, 96.97, 96.92, 97.38, 99.17, 100.00, 98.72, 95.96, 94.62,
-    93.68, 93.14, 92.10, 91.52, 90.71, 90.00,
+    18.47, 22.87, 19.62, 33.43, 40.11, 36.28, 53.71, 61.24, 60.38, 61.52, 71.62, 74.37, 82.88,
+    84.42, 86.39, 88.97, 92.10, 95.47, 95.15, 93.10, 94.82, 96.14, 96.97, 96.92, 97.38, 99.17,
+    100.00, 98.72, 95.96, 94.62, 93.68, 93.14, 92.10, 91.52, 90.71, 90.00,
 ];
 
 /// LED 3000K — warm retail LED spectral power distribution.
 pub const ILLUMINANT_LED_3000K: [f32; SPECTRAL_BANDS] = [
-    4.20, 6.80, 10.50, 14.20, 16.90, 18.40, 19.80, 21.50, 23.80, 28.30,
-    36.50, 50.20, 62.80, 72.40, 78.10, 80.20, 79.50, 76.80, 73.40, 70.20,
-    68.10, 66.50, 64.20, 61.80, 58.30, 54.10, 49.20, 44.00, 39.10, 34.80,
-    31.20, 28.40, 25.60, 22.80, 20.10, 18.50,
+    4.20, 6.80, 10.50, 14.20, 16.90, 18.40, 19.80, 21.50, 23.80, 28.30, 36.50, 50.20, 62.80, 72.40,
+    78.10, 80.20, 79.50, 76.80, 73.40, 70.20, 68.10, 66.50, 64.20, 61.80, 58.30, 54.10, 49.20,
+    44.00, 39.10, 34.80, 31.20, 28.40, 25.60, 22.80, 20.10, 18.50,
 ];
 
 /// Illuminant lookup by name. Returns `Err` for unknown identifiers.
@@ -159,13 +155,17 @@ impl SpectralProfile {
     /// Zero-filled profile.
     #[must_use]
     pub fn zero() -> Self {
-        Self { bands: [0.0; SPECTRAL_BANDS] }
+        Self {
+            bands: [0.0; SPECTRAL_BANDS],
+        }
     }
 
     /// Perfect white reflector (all 1.0).
     #[must_use]
     pub fn white() -> Self {
-        Self { bands: [1.0; SPECTRAL_BANDS] }
+        Self {
+            bands: [1.0; SPECTRAL_BANDS],
+        }
     }
 
     /// Safe initializer from a dynamic vector.
@@ -336,8 +336,11 @@ impl SpectralProfile {
     pub fn lerp(&self, other: &Self, t: f32) -> Self {
         let mut bands = [0.0f32; SPECTRAL_BANDS];
         let u = 1.0 - t;
-        for i in 0..SPECTRAL_BANDS {
-            bands[i] = u * self.bands[i] + t * other.bands[i];
+        for (b, (&s, &o)) in bands
+            .iter_mut()
+            .zip(self.bands.iter().zip(other.bands.iter()))
+        {
+            *b = u * s + t * o;
         }
         Self { bands }
     }
@@ -414,11 +417,7 @@ impl LabColor {
             }
         };
 
-        [
-            finv(fx) * XN,
-            finv(fy) * YN,
-            finv(fz) * ZN,
-        ]
+        [finv(fx) * XN, finv(fy) * YN, finv(fz) * ZN]
     }
 
     /// CIEDE2000 color difference.
@@ -431,8 +430,12 @@ impl LabColor {
     #[must_use]
     pub fn delta_e_2000(&self, other: &Self) -> f32 {
         crate::delta_e_2000(
-            f64::from(self.l), f64::from(self.a), f64::from(self.b),
-            f64::from(other.l), f64::from(other.a), f64::from(other.b),
+            f64::from(self.l),
+            f64::from(self.a),
+            f64::from(self.b),
+            f64::from(other.l),
+            f64::from(other.a),
+            f64::from(other.b),
         ) as f32
     }
 
@@ -481,7 +484,13 @@ pub enum Observer {
 impl Observer {
     /// Returns (X, Y, Z) observer function tables.
     #[must_use]
-    pub fn tables(&self) -> (&'static [f32; SPECTRAL_BANDS], &'static [f32; SPECTRAL_BANDS], &'static [f32; SPECTRAL_BANDS]) {
+    pub fn tables(
+        &self,
+    ) -> (
+        &'static [f32; SPECTRAL_BANDS],
+        &'static [f32; SPECTRAL_BANDS],
+        &'static [f32; SPECTRAL_BANDS],
+    ) {
         match self {
             Self::Cie1931_2Deg => (&OBSERVER_X, &OBSERVER_Y, &OBSERVER_Z),
         }
@@ -505,7 +514,10 @@ mod tests {
 
     #[test]
     fn color_error_display() {
-        let err = ColorError::InvalidBandCount { expected: 36, found: 31 };
+        let err = ColorError::InvalidBandCount {
+            expected: 36,
+            found: 31,
+        };
         assert!(format!("{err}").contains("36"));
     }
 
@@ -531,7 +543,10 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(
             result.unwrap_err(),
-            ColorError::InvalidBandCount { expected: 36, found: 31 }
+            ColorError::InvalidBandCount {
+                expected: 36,
+                found: 31
+            }
         );
     }
 
@@ -549,8 +564,16 @@ mod tests {
         // Y=1.0 by definition (normalization). X≈0.95047, Z≈1.08883 for D65.
         // 10nm discrete sampling introduces <0.1% error.
         assert!((xyz[1] - 1.0).abs() < 0.001, "Y={}, expected 1.0", xyz[1]);
-        assert!((xyz[0] - 0.95047).abs() < 0.01, "X={}, expected ~0.9505", xyz[0]);
-        assert!((xyz[2] - 1.08883).abs() < 0.01, "Z={}, expected ~1.0888", xyz[2]);
+        assert!(
+            (xyz[0] - 0.95047).abs() < 0.01,
+            "X={}, expected ~0.9505",
+            xyz[0]
+        );
+        assert!(
+            (xyz[2] - 1.08883).abs() < 0.01,
+            "Z={}, expected ~1.0888",
+            xyz[2]
+        );
     }
 
     #[test]
@@ -585,7 +608,11 @@ mod tests {
         let c1 = LabColor::new(50.0, 2.6772, -39.4384);
         let c2 = LabColor::new(50.0, 0.0, -39.4384);
         let de = c1.delta_e_2000(&c2);
-        assert!((de - 2.0429).abs() < 0.15, "DE2000={}, expected ~2.0429", de);
+        assert!(
+            (de - 2.0429).abs() < 0.15,
+            "DE2000={}, expected ~2.0429",
+            de
+        );
     }
 
     #[test]

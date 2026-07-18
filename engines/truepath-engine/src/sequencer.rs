@@ -44,7 +44,7 @@ fn tour_distance(paths: &[CutPath], order: &[usize]) -> f64 {
 ///
 /// Starts with the first path, then always moves to the closest unvisited path's
 /// start point. This is a greedy TSP approximation.
-pub fn sequence_paths_nn(paths: &mut Vec<CutPath>) {
+pub fn sequence_paths_nn(paths: &mut [CutPath]) {
     if paths.len() <= 1 {
         return;
     }
@@ -80,7 +80,7 @@ pub fn sequence_paths_nn(paths: &mut Vec<CutPath>) {
     }
 
     // Reorder paths according to the computed order
-    let original = paths.clone();
+    let original = paths.to_owned();
     for (i, &idx) in order.iter().enumerate() {
         paths[i] = original[idx].clone();
     }
@@ -90,7 +90,7 @@ pub fn sequence_paths_nn(paths: &mut Vec<CutPath>) {
 ///
 /// An O(n²) improvement per pass over the NN solution. Converges in a few iterations
 /// for typical cut-job sizes (tens to hundreds of paths).
-fn two_opt_refine(paths: &[CutPath], order: &mut Vec<usize>) {
+fn two_opt_refine(paths: &[CutPath], order: &mut [usize]) {
     let n = order.len();
     if n < 4 {
         return;
@@ -106,7 +106,11 @@ fn two_opt_refine(paths: &[CutPath], order: &mut Vec<usize>) {
                 let a_end = path_end(&paths[order[i]]);
                 let b_start = path_start(&paths[order[i + 1]]);
                 let c_end = path_end(&paths[order[j]]);
-                let d_idx = if j + 1 < n { j + 1 } else { continue; };
+                let d_idx = if j + 1 < n {
+                    j + 1
+                } else {
+                    continue;
+                };
                 let d_start = path_start(&paths[order[d_idx]]);
 
                 let current_cost = distance(&a_end, &b_start) + distance(&c_end, &d_start);
@@ -124,7 +128,7 @@ fn two_opt_refine(paths: &[CutPath], order: &mut Vec<usize>) {
 
 /// Try a multi-start nearest-neighbor heuristic with different starting paths,
 /// then apply 2-Opt to each and return the best tour.
-pub fn sequence_paths(paths: &mut Vec<CutPath>) {
+pub fn sequence_paths(paths: &mut [CutPath]) {
     if paths.len() <= 1 {
         return;
     }
@@ -180,7 +184,7 @@ pub fn sequence_paths(paths: &mut Vec<CutPath>) {
         .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
         .expect("non-empty");
 
-    let original = paths.clone();
+    let original = paths.to_owned();
     for (i, &idx) in best.0.iter().enumerate() {
         paths[i] = original[idx].clone();
     }
@@ -259,7 +263,10 @@ mod tests {
         // Expected nearest-neighbor: 0,0 -> 10,0 -> 100,100 (closer next)
         sequence_paths(&mut paths);
         let second_start = path_start(&paths[1]);
-        assert!(second_start.x < 20.0, "expected nearby path second, got {second_start:?}");
+        assert!(
+            second_start.x < 20.0,
+            "expected nearby path second, got {second_start:?}"
+        );
     }
 
     #[test]
@@ -284,17 +291,36 @@ mod tests {
     fn two_opt_improves_four_paths() {
         // Arrange four paths in a zigzag that 2-Opt can improve
         let mut paths = vec![
-            CutPath { segments: vec![seg(0.0, 0.0, 1.0, 0.0)], layer: 0, closed: false },
-            CutPath { segments: vec![seg(100.0, 0.0, 101.0, 0.0)], layer: 0, closed: false },
-            CutPath { segments: vec![seg(1.0, 100.0, 2.0, 100.0)], layer: 0, closed: false },
-            CutPath { segments: vec![seg(101.0, 100.0, 102.0, 100.0)], layer: 0, closed: false },
+            CutPath {
+                segments: vec![seg(0.0, 0.0, 1.0, 0.0)],
+                layer: 0,
+                closed: false,
+            },
+            CutPath {
+                segments: vec![seg(100.0, 0.0, 101.0, 0.0)],
+                layer: 0,
+                closed: false,
+            },
+            CutPath {
+                segments: vec![seg(1.0, 100.0, 2.0, 100.0)],
+                layer: 0,
+                closed: false,
+            },
+            CutPath {
+                segments: vec![seg(101.0, 100.0, 102.0, 100.0)],
+                layer: 0,
+                closed: false,
+            },
         ];
         sequence_paths(&mut paths);
         // After 2-Opt, the paths should form a rectangle loop (low total travel)
-        let _order_start: Vec<(f64, f64)> = paths.iter().map(|p| {
-            let s = path_start(p);
-            (s.x, s.y)
-        }).collect();
+        let _order_start: Vec<(f64, f64)> = paths
+            .iter()
+            .map(|p| {
+                let s = path_start(p);
+                (s.x, s.y)
+            })
+            .collect();
         // First two should be adjacent, not opposite
         let d01 = distance(&path_start(&paths[0]), &path_start(&paths[1]));
         let d02 = distance(&path_start(&paths[0]), &path_start(&paths[2]));
@@ -304,8 +330,16 @@ mod tests {
     #[test]
     fn tour_distance_calculation() {
         let paths = vec![
-            CutPath { segments: vec![seg(0.0, 0.0, 0.0, 0.0)], layer: 0, closed: false },
-            CutPath { segments: vec![seg(3.0, 0.0, 3.0, 0.0)], layer: 0, closed: false },
+            CutPath {
+                segments: vec![seg(0.0, 0.0, 0.0, 0.0)],
+                layer: 0,
+                closed: false,
+            },
+            CutPath {
+                segments: vec![seg(3.0, 0.0, 3.0, 0.0)],
+                layer: 0,
+                closed: false,
+            },
         ];
         let d = tour_distance(&paths, &[0, 1]);
         assert!((d - 3.0).abs() < 1e-10);

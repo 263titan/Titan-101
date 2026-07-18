@@ -161,7 +161,10 @@ impl HardwareManager {
     }
 
     pub fn unregister_device(&mut self, id: u64) -> Result<(), String> {
-        self.devices.remove(&id).map(|_| ()).ok_or_else(|| format!("device {id} not found"))
+        self.devices
+            .remove(&id)
+            .map(|_| ())
+            .ok_or_else(|| format!("device {id} not found"))
     }
 
     pub fn get_device(&self, id: u64) -> Option<&HardwareInfo> {
@@ -198,7 +201,8 @@ impl HardwareManager {
                 device.state = HardwareState::Printing;
             }
             CommandKind::Pause => {
-                if device.state == HardwareState::Printing || device.state == HardwareState::Cutting {
+                if device.state == HardwareState::Printing || device.state == HardwareState::Cutting
+                {
                     device.state = HardwareState::Paused;
                 }
             }
@@ -235,8 +239,12 @@ impl HardwareManager {
         self.bytes_sent += bytes;
         self.job_history.push(job.id);
 
-        let device = self.devices.get_mut(&job.device_id)
-            .ok_or_else(|| format!("device {} disappeared during send_raster_job", job.device_id))?;
+        let device = self.devices.get_mut(&job.device_id).ok_or_else(|| {
+            format!(
+                "device {} disappeared during send_raster_job",
+                job.device_id
+            )
+        })?;
         device.state = HardwareState::Printing;
         Ok(())
     }
@@ -374,7 +382,8 @@ mod tests {
             command: CommandKind::StartJob,
             data: vec![],
             priority: 0,
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(mgr.get_device(id).unwrap().state, HardwareState::Printing);
 
         mgr.send_command(&DeviceCommand {
@@ -382,7 +391,8 @@ mod tests {
             command: CommandKind::Pause,
             data: vec![],
             priority: 0,
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(mgr.get_device(id).unwrap().state, HardwareState::Paused);
 
         mgr.send_command(&DeviceCommand {
@@ -390,7 +400,8 @@ mod tests {
             command: CommandKind::Resume,
             data: vec![],
             priority: 0,
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(mgr.get_device(id).unwrap().state, HardwareState::Printing);
     }
 

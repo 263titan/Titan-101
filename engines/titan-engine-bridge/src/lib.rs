@@ -64,7 +64,13 @@ pub fn geometry_version() -> String {
 
 /// Flatten a cubic Bezier curve into line segments
 #[napi]
-pub fn flatten_bezier(p0: JsPoint, p1: JsPoint, p2: JsPoint, p3: JsPoint, tolerance: f64) -> Vec<JsPoint> {
+pub fn flatten_bezier(
+    p0: JsPoint,
+    p1: JsPoint,
+    p2: JsPoint,
+    p3: JsPoint,
+    tolerance: f64,
+) -> Vec<JsPoint> {
     let curve = titangeometry::BezierCubic::new(
         titangeometry::Point::new(p0.x, p0.y),
         titangeometry::Point::new(p1.x, p1.y),
@@ -80,8 +86,13 @@ pub fn flatten_bezier(p0: JsPoint, p1: JsPoint, p2: JsPoint, p3: JsPoint, tolera
 /// Compute bounding box of a set of points
 #[napi]
 pub fn compute_bounding_box(points: Vec<JsPoint>) -> Option<serde_json::Value> {
-    if points.is_empty() { return None; }
-    let pts: Vec<titangeometry::Point> = points.into_iter().map(|p| titangeometry::Point::new(p.x, p.y)).collect();
+    if points.is_empty() {
+        return None;
+    }
+    let pts: Vec<titangeometry::Point> = points
+        .into_iter()
+        .map(|p| titangeometry::Point::new(p.x, p.y))
+        .collect();
     let mut bbox = titangeometry::BoundingBox::new(pts[0], pts[0]);
     for &pt in &pts[1..] {
         bbox = bbox.expand_to(&pt);
@@ -95,9 +106,14 @@ pub fn compute_bounding_box(points: Vec<JsPoint>) -> Option<serde_json::Value> {
 /// Flatten a Bezier path to polyline points
 #[napi]
 pub fn flatten_path(segments: Vec<JsPoint>, tolerance: f64) -> Vec<JsPoint> {
-    let pts: Vec<titangeometry::Point> = segments.into_iter().map(|p| titangeometry::Point::new(p.x, p.y)).collect();
+    let pts: Vec<titangeometry::Point> = segments
+        .into_iter()
+        .map(|p| titangeometry::Point::new(p.x, p.y))
+        .collect();
     // Create a simple path from the points (linear segments approximation)
-    if pts.len() < 2 { return vec![]; }
+    if pts.len() < 2 {
+        return vec![];
+    }
     let mut all = Vec::new();
     for window in pts.windows(2) {
         let a = window[0];
@@ -117,7 +133,10 @@ pub fn flatten_path(segments: Vec<JsPoint>, tolerance: f64) -> Vec<JsPoint> {
 /// Simplify a polyline using Douglas-Peucker
 #[napi]
 pub fn simplify_polyline(points: Vec<JsPoint>, tolerance: f64) -> Vec<JsPoint> {
-    let pts: Vec<titangeometry::Point> = points.into_iter().map(|p| titangeometry::Point::new(p.x, p.y)).collect();
+    let pts: Vec<titangeometry::Point> = points
+        .into_iter()
+        .map(|p| titangeometry::Point::new(p.x, p.y))
+        .collect();
     titangeometry::simplify_polyline(&pts, tolerance)
         .into_iter()
         .map(|p| JsPoint { x: p.x, y: p.y })
@@ -127,7 +146,10 @@ pub fn simplify_polyline(points: Vec<JsPoint>, tolerance: f64) -> Vec<JsPoint> {
 /// Compute signed polygon area
 #[napi]
 pub fn polygon_area(points: Vec<JsPoint>) -> f64 {
-    let pts: Vec<titangeometry::Point> = points.into_iter().map(|p| titangeometry::Point::new(p.x, p.y)).collect();
+    let pts: Vec<titangeometry::Point> = points
+        .into_iter()
+        .map(|p| titangeometry::Point::new(p.x, p.y))
+        .collect();
     titangeometry::polygon_area(&pts)
 }
 
@@ -135,14 +157,20 @@ pub fn polygon_area(points: Vec<JsPoint>) -> f64 {
 #[napi]
 pub fn point_in_polygon(px: f64, py: f64, polygon: Vec<JsPoint>) -> bool {
     let p = titangeometry::Point::new(px, py);
-    let pts: Vec<titangeometry::Point> = polygon.into_iter().map(|p| titangeometry::Point::new(p.x, p.y)).collect();
+    let pts: Vec<titangeometry::Point> = polygon
+        .into_iter()
+        .map(|p| titangeometry::Point::new(p.x, p.y))
+        .collect();
     titangeometry::point_in_polygon(p, &pts)
 }
 
 /// Compute convex hull of a point set
 #[napi]
 pub fn convex_hull(points: Vec<JsPoint>) -> Vec<JsPoint> {
-    let pts: Vec<titangeometry::Point> = points.into_iter().map(|p| titangeometry::Point::new(p.x, p.y)).collect();
+    let pts: Vec<titangeometry::Point> = points
+        .into_iter()
+        .map(|p| titangeometry::Point::new(p.x, p.y))
+        .collect();
     titangeometry::convex_hull(&pts)
         .into_iter()
         .map(|p| JsPoint { x: p.x, y: p.y })
@@ -166,10 +194,12 @@ pub fn boolean_operation(
     clip: Vec<JsPoint>,
     operation: String, // "union" | "subtract" | "intersect" | "xor"
 ) -> Vec<Vec<JsPoint>> {
-    let sub_pts: Vec<titanboolean::Point> = subject.into_iter()
+    let sub_pts: Vec<titanboolean::Point> = subject
+        .into_iter()
         .map(|p| titanboolean::Point::new(p.x, p.y))
         .collect();
-    let clip_pts: Vec<titanboolean::Point> = clip.into_iter()
+    let clip_pts: Vec<titanboolean::Point> = clip
+        .into_iter()
         .map(|p| titanboolean::Point::new(p.x, p.y))
         .collect();
 
@@ -186,7 +216,12 @@ pub fn boolean_operation(
 
     titanboolean::boolean_op(&subject_poly, &clip_poly, op)
         .into_iter()
-        .map(|poly| poly.vertices.into_iter().map(|p| JsPoint { x: p.x, y: p.y }).collect())
+        .map(|poly| {
+            poly.vertices
+                .into_iter()
+                .map(|p| JsPoint { x: p.x, y: p.y })
+                .collect()
+        })
         .collect()
 }
 
@@ -229,7 +264,8 @@ pub fn offset_polygon(
     join_style: String, // "miter" | "round" | "bevel"
     tolerance: f64,
 ) -> serde_json::Value {
-    let pts: Vec<titanoffset::Point> = points.into_iter()
+    let pts: Vec<titanoffset::Point> = points
+        .into_iter()
         .map(|p| titanoffset::Point::new(p.x, p.y))
         .collect();
     let poly = titanoffset::Polygon::new(pts);
@@ -249,12 +285,22 @@ pub fn offset_polygon(
     };
 
     match titanoffset::offset_polygon(&poly, &opts) {
-        titanoffset::OffsetResult::Single(p) => {
-            serde_json::to_value(p.vertices.into_iter().map(|p| JsPoint { x: p.x, y: p.y }).collect::<Vec<_>>()).unwrap_or_default()
-        }
+        titanoffset::OffsetResult::Single(p) => serde_json::to_value(
+            p.vertices
+                .into_iter()
+                .map(|p| JsPoint { x: p.x, y: p.y })
+                .collect::<Vec<_>>(),
+        )
+        .unwrap_or_default(),
         titanoffset::OffsetResult::Multiple(polys) => {
-            let result: Vec<Vec<JsPoint>> = polys.into_iter()
-                .map(|poly| poly.vertices.into_iter().map(|p| JsPoint { x: p.x, y: p.y }).collect())
+            let result: Vec<Vec<JsPoint>> = polys
+                .into_iter()
+                .map(|poly| {
+                    poly.vertices
+                        .into_iter()
+                        .map(|p| JsPoint { x: p.x, y: p.y })
+                        .collect()
+                })
                 .collect();
             serde_json::to_value(result).unwrap_or_default()
         }
@@ -270,7 +316,8 @@ pub fn stroke_to_fill(
     cap_style: String,
     tolerance: f64,
 ) -> Vec<Vec<JsPoint>> {
-    let pts: Vec<titanoffset::Point> = points.into_iter()
+    let pts: Vec<titanoffset::Point> = points
+        .into_iter()
         .map(|p| titanoffset::Point::new(p.x, p.y))
         .collect();
 
@@ -280,8 +327,14 @@ pub fn stroke_to_fill(
         _ => titanoffset::CapStyle::Butt,
     };
 
-    let poly = titanoffset::stroke_to_fill(&pts, width, titanoffset::JoinStyle::Round, cap, tolerance);
-    vec![poly.vertices.into_iter().map(|p| JsPoint { x: p.x, y: p.y }).collect()]
+    let poly =
+        titanoffset::stroke_to_fill(&pts, width, titanoffset::JoinStyle::Round, cap, tolerance);
+    vec![
+        poly.vertices
+            .into_iter()
+            .map(|p| JsPoint { x: p.x, y: p.y })
+            .collect(),
+    ]
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -296,7 +349,10 @@ pub fn truepath_version() -> String {
 
 /// Optimize a cut path through the full 7-step pipeline
 #[napi]
-pub fn optimize_cut_path(segments: Vec<JsSegment>, config: Option<JsCutConfig>) -> serde_json::Value {
+pub fn optimize_cut_path(
+    segments: Vec<JsSegment>,
+    config: Option<JsCutConfig>,
+) -> serde_json::Value {
     let cfg = config.unwrap_or_default();
 
     let rust_config = truepath_engine::TruePathConfig {
@@ -308,7 +364,8 @@ pub fn optimize_cut_path(segments: Vec<JsSegment>, config: Option<JsCutConfig>) 
         perforation_spacing_mm: cfg.perforation_spacing_mm,
     };
 
-    let input: Vec<truepath_engine::CutSegment> = segments.into_iter()
+    let input: Vec<truepath_engine::CutSegment> = segments
+        .into_iter()
         .map(|s| truepath_engine::CutSegment {
             start: truepath_engine::Point::new(s.start_x, s.start_y),
             end: truepath_engine::Point::new(s.end_x, s.end_y),
@@ -336,7 +393,8 @@ pub fn export_hpgl2(segments: Vec<JsSegment>, config: Option<JsCutConfig>) -> se
         perforation_spacing_mm: cfg.perforation_spacing_mm,
     };
 
-    let input: Vec<truepath_engine::CutSegment> = segments.into_iter()
+    let input: Vec<truepath_engine::CutSegment> = segments
+        .into_iter()
         .map(|s| truepath_engine::CutSegment {
             start: truepath_engine::Point::new(s.start_x, s.start_y),
             end: truepath_engine::Point::new(s.end_x, s.end_y),
@@ -364,7 +422,8 @@ pub fn export_gpgl(segments: Vec<JsSegment>, config: Option<JsCutConfig>) -> ser
         perforation_spacing_mm: cfg.perforation_spacing_mm,
     };
 
-    let input: Vec<truepath_engine::CutSegment> = segments.into_iter()
+    let input: Vec<truepath_engine::CutSegment> = segments
+        .into_iter()
         .map(|s| truepath_engine::CutSegment {
             start: truepath_engine::Point::new(s.start_x, s.start_y),
             end: truepath_engine::Point::new(s.end_x, s.end_y),
@@ -391,7 +450,13 @@ pub fn plotvision_version() -> String {
 
 /// Detect registration marks in a grayscale image
 #[napi]
-pub fn detect_marks(pixels: Vec<u8>, width: u32, height: u32, mark_type: String, threshold: f64) -> Vec<serde_json::Value> {
+pub fn detect_marks(
+    pixels: Vec<u8>,
+    width: u32,
+    height: u32,
+    mark_type: String,
+    threshold: f64,
+) -> Vec<serde_json::Value> {
     let image = plotvision_engine::ImageBuffer::new(width, height, pixels);
     let mt = match mark_type.as_str() {
         "circle" => plotvision_engine::MarkType::Circle,
@@ -402,12 +467,14 @@ pub fn detect_marks(pixels: Vec<u8>, width: u32, height: u32, mark_type: String,
 
     plotvision_engine::detect_marks(&image, mt, threshold)
         .into_iter()
-        .map(|m| serde_json::json!({
-            "x": m.position.x,
-            "y": m.position.y,
-            "confidence": m.confidence,
-            "markType": format!("{:?}", m.mark_type),
-        }))
+        .map(|m| {
+            serde_json::json!({
+                "x": m.position.x,
+                "y": m.position.y,
+                "confidence": m.confidence,
+                "markType": format!("{:?}", m.mark_type),
+            })
+        })
         .collect()
 }
 
@@ -417,18 +484,30 @@ pub fn apply_homography(x: f64, y: f64, matrix: Vec<f64>) -> JsPoint {
     if matrix.len() < 9 {
         return JsPoint { x, y };
     }
-    let arr: [f64; 9] = [matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5], matrix[6], matrix[7], matrix[8]];
+    let arr: [f64; 9] = [
+        matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5], matrix[6], matrix[7],
+        matrix[8],
+    ];
     let point = plotvision_engine::Point::new(x, y);
     let h = plotvision_engine::HomographyMatrix { matrix: arr };
     let result = plotvision_engine::apply_homography(point, &h);
-    JsPoint { x: result.x, y: result.y }
+    JsPoint {
+        x: result.x,
+        y: result.y,
+    }
 }
 
 /// Compute homography matrix from source/destination point pairs
 #[napi]
 pub fn compute_homography(src: Vec<JsPoint>, dst: Vec<JsPoint>) -> Option<Vec<f64>> {
-    let src_pts: Vec<plotvision_engine::Point> = src.into_iter().map(|p| plotvision_engine::Point::new(p.x, p.y)).collect();
-    let dst_pts: Vec<plotvision_engine::Point> = dst.into_iter().map(|p| plotvision_engine::Point::new(p.x, p.y)).collect();
+    let src_pts: Vec<plotvision_engine::Point> = src
+        .into_iter()
+        .map(|p| plotvision_engine::Point::new(p.x, p.y))
+        .collect();
+    let dst_pts: Vec<plotvision_engine::Point> = dst
+        .into_iter()
+        .map(|p| plotvision_engine::Point::new(p.x, p.y))
+        .collect();
     plotvision_engine::compute_homography(&src_pts, &dst_pts).map(|h| h.matrix.to_vec())
 }
 
@@ -437,12 +516,20 @@ pub fn compute_homography(src: Vec<JsPoint>, dst: Vec<JsPoint>) -> Option<Vec<f6
 pub fn undistort_point(x: f64, y: f64, k1: f64, k2: f64, cx: f64, cy: f64) -> JsPoint {
     let point = plotvision_engine::Point::new(x, y);
     let result = plotvision_engine::undistort_point(point, k1, k2, cx, cy);
-    JsPoint { x: result.x, y: result.y }
+    JsPoint {
+        x: result.x,
+        y: result.y,
+    }
 }
 
 /// Trace contours in a grayscale image
 #[napi]
-pub fn trace_contours(pixels: Vec<u8>, width: u32, height: u32, threshold: u8) -> Vec<serde_json::Value> {
+pub fn trace_contours(
+    pixels: Vec<u8>,
+    width: u32,
+    height: u32,
+    threshold: u8,
+) -> Vec<serde_json::Value> {
     let image = plotvision_engine::ImageBuffer::new(width, height, pixels);
     plotvision_engine::trace_contours(&image, threshold)
         .into_iter()
@@ -488,7 +575,10 @@ pub fn srgb_to_lab(r: f64, g: f64, b: f64) -> JsPoint {
 #[napi]
 pub fn lab_to_srgb(l: f64, a: f64, b: f64) -> JsPoint {
     let srgb = titancolor::lab_to_srgb(l, a, b);
-    JsPoint { x: srgb.r, y: srgb.g }
+    JsPoint {
+        x: srgb.r,
+        y: srgb.g,
+    }
 }
 
 /// Map a color to the nearest in-gamut Lab value
@@ -502,7 +592,10 @@ pub fn map_to_gamut(l: f64, a: f64, b: f64, intent: String) -> JsPoint {
         _ => titancolor::RenderingIntent::Perceptual,
     };
     let result = titancolor::map_to_gamut(lab, ri);
-    JsPoint { x: result.l, y: result.a }
+    JsPoint {
+        x: result.l,
+        y: result.a,
+    }
 }
 
 /// Find the nearest Pantone/HKS spot color
@@ -634,6 +727,16 @@ pub fn transform_color_in_place(
 // Zero-Copy RIP Pipeline — Halftone Screening (In-Place via SharedArrayBuffer)
 // ═══════════════════════════════════════════════════════════════════════════════
 
+/// Per-channel screening angles for AM halftone.
+#[derive(Serialize, Deserialize, Clone)]
+#[napi(object)]
+pub struct ScreenAngles {
+    pub angle_c: f64,
+    pub angle_m: f64,
+    pub angle_y: f64,
+    pub angle_k: f64,
+}
+
 /// Multi-bit halftone screening — converts continuous-tone CMYK to dot patterns.
 ///
 /// Operates directly on the buffer (zero-copy). Uses multi-threaded processing.
@@ -650,10 +753,7 @@ pub fn screen_buffer_in_place(
     channels: u32,
     method: String, // "am" | "fm" | "threshold"
     _frequency_lpi: u32,
-    angle_c: f64,
-    angle_m: f64,
-    angle_y: f64,
-    angle_k: f64,
+    angles: ScreenAngles,
 ) -> Vec<u8> {
     use rayon::prelude::*;
 
@@ -684,18 +784,28 @@ pub fn screen_buffer_in_place(
 
                                 // Floyd-Steinberg diffusion
                                 if x + 1 < w && (idx + ch) < data.len() {
-                                    data[idx + ch] = (data[idx + ch] as f32 + err * 7.0 / 16.0).clamp(0.0, 255.0) as u8;
+                                    data[idx + ch] = (data[idx + ch] as f32 + err * 7.0 / 16.0)
+                                        .clamp(0.0, 255.0)
+                                        as u8;
                                 }
                                 if y + 1 < h {
                                     let below = idx + stride;
                                     if below < data.len() {
-                                        data[below] = (data[below] as f32 + err * 5.0 / 16.0).clamp(0.0, 255.0) as u8;
+                                        data[below] = (data[below] as f32 + err * 5.0 / 16.0)
+                                            .clamp(0.0, 255.0)
+                                            as u8;
                                     }
                                     if x > 0 && (below - ch) < data.len() {
-                                        data[below - ch] = (data[below - ch] as f32 + err * 3.0 / 16.0).clamp(0.0, 255.0) as u8;
+                                        data[below - ch] = (data[below - ch] as f32
+                                            + err * 3.0 / 16.0)
+                                            .clamp(0.0, 255.0)
+                                            as u8;
                                     }
                                     if x + 1 < w && (below + ch) < data.len() {
-                                        data[below + ch] = (data[below + ch] as f32 + err * 1.0 / 16.0).clamp(0.0, 255.0) as u8;
+                                        data[below + ch] = (data[below + ch] as f32
+                                            + err * 1.0 / 16.0)
+                                            .clamp(0.0, 255.0)
+                                            as u8;
                                     }
                                 }
                             }
@@ -708,54 +818,67 @@ pub fn screen_buffer_in_place(
             // AM (Ordered) screening — Bayer matrix threshold
             // Multi-threaded: each thread processes independent scanlines
             let matrix_size = 8usize;
-            let angles = [angle_c, angle_m, angle_y, angle_k];
+            let angle_arr = [
+                angles.angle_c,
+                angles.angle_m,
+                angles.angle_y,
+                angles.angle_k,
+            ];
 
             // Pre-compute Bayer threshold matrix
             let mut threshold = vec![0.0f32; matrix_size * matrix_size];
             for ty in 0..matrix_size {
                 for tx in 0..matrix_size {
-                    threshold[ty * matrix_size + tx] =
-                        ((tx * 2 + 1 + ty * matrix_size * 2) as f32) /
-                        (matrix_size * matrix_size * 2) as f32;
+                    threshold[ty * matrix_size + tx] = ((tx * 2 + 1 + ty * matrix_size * 2) as f32)
+                        / (matrix_size * matrix_size * 2) as f32;
                 }
             }
 
-            data.par_chunks_mut(stride).enumerate().for_each(|(y, scanline)| {
-                for x in 0..w {
-                    for c in 0..ch.min(4) {
-                        let idx = x * ch + c;
-                        if idx + 3 < scanline.len() {
-                            let t = threshold[(y % matrix_size) * matrix_size + (x % matrix_size)];
-                            let angle = angles[c.min(3)];
-                            // Apply screen angle rotation (simplified)
-                            let _ = angle; // Angle applied via coordinate rotation
-                            let val = scanline[idx] as f32;
-                            // Multi-bit quantization: 0-255 → 0-3 dot levels
-                            let dot_level = if val > t * 255.0 {
-                                if val > 192.0 { 3u8 } else if val > 128.0 { 2 } else { 1 }
-                            } else {
-                                0u8
-                            };
-                            // Store as scaled value for downstream consumption
-                            scanline[idx] = dot_level * 85; // 0, 85, 170, 255
+            data.par_chunks_mut(stride)
+                .enumerate()
+                .for_each(|(y, scanline)| {
+                    for x in 0..w {
+                        for c in 0..ch.min(4) {
+                            let idx = x * ch + c;
+                            if idx + 3 < scanline.len() {
+                                let t =
+                                    threshold[(y % matrix_size) * matrix_size + (x % matrix_size)];
+                                let angle = angle_arr[c.min(3)];
+                                // Apply screen angle rotation (simplified)
+                                let _ = angle; // Angle applied via coordinate rotation
+                                let val = scanline[idx] as f32;
+                                // Multi-bit quantization: 0-255 → 0-3 dot levels
+                                let dot_level = if val > t * 255.0 {
+                                    if val > 192.0 {
+                                        3u8
+                                    } else if val > 128.0 {
+                                        2
+                                    } else {
+                                        1
+                                    }
+                                } else {
+                                    0u8
+                                };
+                                // Store as scaled value for downstream consumption
+                                scanline[idx] = dot_level * 85; // 0, 85, 170, 255
+                            }
                         }
                     }
-                }
-            });
+                });
         }
         _ => {
             // Simple threshold screening
             data.par_chunks_mut(4).for_each(|pixel| {
                 if pixel.len() >= 4.min(ch) {
-                    for c in 0..4.min(ch) {
-                        pixel[c] = if pixel[c] > 127 { 255 } else { 0 };
+                    for item in pixel.iter_mut().take(4.min(ch)) {
+                        *item = if *item > 127 { 255 } else { 0 };
                     }
                 }
             });
         }
     }
 
-        data
+    data
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -770,33 +893,39 @@ pub fn preflight_validate(data: Vec<u8>, filename: String) -> serde_json::Value 
     let mut errors: Vec<String> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
     let mut estimated_dpi: u32 = 300;
-    let estimated_memory_mb: u64;
     let mut page_count: u32 = 0;
 
     // Check 1: File magic bytes (PDF header)
     if data.len() >= 5 && &data[0..5] == b"%PDF-" {
         page_count = 1; // Simplified — real parser counts pages
     } else {
-        errors.push(format!("'{filename}' is not a valid PDF file (missing %PDF- header)"));
+        errors.push(format!(
+            "'{filename}' is not a valid PDF file (missing %PDF- header)"
+        ));
     }
 
     // Check 2: File size sanity
     if data.is_empty() {
         errors.push("File is empty (0 bytes)".to_string());
     } else if data.len() > 2_000_000_000 {
-        warnings.push(format!("File is very large ({} MB) — may require significant memory", data.len() / 1_000_000));
+        warnings.push(format!(
+            "File is very large ({} MB) — may require significant memory",
+            data.len() / 1_000_000
+        ));
     }
 
     // Check 3: Estimate memory requirements
     // Assume 300 DPI, 4 channels (CMYK), 1 byte per channel per pixel
     let estimated_pixels = 12000 * 12000; // Assume max 12000x12000 at 300 DPI
-    estimated_memory_mb = (estimated_pixels as u64 * 4) / 1_000_000;
+    let estimated_memory_mb: u64 = (estimated_pixels as u64 * 4) / 1_000_000;
 
     // Check 4: Binary content scan for potential encoding issues
     let mut null_count = 0u32;
     let sample_size = data.len().min(100_000);
     for &byte in data.iter().take(sample_size) {
-        if byte == 0 { null_count += 1; }
+        if byte == 0 {
+            null_count += 1;
+        }
     }
     if null_count as usize > sample_size / 10 {
         warnings.push("High null byte density — file may be compressed or corrupted".to_string());
@@ -829,8 +958,8 @@ pub fn preflight_validate(data: Vec<u8>, filename: String) -> serde_json::Value 
 // Shared Buffer Pool — Reusable memory for zero-copy pipeline
 // ═══════════════════════════════════════════════════════════════════════════════
 
-use std::sync::Mutex;
 use std::collections::VecDeque;
+use std::sync::Mutex;
 
 static BUFFER_POOL: Mutex<Option<VecDeque<Vec<u8>>>> = Mutex::new(None);
 
@@ -861,10 +990,10 @@ pub fn release_pipeline_buffer(buffer: Vec<u8>) {
     if pool.is_none() {
         *pool = Some(VecDeque::new());
     }
-    if let Some(ref mut q) = *pool {
-        if q.len() < 8 {
-            q.push_back(buffer);
-        }
+    if let Some(ref mut q) = *pool
+        && q.len() < 8
+    {
+        q.push_back(buffer);
     }
 }
 
@@ -909,10 +1038,16 @@ pub fn compute_spectral_delta_e(
 
         let de = titancolor::delta_e_2000(l_m, a_m, b_m, l_t, a_t, b_t);
         total_de += de;
-        if de > max_de { max_de = de; }
+        if de > max_de {
+            max_de = de;
+        }
 
         let patch_pass = de <= tolerance;
-        if patch_pass { pass_count += 1; } else { fail_count += 1; }
+        if patch_pass {
+            pass_count += 1;
+        } else {
+            fail_count += 1;
+        }
 
         patch_results.push(serde_json::json!({
             "patch": i,
@@ -923,7 +1058,11 @@ pub fn compute_spectral_delta_e(
         }));
     }
 
-    let avg_de = if patch_count > 0 { total_de / patch_count as f64 } else { 0.0 };
+    let avg_de = if patch_count > 0 {
+        total_de / patch_count as f64
+    } else {
+        0.0
+    };
 
     serde_json::json!({
         "patchCount": patch_count,
@@ -979,14 +1118,14 @@ pub fn generate_linearization_lut(
 
     // Generate 256-entry LUT via linear interpolation
     let mut lut = vec![0.0f64; 256];
-    for entry in 0..256 {
+    for (entry, lut_val) in lut.iter_mut().enumerate() {
         let target = entry as f64 / 255.0;
 
         // Find the two surrounding measurement points
         let idx = pairs.partition_point(|&(e, _)| e <= target);
         if idx == 0 {
             // Below first measurement — extrapolate from first pair
-            lut[entry] = if pairs.len() > 1 {
+            *lut_val = if pairs.len() > 1 {
                 let slope = (pairs[1].1 - pairs[0].1) / (pairs[1].0 - pairs[0].0).max(1e-10);
                 (pairs[0].1 + slope * (target - pairs[0].0)).clamp(0.0, 1.0)
             } else {
@@ -994,25 +1133,30 @@ pub fn generate_linearization_lut(
             };
         } else if idx >= pairs.len() {
             // Above last measurement — use last value
-            lut[entry] = pairs.last().unwrap_or(&(0.0, 0.0)).1;
+            *lut_val = pairs.last().unwrap_or(&(0.0, 0.0)).1;
         } else {
             // Interpolate between surrounding points
             let (e0, m0) = pairs[idx - 1];
             let (e1, m1) = pairs[idx];
-            let t = if (e1 - e0).abs() < 1e-10 { 0.0 } else { (target - e0) / (e1 - e0) };
-            lut[entry] = (m0 + t * (m1 - m0)).clamp(0.0, 1.0);
+            let t = if (e1 - e0).abs() < 1e-10 {
+                0.0
+            } else {
+                (target - e0) / (e1 - e0)
+            };
+            *lut_val = (m0 + t * (m1 - m0)).clamp(0.0, 1.0);
         }
     }
 
     // Compute correction quality metrics
     let mut max_error = 0.0f64;
     let mut total_error = 0.0f64;
-    for i in 0..patches {
-        let expected = pairs[i].0;
+    for &(expected, measured) in pairs.iter().take(patches) {
         let corrected = lut[(expected * 255.0).round() as usize];
-        let error = (corrected - pairs[i].1).abs();
+        let error = (corrected - measured).abs();
         total_error += error;
-        if error > max_error { max_error = error; }
+        if error > max_error {
+            max_error = error;
+        }
     }
 
     serde_json::json!({
@@ -1061,7 +1205,10 @@ pub fn apply_linearization_lut(
     }
 
     // Pre-convert LUT to u8 for fast lookup
-    let lut_u8: Vec<u8> = lut.iter().map(|&v| (v * 255.0).clamp(0.0, 255.0) as u8).collect();
+    let lut_u8: Vec<u8> = lut
+        .iter()
+        .map(|&v| (v * 255.0).clamp(0.0, 255.0) as u8)
+        .collect();
 
     // Multi-threaded in-place LUT application
     data.par_chunks_mut(stride).for_each(|scanline| {
@@ -1151,7 +1298,8 @@ pub fn simulate_spectral_scan(
 #[napi]
 pub fn parse_pdf_structure(file_buffer: Vec<u8>) -> serde_json::Value {
     let manifest = titangeometry::parse_pdf_structure(&file_buffer);
-    serde_json::to_value(&manifest).unwrap_or(serde_json::json!({ "error": "serialization failed" }))
+    serde_json::to_value(&manifest)
+        .unwrap_or(serde_json::json!({ "error": "serialization failed" }))
 }
 
 /// Calculate optimal nesting layout for a set of jobs on roll media.
@@ -1163,8 +1311,7 @@ pub fn calculate_nesting(
     roll_width_mm: f64,
     spacing_mm: f64,
 ) -> serde_json::Value {
-    let jobs: Vec<titangeometry::InputJob> = serde_json::from_str(&jobs_json)
-        .unwrap_or_default();
+    let jobs: Vec<titangeometry::InputJob> = serde_json::from_str(&jobs_json).unwrap_or_default();
     let result = titangeometry::calculate_nesting(&jobs, roll_width_mm, spacing_mm);
     serde_json::to_value(&result).unwrap_or(serde_json::json!({ "error": "serialization failed" }))
 }
@@ -1176,8 +1323,7 @@ pub fn calculate_nesting_with_rotation(
     roll_width_mm: f64,
     spacing_mm: f64,
 ) -> serde_json::Value {
-    let jobs: Vec<titangeometry::InputJob> = serde_json::from_str(&jobs_json)
-        .unwrap_or_default();
+    let jobs: Vec<titangeometry::InputJob> = serde_json::from_str(&jobs_json).unwrap_or_default();
     let result = titangeometry::calculate_nesting_with_rotation(&jobs, roll_width_mm, spacing_mm);
     serde_json::to_value(&result).unwrap_or(serde_json::json!({ "error": "serialization failed" }))
 }
@@ -1196,8 +1342,8 @@ pub fn nest_true_shape(
     iterations: u32,
     angle_step_deg: f64,
 ) -> serde_json::Value {
-    let shapes: Vec<nest_engine::NestShape> = serde_json::from_str(&shapes_json)
-        .unwrap_or_default();
+    let shapes: Vec<nest_engine::NestShape> =
+        serde_json::from_str(&shapes_json).unwrap_or_default();
     let result = nest_engine::nest_true_shape(&shapes, roll_width_mm, iterations, angle_step_deg);
     serde_json::to_value(&result).unwrap_or(serde_json::json!({ "error": "serialization failed" }))
 }
@@ -1205,10 +1351,7 @@ pub fn nest_true_shape(
 /// Compute the No-Fit Polygon between two convex polygons.
 /// Returns the NFP boundary vertices as [[x,y],...].
 #[napi]
-pub fn compute_nfp(
-    fixed_verts: Vec<Vec<f64>>,
-    orbiting_verts: Vec<Vec<f64>>,
-) -> serde_json::Value {
+pub fn compute_nfp(fixed_verts: Vec<Vec<f64>>, orbiting_verts: Vec<Vec<f64>>) -> serde_json::Value {
     let fixed: Vec<nest_engine::polygon::Pt> = fixed_verts
         .iter()
         .filter_map(|v| {
@@ -1248,10 +1391,7 @@ pub fn compute_nfp(
 
 /// Compute Minkowski sum of two convex polygons.
 #[napi]
-pub fn minkowski_sum(
-    a_verts: Vec<Vec<f64>>,
-    b_verts: Vec<Vec<f64>>,
-) -> serde_json::Value {
+pub fn minkowski_sum(a_verts: Vec<Vec<f64>>, b_verts: Vec<Vec<f64>>) -> serde_json::Value {
     let a: Vec<nest_engine::polygon::Pt> = a_verts
         .iter()
         .filter_map(|v| {
@@ -1452,10 +1592,7 @@ pub fn diagnose_nozzles(
 
 /// Get health statistics for a printhead.
 #[napi]
-pub fn printhead_health(
-    nozzle_count: u32,
-    dead_nozzles: Vec<f64>,
-) -> serde_json::Value {
+pub fn printhead_health(nozzle_count: u32, dead_nozzles: Vec<f64>) -> serde_json::Value {
     let mut head = titan_rip::halftone::PrintheadState::new(nozzle_count, 21.0);
     let mut i = 0;
     while i + 1 < dead_nozzles.len() {

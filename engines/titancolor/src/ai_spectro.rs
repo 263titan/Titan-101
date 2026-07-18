@@ -87,39 +87,34 @@ pub struct SubstrateProperties {
 /// CIE 1931 2° standard observer color matching functions (sampled at 10nm).
 /// 31 wavelengths from 400nm to 700nm.
 const STANDARD_OBSERVER_X: [f64; SPECTRAL_CHANNELS] = [
-    0.0143, 0.0233, 0.0435, 0.0776, 0.1344, 0.2148, 0.3282, 0.5030,
-    0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570,
-    0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320,
+    0.0143, 0.0233, 0.0435, 0.0776, 0.1344, 0.2148, 0.3282, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950,
+    0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320,
     0.0170, 0.0082, 0.0041, 0.0021, 0.0010, 0.0005, 0.0003,
 ];
 
 const STANDARD_OBSERVER_Y: [f64; SPECTRAL_CHANNELS] = [
-    0.0004, 0.0012, 0.0040, 0.0116, 0.0230, 0.0380, 0.0600, 0.0910,
-    0.1390, 0.2080, 0.3230, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950,
-    0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650,
+    0.0004, 0.0012, 0.0040, 0.0116, 0.0230, 0.0380, 0.0600, 0.0910, 0.1390, 0.2080, 0.3230, 0.5030,
+    0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650,
     0.1750, 0.1070, 0.0610, 0.0320, 0.0170, 0.0082, 0.0041,
 ];
 
 const STANDARD_OBSERVER_Z: [f64; SPECTRAL_CHANNELS] = [
-    0.0679, 0.1102, 0.2074, 0.3713, 0.6456, 1.0390, 1.3856, 1.6229,
-    1.7471, 1.7826, 1.7721, 1.7441, 1.6692, 1.5281, 1.2876, 1.0419,
-    0.8130, 0.6162, 0.4652, 0.3533, 0.2720, 0.2123, 0.1582, 0.1117,
+    0.0679, 0.1102, 0.2074, 0.3713, 0.6456, 1.0390, 1.3856, 1.6229, 1.7471, 1.7826, 1.7721, 1.7441,
+    1.6692, 1.5281, 1.2876, 1.0419, 0.8130, 0.6162, 0.4652, 0.3533, 0.2720, 0.2123, 0.1582, 0.1117,
     0.0782, 0.0573, 0.0422, 0.0298, 0.0203, 0.0134, 0.0087,
 ];
 
 /// D65 illuminant spectral power distribution (sampled at 10nm).
 const D65_ILLUMINANT: [f64; SPECTRAL_CHANNELS] = [
-    0.8275, 0.8712, 0.9149, 0.9250, 0.9340, 0.9710, 1.0040, 1.0140,
-    1.0070, 0.9970, 0.9920, 0.9850, 0.9780, 0.9720, 0.9680, 0.9640,
-    0.9610, 0.9570, 0.9490, 0.9420, 0.9350, 0.9280, 0.9190, 0.9070,
+    0.8275, 0.8712, 0.9149, 0.9250, 0.9340, 0.9710, 1.0040, 1.0140, 1.0070, 0.9970, 0.9920, 0.9850,
+    0.9780, 0.9720, 0.9680, 0.9640, 0.9610, 0.9570, 0.9490, 0.9420, 0.9350, 0.9280, 0.9190, 0.9070,
     0.8960, 0.8950, 0.8930, 0.8940, 0.8960, 0.8970, 0.8990,
 ];
 
 /// D50 illuminant spectral power distribution (for G7 compliance).
 const D50_ILLUMINANT: [f64; SPECTRAL_CHANNELS] = [
-    0.8530, 0.8780, 0.9040, 0.9240, 0.9420, 0.9590, 0.9740, 0.9850,
-    0.9930, 0.9990, 1.0030, 1.0060, 1.0070, 1.0080, 1.0070, 1.0060,
-    1.0040, 1.0010, 0.9980, 0.9940, 0.9890, 0.9840, 0.9780, 0.9710,
+    0.8530, 0.8780, 0.9040, 0.9240, 0.9420, 0.9590, 0.9740, 0.9850, 0.9930, 0.9990, 1.0030, 1.0060,
+    1.0070, 1.0080, 1.0070, 1.0060, 1.0040, 1.0010, 0.9980, 0.9940, 0.9890, 0.9840, 0.9780, 0.9710,
     0.9640, 0.9550, 0.9460, 0.9360, 0.9250, 0.9140, 0.9020,
 ];
 
@@ -255,7 +250,11 @@ fn average_rgb_pixels(pixels: &[u8]) -> [f64; 3] {
     let mut sum_b = 0.0f64;
 
     // Sample at most 10000 pixels for performance
-    let step = if pixel_count > 10000 { pixel_count / 10000 } else { 1 };
+    let step = if pixel_count > 10000 {
+        pixel_count / 10000
+    } else {
+        1
+    };
 
     for i in (0..pixels.len() - 2).step_by(3 * step) {
         sum_r += pixels[i] as f64;
@@ -264,7 +263,11 @@ fn average_rgb_pixels(pixels: &[u8]) -> [f64; 3] {
     }
 
     let count = (pixel_count / step) as f64;
-    [sum_r / count / 255.0, sum_g / count / 255.0, sum_b / count / 255.0]
+    [
+        sum_r / count / 255.0,
+        sum_g / count / 255.0,
+        sum_b / count / 255.0,
+    ]
 }
 
 /// Linearize sRGB (remove gamma compression).
@@ -357,13 +360,12 @@ fn reconstruct_spectral(
 /// This ensures the reconstructed spectrum is physically plausible.
 fn apply_kubelka_munk_constraints(
     spectral: &mut [f64],
-    substrate: &SubstrateProperties,
+    _substrate: &SubstrateProperties,
     ink_profiles: &[InkAbsorptionProfile],
     ink_density: f64,
 ) {
-    for i in 0..SPECTRAL_CHANNELS {
-        // Compute combined K/S from substrate + ink layers
-        let substrate_ks = (1.0 - spectral[i]).powi(2) / (2.0 * spectral[i]);
+    for (i, spec_val) in spectral.iter_mut().enumerate().take(SPECTRAL_CHANNELS) {
+        let substrate_ks = (1.0 - *spec_val).powi(2) / (2.0 * *spec_val);
 
         let mut ink_ks = 0.0f64;
         for profile in ink_profiles {
@@ -372,11 +374,10 @@ fn apply_kubelka_munk_constraints(
 
         let total_ks = substrate_ks + ink_ks;
 
-        // Convert back to reflectance: R = 1 + K/S - sqrt((K/S)² + 2(K/S))
         let ks = total_ks.clamp(0.001, 100.0);
         let r: f64 = 1.0 + ks - (ks * ks + 2.0 * ks).sqrt();
 
-        spectral[i] = r.clamp(0.0, 1.0);
+        *spec_val = r.clamp(0.0, 1.0);
     }
 }
 
@@ -389,9 +390,9 @@ fn compute_nominal_spectral(
     let mut spectral = vec![substrate.reflectance; SPECTRAL_CHANNELS];
 
     for profile in ink_profiles {
-        for i in 0..SPECTRAL_CHANNELS {
+        for (i, spec_val) in spectral.iter_mut().enumerate().take(SPECTRAL_CHANNELS) {
             let absorption = profile.absorption[i] * density;
-            spectral[i] *= 1.0 - absorption;
+            *spec_val *= 1.0 - absorption;
         }
     }
 
@@ -481,7 +482,9 @@ fn delta_e_2000(c1: Lab, c2: Lab) -> f64 {
         0.0
     } else {
         let mut h = rad2deg(c1.b.atan2(a1p));
-        if h < 0.0 { h += 360.0; }
+        if h < 0.0 {
+            h += 360.0;
+        }
         h
     };
 
@@ -489,7 +492,9 @@ fn delta_e_2000(c1: Lab, c2: Lab) -> f64 {
         0.0
     } else {
         let mut h = rad2deg(c2.b.atan2(a2p));
-        if h < 0.0 { h += 360.0; }
+        if h < 0.0 {
+            h += 360.0;
+        }
         h
     };
 
@@ -521,8 +526,7 @@ fn delta_e_2000(c1: Lab, c2: Lab) -> f64 {
         0.5 * (h1p + h2p - 360.0)
     };
 
-    let t = 1.0
-        - 0.17 * deg2rad(hp_avg - 30.0).cos()
+    let t = 1.0 - 0.17 * deg2rad(hp_avg - 30.0).cos()
         + 0.24 * deg2rad(2.0 * hp_avg).cos()
         + 0.32 * deg2rad(3.0 * hp_avg + 6.0).cos()
         - 0.20 * deg2rad(4.0 * hp_avg - 63.0).cos();
@@ -567,20 +571,20 @@ fn estimate_ink_density(spectral: &[f64], substrate: &SubstrateProperties) -> f6
 fn compute_reconfidence_score(
     spectral: &[f64],
     target_xyz: [f64; 3],
-    substrate: &SubstrateProperties,
+    _substrate: &SubstrateProperties,
 ) -> f64 {
     let reconstructed_xyz = spectral_to_xyz(spectral, &D65_ILLUMINANT);
     let error = ((target_xyz[0] - reconstructed_xyz[0]).powi(2)
         + (target_xyz[1] - reconstructed_xyz[1]).powi(2)
         + (target_xyz[2] - reconstructed_xyz[2]).powi(2))
-        .sqrt();
+    .sqrt();
 
     // Confidence decreases with reconstruction error
     let base_confidence = 1.0 / (1.0 + error * 10.0);
 
     // Bonus for physically plausible spectrum (smooth, non-negative)
     let smoothness = spectral_smoothness(spectral);
-    let physical_plausibility = if spectral.iter().all(|&v| v >= 0.0 && v <= 1.0) {
+    let physical_plausibility = if spectral.iter().all(|&v| (0.0..=1.0).contains(&v)) {
         0.1
     } else {
         -0.2
@@ -611,7 +615,10 @@ mod tests {
     #[test]
     fn spectral_channels_count() {
         assert_eq!(SPECTRAL_CHANNELS, 31);
-        assert_eq!(WAVELENGTH_MIN + (SPECTRAL_CHANNELS - 1) as f64 * WAVELENGTH_STEP, WAVELENGTH_MAX);
+        assert_eq!(
+            WAVELENGTH_MIN + (SPECTRAL_CHANNELS - 1) as f64 * WAVELENGTH_STEP,
+            WAVELENGTH_MAX
+        );
     }
 
     #[test]

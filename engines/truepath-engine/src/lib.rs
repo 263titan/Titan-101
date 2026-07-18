@@ -57,9 +57,7 @@ impl Default for TruePathConfig {
 /// Returns an optimised `CutJob` ready for export to a cutter.
 pub fn optimize_path(input: &[CutSegment], config: &TruePathConfig) -> OptResult<CutJob> {
     if input.is_empty() {
-        return Err(OptError::DegeneratePath(
-            "input segments are empty".into(),
-        ));
+        return Err(OptError::DegeneratePath("input segments are empty".into()));
     }
 
     // Group segments into paths by layer and connectivity
@@ -162,16 +160,14 @@ fn group_segments_into_paths(input: &[CutSegment]) -> Vec<CutPath> {
             while changed {
                 changed = false;
                 if let Some(pos) = remaining.iter().position(|s| {
-                    (s.start.x - end_pt.x).abs() < 1e-10
-                        && (s.start.y - end_pt.y).abs() < 1e-10
+                    (s.start.x - end_pt.x).abs() < 1e-10 && (s.start.y - end_pt.y).abs() < 1e-10
                 }) {
                     let next = remaining.remove(pos);
                     end_pt = next.end;
                     chain.push(next.clone());
                     changed = true;
                 } else if let Some(pos) = remaining.iter().position(|s| {
-                    (s.end.x - end_pt.x).abs() < 1e-10
-                        && (s.end.y - end_pt.y).abs() < 1e-10
+                    (s.end.x - end_pt.x).abs() < 1e-10 && (s.end.y - end_pt.y).abs() < 1e-10
                 }) {
                     let next = remaining.remove(pos);
                     // Reverse this segment to maintain direction

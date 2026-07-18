@@ -70,8 +70,9 @@ fn gaussian_eliminate(a: &mut [[f64; 9]; 8]) -> Option<()> {
         }
         for row in (col + 1)..8 {
             let factor = a[row][col] / a[col][col];
-            for k in col..9 {
-                a[row][k] -= factor * a[col][k];
+            let a_col_row = a[col];
+            for (k, &val) in a_col_row.iter().enumerate().skip(col) {
+                a[row][k] -= factor * val;
             }
         }
     }
@@ -80,13 +81,14 @@ fn gaussian_eliminate(a: &mut [[f64; 9]; 8]) -> Option<()> {
         if diag.abs() < 1e-14 {
             return None;
         }
-        for k in row..9 {
-            a[row][k] /= diag;
+        for val in a[row][row..9].iter_mut() {
+            *val /= diag;
         }
         for r in 0..row {
             let factor = a[r][row];
-            for k in row..9 {
-                a[r][k] -= factor * a[row][k];
+            let a_row_src = a[row];
+            for (k, &val) in a_row_src.iter().enumerate().skip(row) {
+                a[r][k] -= factor * val;
             }
         }
     }
@@ -131,14 +133,14 @@ fn solve_least_squares_6(a: &mut [[f64; 7]; 6], rows: usize) -> Option<[f64; 6]>
     for i in 0..cols {
         for j in 0..cols {
             let mut sum = 0.0;
-            for r in 0..rows {
-                sum += a[r][i] * a[r][j];
+            for row_a in a.iter().take(rows) {
+                sum += row_a[i] * row_a[j];
             }
             ata[i][j] = sum;
         }
         let mut sum = 0.0;
-        for r in 0..rows {
-            sum += a[r][i] * a[r][6];
+        for row_a in a.iter().take(rows) {
+            sum += row_a[i] * row_a[6];
         }
         atb[i] = sum;
     }
@@ -156,8 +158,9 @@ fn solve_least_squares_6(a: &mut [[f64; 7]; 6], rows: usize) -> Option<[f64; 6]>
         }
         for row in (col + 1)..cols {
             let factor = ata[row][col] / ata[col][col];
-            for k in col..cols {
-                ata[row][k] -= factor * ata[col][k];
+            let ata_col = ata[col];
+            for (k, &val) in ata_col.iter().enumerate().skip(col) {
+                ata[row][k] -= factor * val;
             }
             atb[row] -= factor * atb[col];
         }
@@ -247,8 +250,16 @@ mod tests {
 
     #[test]
     fn homography_requires_4_points() {
-        let src = vec![Point::new(0.0, 0.0), Point::new(1.0, 0.0), Point::new(0.0, 1.0)];
-        let dst = vec![Point::new(0.0, 0.0), Point::new(1.0, 0.0), Point::new(0.0, 1.0)];
+        let src = vec![
+            Point::new(0.0, 0.0),
+            Point::new(1.0, 0.0),
+            Point::new(0.0, 1.0),
+        ];
+        let dst = vec![
+            Point::new(0.0, 0.0),
+            Point::new(1.0, 0.0),
+            Point::new(0.0, 1.0),
+        ];
         assert!(compute_homography(&src, &dst).is_none());
     }
 

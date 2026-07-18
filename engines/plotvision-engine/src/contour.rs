@@ -39,9 +39,8 @@ pub fn trace_contours(image: &ImageBuffer, threshold: u8) -> Vec<Contour> {
             if binary[idx] == 1 && is_edge_pixel(&binary, x, y, w, h) && !visited[idx] {
                 let points = moore_trace(&binary, w, h, (x, y), &mut visited);
                 if points.len() >= 3 {
-                    let is_closed =
-                        points[0].0 == points[points.len() - 1].0
-                            && points[0].1 == points[points.len() - 1].1;
+                    let is_closed = points[0].0 == points[points.len() - 1].0
+                        && points[0].1 == points[points.len() - 1].1;
                     let pt_refs: Vec<Point> = points
                         .iter()
                         .map(|&(px, py)| Point::new(px as f64, py as f64))
@@ -157,8 +156,8 @@ fn rdp_recurse(points: &[Point], keep: &mut [bool], start: usize, end: usize, ep
     let mut max_dist = 0.0f64;
     let mut max_idx = start;
     let (p0, p1) = (points[start], points[end]);
-    for i in (start + 1)..end {
-        let d = point_to_line_distance(points[i], p0, p1);
+    for (i, &point) in points.iter().enumerate().take(end).skip(start + 1) {
+        let d = point_to_line_distance(point, p0, p1);
         if d > max_dist {
             max_dist = d;
             max_idx = i;
@@ -317,7 +316,10 @@ mod tests {
         }
         let contours = trace_contours(&img, 128);
         assert!(!contours.is_empty(), "should find at least one contour");
-        let largest = contours.iter().max_by(|a, b| a.area.partial_cmp(&b.area).unwrap()).unwrap();
+        let largest = contours
+            .iter()
+            .max_by(|a, b| a.area.partial_cmp(&b.area).unwrap())
+            .unwrap();
         assert!(largest.area > 50.0);
     }
 }

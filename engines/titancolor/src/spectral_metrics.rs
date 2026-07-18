@@ -101,10 +101,7 @@ const EVAL_ILLUMINANTS: [Illuminant; 4] = [
 /// metameric match may look identical under D65 but diverge dramatically
 /// under incandescent (A) or fluorescent (F11) lighting.
 #[must_use]
-pub fn evaluate_metamerism(
-    target: &SpectralProfile,
-    sample: &SpectralProfile,
-) -> MetamericResult {
+pub fn evaluate_metamerism(target: &SpectralProfile, sample: &SpectralProfile) -> MetamericResult {
     let mut delta_e_per_illuminant = [0.0f32; 4];
 
     for (idx, &ill) in EVAL_ILLUMINANTS.iter().enumerate() {
@@ -114,8 +111,14 @@ pub fn evaluate_metamerism(
         delta_e_per_illuminant[idx] = lab_t.delta_e_2000(&lab_s);
     }
 
-    let max_delta_e = delta_e_per_illuminant.iter().copied().fold(0.0f32, f32::max);
-    let min_delta_e = delta_e_per_illuminant.iter().copied().fold(f32::INFINITY, f32::min);
+    let max_delta_e = delta_e_per_illuminant
+        .iter()
+        .copied()
+        .fold(0.0f32, f32::max);
+    let min_delta_e = delta_e_per_illuminant
+        .iter()
+        .copied()
+        .fold(f32::INFINITY, f32::min);
 
     // Metameric if worst illuminant is ≥ 2× worse than best.
     let is_metameric = min_delta_e < f32::INFINITY && max_delta_e > 2.0 * min_delta_e + 0.1;
@@ -211,7 +214,10 @@ mod tests {
         }
         let sam = spectral_angle(&a, &b);
         let half_pi = std::f32::consts::FRAC_PI_2;
-        assert!((sam - half_pi).abs() < 0.01, "sam={sam}, expected {half_pi}");
+        assert!(
+            (sam - half_pi).abs() < 0.01,
+            "sam={sam}, expected {half_pi}"
+        );
     }
 
     #[test]

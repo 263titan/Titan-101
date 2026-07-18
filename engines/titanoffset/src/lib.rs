@@ -234,19 +234,14 @@ pub fn offset_polygon(polygon: &Polygon, opts: &OffsetOptions) -> OffsetResult {
         let prev_edge = offset_edges[(i + n - 1) % n];
         let curr_edge = offset_edges[i];
 
-        if let Some(ip) = line_line_intersect(
-            prev_edge.0,
-            prev_edge.1,
-            curr_edge.0,
-            curr_edge.1,
-        ) {
+        if let Some(ip) = line_line_intersect(prev_edge.0, prev_edge.1, curr_edge.0, curr_edge.1) {
             // Check miter limit
             let dist_to_vertex = ip.distance_to(&poly.vertices[i]);
-            if opts.join == JoinStyle::Miter
-                && dist_to_vertex > opts.miter_limit * offset.abs()
-            {
-                let bevel_pt1 = poly.vertices[i] + (prev_edge.1 - prev_edge.0).normalise().perp_right() * offset;
-                let bevel_pt2 = poly.vertices[i] + (curr_edge.1 - curr_edge.0).normalise().perp_right() * offset;
+            if opts.join == JoinStyle::Miter && dist_to_vertex > opts.miter_limit * offset.abs() {
+                let bevel_pt1 = poly.vertices[i]
+                    + (prev_edge.1 - prev_edge.0).normalise().perp_right() * offset;
+                let bevel_pt2 = poly.vertices[i]
+                    + (curr_edge.1 - curr_edge.0).normalise().perp_right() * offset;
                 result_vertices.push(bevel_pt1);
                 result_vertices.push(bevel_pt2);
             } else if opts.join == JoinStyle::Round {
@@ -275,9 +270,7 @@ pub fn offset_polygon(polygon: &Polygon, opts: &OffsetOptions) -> OffsetResult {
             }
         } else {
             // Edges are parallel — just shift the vertex along the normal
-            let normal = ((poly.vertices[(i + 1) % n] - poly.vertices[i])
-                .normalise())
-            .perp_right();
+            let normal = ((poly.vertices[(i + 1) % n] - poly.vertices[i]).normalise()).perp_right();
             result_vertices.push(poly.vertices[i] + normal * offset);
         }
     }
@@ -487,7 +480,9 @@ fn clean_polygon(points: &[Point], tolerance: f64) -> Vec<Point> {
     }
     let mut result: Vec<Point> = Vec::with_capacity(points.len());
     for p in points {
-        if result.is_empty() || p.distance_to(result.last().expect("clean_polygon: result non-empty")) > tolerance {
+        if result.is_empty()
+            || p.distance_to(result.last().expect("clean_polygon: result non-empty")) > tolerance
+        {
             result.push(*p);
         }
     }

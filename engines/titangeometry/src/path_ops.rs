@@ -106,10 +106,7 @@ pub fn path_to_polygon(path: &Path, tolerance: f64) -> Vec<Point> {
 
 /// Compute the total path length of a polyline.
 pub fn polyline_length(points: &[Point]) -> f64 {
-    points
-        .windows(2)
-        .map(|w| w[0].distance_to(&w[1]))
-        .sum()
+    points.windows(2).map(|w| w[0].distance_to(&w[1])).sum()
 }
 
 /// Simplify a polyline using the Ramer-Douglas-Peucker algorithm.

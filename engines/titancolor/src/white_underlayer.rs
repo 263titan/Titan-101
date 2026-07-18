@@ -217,7 +217,10 @@ mod tests {
         let config = WhiteUnderlayerConfig::default();
         let result = generate_white_underlayer(&pixels, 1, 1, &config);
         assert!(result[0].needs_white, "dark pixel should need white ink");
-        assert!(result[0].density > 0.5, "dark pixel should have high density");
+        assert!(
+            result[0].density > 0.5,
+            "dark pixel should have high density"
+        );
     }
 
     #[test]
@@ -227,7 +230,10 @@ mod tests {
         config.spread_px = 0; // Disable spread for clean test
         config.feather_px = 0;
         let result = generate_white_underlayer(&pixels, 1, 1, &config);
-        assert!(!result[0].needs_white, "light pixel should not need white ink");
+        assert!(
+            !result[0].needs_white,
+            "light pixel should not need white ink"
+        );
     }
 
     #[test]
@@ -237,7 +243,10 @@ mod tests {
         config.spread_px = 0;
         config.feather_px = 0;
         let result = generate_white_underlayer(&pixels, 1, 1, &config);
-        assert!(result[0].needs_white, "midtone pixel should need some white");
+        assert!(
+            result[0].needs_white,
+            "midtone pixel should need some white"
+        );
         assert!(
             result[0].density > config.min_white_density
                 && result[0].density < config.max_white_density,
@@ -275,8 +284,14 @@ mod tests {
         // Center should need white
         assert!(result[4].needs_white);
         // Spread should cause neighbors to also have some white density
-        let neighbor_has_white = result.iter().enumerate().any(|(i, p)| i != 4 && p.needs_white);
-        assert!(neighbor_has_white, "spread should propagate white to neighbors");
+        let neighbor_has_white = result
+            .iter()
+            .enumerate()
+            .any(|(i, p)| i != 4 && p.needs_white);
+        assert!(
+            neighbor_has_white,
+            "spread should propagate white to neighbors"
+        );
     }
 
     #[test]
@@ -306,9 +321,21 @@ mod tests {
     #[test]
     fn stats_count_and_average() {
         let map = vec![
-            WhitePixel { density: 0.8, needs_white: true, source_l: 10.0 },
-            WhitePixel { density: 0.0, needs_white: false, source_l: 90.0 },
-            WhitePixel { density: 0.6, needs_white: true, source_l: 20.0 },
+            WhitePixel {
+                density: 0.8,
+                needs_white: true,
+                source_l: 10.0,
+            },
+            WhitePixel {
+                density: 0.0,
+                needs_white: false,
+                source_l: 90.0,
+            },
+            WhitePixel {
+                density: 0.6,
+                needs_white: true,
+                source_l: 20.0,
+            },
         ];
         let (count, avg) = white_layer_stats(&map);
         assert_eq!(count, 2);
@@ -318,8 +345,16 @@ mod tests {
     #[test]
     fn pixel_needs_white_boundary_check() {
         let map = vec![
-            WhitePixel { density: 0.5, needs_white: true, source_l: 10.0 },
-            WhitePixel { density: 0.0, needs_white: false, source_l: 90.0 },
+            WhitePixel {
+                density: 0.5,
+                needs_white: true,
+                source_l: 10.0,
+            },
+            WhitePixel {
+                density: 0.0,
+                needs_white: false,
+                source_l: 90.0,
+            },
         ];
         assert!(pixel_needs_white(&map, 2, 0, 0));
         assert!(!pixel_needs_white(&map, 2, 1, 0));
@@ -343,7 +378,10 @@ mod tests {
         config.feather_px = 0;
         let result = generate_white_underlayer(&pixels, 1, 1, &config);
         // L*=40 > threshold=30, so no white needed
-        assert!(!result[0].needs_white, "pixel above custom threshold should not need white");
+        assert!(
+            !result[0].needs_white,
+            "pixel above custom threshold should not need white"
+        );
     }
 
     #[test]

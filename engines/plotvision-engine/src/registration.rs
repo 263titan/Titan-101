@@ -41,10 +41,7 @@ impl AffineTransform2D {
     }
 
     /// Resolves an optimal transform matrix from matched point sets using closed-form least squares.
-    pub fn solve_least_squares(
-        nominal: &[(f64, f64)],
-        measured: &[(f64, f64)],
-    ) -> Option<Self> {
+    pub fn solve_least_squares(nominal: &[(f64, f64)], measured: &[(f64, f64)]) -> Option<Self> {
         let n = nominal.len();
         if n < 3 || n != measured.len() {
             return None;
@@ -85,8 +82,7 @@ impl AffineTransform2D {
         let nn = n as f64;
 
         // 3x3 determinant via cofactor expansion along first row
-        let det = sum_xx * (sum_yy * nn - sum_y * sum_y)
-            - sum_xy * (sum_xy * nn - sum_y * sum_x)
+        let det = sum_xx * (sum_yy * nn - sum_y * sum_y) - sum_xy * (sum_xy * nn - sum_y * sum_x)
             + sum_x * (sum_xy * sum_y - sum_yy * sum_x);
 
         if det.abs() < 1e-7 {
@@ -94,13 +90,11 @@ impl AffineTransform2D {
         }
 
         // det_a: replace col 1 with [Σxu, Σyu, Σu]
-        let det_a = sum_xu * (sum_yy * nn - sum_y * sum_y)
-            - sum_xy * (sum_yu * nn - sum_y * sum_u)
+        let det_a = sum_xu * (sum_yy * nn - sum_y * sum_y) - sum_xy * (sum_yu * nn - sum_y * sum_u)
             + sum_x * (sum_yu * sum_y - sum_yy * sum_u);
 
         // det_b: replace col 2 with [Σxu, Σyu, Σu]
-        let det_b = sum_xx * (sum_yu * nn - sum_y * sum_u)
-            - sum_xu * (sum_xy * nn - sum_y * sum_x)
+        let det_b = sum_xx * (sum_yu * nn - sum_y * sum_u) - sum_xu * (sum_xy * nn - sum_y * sum_x)
             + sum_x * (sum_xy * sum_u - sum_yu * sum_x);
 
         // det_tx: replace col 3 with [Σxu, Σyu, Σu]
@@ -109,13 +103,11 @@ impl AffineTransform2D {
             + sum_xu * (sum_xy * sum_y - sum_yy * sum_x);
 
         // det_d: replace col 1 with [Σxv, Σyv, Σv]
-        let det_d = sum_xv * (sum_yy * nn - sum_y * sum_y)
-            - sum_xy * (sum_yv * nn - sum_y * sum_v)
+        let det_d = sum_xv * (sum_yy * nn - sum_y * sum_y) - sum_xy * (sum_yv * nn - sum_y * sum_v)
             + sum_x * (sum_yv * sum_y - sum_yy * sum_v);
 
         // det_e: replace col 2 with [Σxv, Σyv, Σv]
-        let det_e = sum_xx * (sum_yv * nn - sum_y * sum_v)
-            - sum_xv * (sum_xy * nn - sum_y * sum_x)
+        let det_e = sum_xx * (sum_yv * nn - sum_y * sum_v) - sum_xv * (sum_xy * nn - sum_y * sum_x)
             + sum_x * (sum_xy * sum_v - sum_yv * sum_x);
 
         // det_ty: replace col 3 with [Σxv, Σyv, Σv]
@@ -181,8 +173,9 @@ impl RegistrationPipeline {
                     frame.width,
                     frame.height,
                 ) {
-                    let (ux, uy) =
-                        frame.optics.undistort_point(feature.local_center.0, feature.local_center.1);
+                    let (ux, uy) = frame
+                        .optics
+                        .undistort_point(feature.local_center.0, feature.local_center.1);
                     // Append pixel offset to baseline motor head position
                     self.resolved_measurements.push((ux as f64, uy as f64));
                     return true;
@@ -343,10 +336,7 @@ mod tests {
             pixels: &pixels,
             optics: LensDistortion::default(),
         };
-        let accepted = pipeline.process_telemetry_packet(
-            SensorTelemetry::VisualFrame(frame),
-            0,
-        );
+        let accepted = pipeline.process_telemetry_packet(SensorTelemetry::VisualFrame(frame), 0);
         assert!(accepted);
         assert_eq!(pipeline.resolved_measurements.len(), 1);
     }

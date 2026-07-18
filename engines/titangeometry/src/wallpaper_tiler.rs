@@ -153,7 +153,11 @@ pub fn compute_wallpaper_drops(config: &WallpaperConfig) -> WallpaperResult {
             total_media_width_mm: aw,
             media_waste_percent: 0.0,
             single_drop: true,
-            coverage_ratio: if wall_area > 0.0 { (art_area / wall_area).min(1.0) } else { 1.0 },
+            coverage_ratio: if wall_area > 0.0 {
+                (art_area / wall_area).min(1.0)
+            } else {
+                1.0
+            },
         };
     }
 
@@ -176,11 +180,7 @@ pub fn compute_wallpaper_drops(config: &WallpaperConfig) -> WallpaperResult {
         let overlap_bottom = if is_last { 0.0 } else { overlap };
 
         let source_y = if is_first { 0.0 } else { cursor_y - overlap };
-        let drop_h = if is_last {
-            ah - source_y
-        } else {
-            max_h
-        };
+        let drop_h = if is_last { ah - source_y } else { max_h };
 
         drops.push(WallpaperDrop {
             drop_index: i,
@@ -203,7 +203,11 @@ pub fn compute_wallpaper_drops(config: &WallpaperConfig) -> WallpaperResult {
         });
 
         _total_overlap += overlap_top;
-        cursor_y += if is_first { max_h } else { effective_subsequent };
+        cursor_y += if is_first {
+            max_h
+        } else {
+            effective_subsequent
+        };
     }
 
     // Build wall installation matrix
@@ -369,7 +373,10 @@ mod tests {
             }
         }
         let covered = coverage.iter().filter(|&&v| v).count();
-        assert_eq!(covered, 2400, "Full artwork height must be covered by drops");
+        assert_eq!(
+            covered, 2400,
+            "Full artwork height must be covered by drops"
+        );
     }
 
     #[test]

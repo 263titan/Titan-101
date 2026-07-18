@@ -171,11 +171,17 @@ impl GpuBackendImpl for CpuBackend {
     }
 
     fn destroy_buffer(&mut self, id: u64) -> Result<(), String> {
-        self.buffers.remove(&id).map(|_| ()).ok_or_else(|| format!("buffer {id} not found"))
+        self.buffers
+            .remove(&id)
+            .map(|_| ())
+            .ok_or_else(|| format!("buffer {id} not found"))
     }
 
     fn write_buffer(&mut self, id: u64, offset: usize, data: &[u8]) -> Result<(), String> {
-        let buf = self.buffers.get_mut(&id).ok_or_else(|| format!("buffer {id} not found"))?;
+        let buf = self
+            .buffers
+            .get_mut(&id)
+            .ok_or_else(|| format!("buffer {id} not found"))?;
         let end = offset + data.len();
         if end > buf.len() {
             return Err(format!("write exceeds buffer size: {end} > {}", buf.len()));
@@ -185,7 +191,10 @@ impl GpuBackendImpl for CpuBackend {
     }
 
     fn read_buffer(&mut self, id: u64, offset: usize, len: usize) -> Result<Vec<u8>, String> {
-        let buf = self.buffers.get(&id).ok_or_else(|| format!("buffer {id} not found"))?;
+        let buf = self
+            .buffers
+            .get(&id)
+            .ok_or_else(|| format!("buffer {id} not found"))?;
         let end = offset + len;
         if end > buf.len() {
             return Err(format!("read exceeds buffer size: {end} > {}", buf.len()));
@@ -208,7 +217,10 @@ impl GpuBackendImpl for CpuBackend {
     }
 
     fn destroy_texture(&mut self, id: u64) -> Result<(), String> {
-        self.textures.remove(&id).map(|_| ()).ok_or_else(|| format!("texture {id} not found"))
+        self.textures
+            .remove(&id)
+            .map(|_| ())
+            .ok_or_else(|| format!("texture {id} not found"))
     }
 
     fn dispatch_compute(&mut self, _dispatch: &ComputeDispatch) -> Result<(), String> {
@@ -273,11 +285,13 @@ mod tests {
     #[test]
     fn create_and_destroy_buffer() {
         let mut b = CpuBackend::new();
-        let buf = b.create_buffer(&BufferDescriptor {
-            size: 1024,
-            usage: BufferUsage::Storage,
-            memory: MemoryProperty::HostVisible,
-        }).unwrap();
+        let buf = b
+            .create_buffer(&BufferDescriptor {
+                size: 1024,
+                usage: BufferUsage::Storage,
+                memory: MemoryProperty::HostVisible,
+            })
+            .unwrap();
         assert_eq!(buf.size, 1024);
         assert!(b.destroy_buffer(buf.id).is_ok());
         assert!(b.destroy_buffer(buf.id).is_err());
@@ -286,11 +300,13 @@ mod tests {
     #[test]
     fn buffer_write_read() {
         let mut b = CpuBackend::new();
-        let buf = b.create_buffer(&BufferDescriptor {
-            size: 256,
-            usage: BufferUsage::Storage,
-            memory: MemoryProperty::HostVisible,
-        }).unwrap();
+        let buf = b
+            .create_buffer(&BufferDescriptor {
+                size: 256,
+                usage: BufferUsage::Storage,
+                memory: MemoryProperty::HostVisible,
+            })
+            .unwrap();
         b.write_buffer(buf.id, 0, b"hello kernel").unwrap();
         let data = b.read_buffer(buf.id, 0, 12).unwrap();
         assert_eq!(&data, b"hello kernel");
@@ -299,24 +315,28 @@ mod tests {
     #[test]
     fn buffer_write_out_of_bounds() {
         let mut b = CpuBackend::new();
-        let buf = b.create_buffer(&BufferDescriptor {
-            size: 8,
-            usage: BufferUsage::Vertex,
-            memory: MemoryProperty::DeviceLocal,
-        }).unwrap();
+        let buf = b
+            .create_buffer(&BufferDescriptor {
+                size: 8,
+                usage: BufferUsage::Vertex,
+                memory: MemoryProperty::DeviceLocal,
+            })
+            .unwrap();
         assert!(b.write_buffer(buf.id, 0, &[0; 16]).is_err());
     }
 
     #[test]
     fn create_texture() {
         let mut b = CpuBackend::new();
-        let tex = b.create_texture(&TextureDescriptor {
-            width: 100,
-            height: 100,
-            depth: 1,
-            format: PixelFormat::Rgba8Unorm,
-            usage: BufferUsage::Storage,
-        }).unwrap();
+        let tex = b
+            .create_texture(&TextureDescriptor {
+                width: 100,
+                height: 100,
+                depth: 1,
+                format: PixelFormat::Rgba8Unorm,
+                usage: BufferUsage::Storage,
+            })
+            .unwrap();
         assert_eq!(tex.width, 100);
         assert!(b.destroy_texture(tex.id).is_ok());
     }
@@ -330,7 +350,8 @@ mod tests {
             groups_y: 1,
             groups_z: 1,
             bindings: vec![],
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(b.stats().compute_dispatches, 1);
     }
 
@@ -341,11 +362,13 @@ mod tests {
         assert_eq!(s.buffers_allocated, 0);
         assert_eq!(s.total_vram_used, 0);
 
-        let buf = b.create_buffer(&BufferDescriptor {
-            size: 4096,
-            usage: BufferUsage::Storage,
-            memory: MemoryProperty::DeviceLocal,
-        }).unwrap();
+        let buf = b
+            .create_buffer(&BufferDescriptor {
+                size: 4096,
+                usage: BufferUsage::Storage,
+                memory: MemoryProperty::DeviceLocal,
+            })
+            .unwrap();
         let s = b.stats();
         assert_eq!(s.buffers_allocated, 1);
         assert_eq!(s.total_vram_used, 4096);

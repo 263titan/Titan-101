@@ -9,15 +9,15 @@ pub fn otsu_threshold(image: &ImageBuffer) -> u8 {
     }
     let total = image.pixels.len() as f64;
     let mut sum = 0.0f64;
-    for i in 0..256 {
-        sum += i as f64 * hist[i] as f64;
+    for (i, &count) in hist.iter().enumerate() {
+        sum += i as f64 * count as f64;
     }
     let mut sum_b = 0.0f64;
     let mut w_b = 0.0f64;
     let mut max_variance = 0.0f64;
     let mut best_t = 0u8;
-    for t in 0..256 {
-        w_b += hist[t] as f64;
+    for (t, &count) in hist.iter().enumerate() {
+        w_b += count as f64;
         if w_b == 0.0 {
             continue;
         }
@@ -25,7 +25,7 @@ pub fn otsu_threshold(image: &ImageBuffer) -> u8 {
         if w_f == 0.0 {
             break;
         }
-        sum_b += t as f64 * hist[t] as f64;
+        sum_b += t as f64 * count as f64;
         let mean_b = sum_b / w_b;
         let mean_f = (sum - sum_b) / w_f;
         let variance = w_b * w_f * (mean_b - mean_f) * (mean_b - mean_f);
@@ -66,13 +66,27 @@ pub fn find_blobs(binary: &[u8], width: u32, height: u32) -> Vec<Blob> {
                     pixels.push((cx, cy));
                     sum_x += cx as u64;
                     sum_y += cy as u64;
-                    if cx < min_x { min_x = cx; }
-                    if cx > max_x { max_x = cx; }
-                    if cy < min_y { min_y = cy; }
-                    if cy > max_y { max_y = cy; }
+                    if cx < min_x {
+                        min_x = cx;
+                    }
+                    if cx > max_x {
+                        max_x = cx;
+                    }
+                    if cy < min_y {
+                        min_y = cy;
+                    }
+                    if cy > max_y {
+                        max_y = cy;
+                    }
                     for &(dx, dy) in &[
-                        (0i32, -1i32), (1, -1), (1, 0), (1, 1),
-                        (0, 1), (-1, 1), (-1, 0), (-1, -1),
+                        (0i32, -1i32),
+                        (1, -1),
+                        (1, 0),
+                        (1, 1),
+                        (0, 1),
+                        (-1, 1),
+                        (-1, 0),
+                        (-1, -1),
                     ] {
                         let nx = cx as i32 + dx;
                         let ny = cy as i32 + dy;
@@ -266,12 +280,7 @@ fn match_diamond_pattern(image: &ImageBuffer, center: Point, radius: f64) -> f64
     let cx = center.x;
     let cy = center.y;
     let r = radius;
-    let dirs = [
-        (0.0, -1.0),
-        (1.0, 0.0),
-        (0.0, 1.0),
-        (-1.0, 0.0),
-    ];
+    let dirs = [(0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)];
     let mut edge_dark = 0u32;
     let mut total = 0u32;
     for &(dx, dy) in &dirs {

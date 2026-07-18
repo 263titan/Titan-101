@@ -65,6 +65,7 @@ pub fn compute_npdc(measurements: &[(f64, f64)]) -> Vec<(f64, f64)> {
 ///
 /// # Panics
 /// Never (returns zeros on singular matrix).
+#[allow(clippy::needless_range_loop)]
 fn solve_4x4(mut a: [[f64; 4]; 4], mut b: [f64; 4]) -> [f64; 4] {
     let n = 4;
 
@@ -72,10 +73,10 @@ fn solve_4x4(mut a: [[f64; 4]; 4], mut b: [f64; 4]) -> [f64; 4] {
         // Partial pivoting
         let mut max_val = a[col][col].abs();
         let mut max_row = col;
-        for row in (col + 1)..n {
-            if a[row][col].abs() > max_val {
-                max_val = a[row][col].abs();
-                max_row = row;
+        for (row_idx, row) in a.iter().enumerate().skip(col + 1) {
+            if row[col].abs() > max_val {
+                max_val = row[col].abs();
+                max_row = row_idx;
             }
         }
         if max_val < 1e-15 {
@@ -90,6 +91,7 @@ fn solve_4x4(mut a: [[f64; 4]; 4], mut b: [f64; 4]) -> [f64; 4] {
         // Eliminate below
         for row in (col + 1)..n {
             let factor = a[row][col] / a[col][col];
+            #[allow(clippy::needless_range_loop)]
             for k in col..n {
                 a[row][k] -= factor * a[col][k];
             }
@@ -169,10 +171,12 @@ mod tests {
     #[test]
     fn npdc_perfect_neutral() {
         // Perfect neutral: measured == expected at all points
-        let measurements: Vec<(f64, f64)> = (0..=10).map(|i| {
-            let x = f64::from(i) / 10.0;
-            (x, x)
-        }).collect();
+        let measurements: Vec<(f64, f64)> = (0..=10)
+            .map(|i| {
+                let x = f64::from(i) / 10.0;
+                (x, x)
+            })
+            .collect();
         let npdc = compute_npdc(&measurements);
         assert_eq!(npdc.len(), 101);
 
@@ -187,10 +191,12 @@ mod tests {
 
     #[test]
     fn npdc_starts_near_zero_ends_near_one() {
-        let measurements: Vec<(f64, f64)> = (0..=10).map(|i| {
-            let x = f64::from(i) / 10.0;
-            (x, x * 0.95) // slightly compressed
-        }).collect();
+        let measurements: Vec<(f64, f64)> = (0..=10)
+            .map(|i| {
+                let x = f64::from(i) / 10.0;
+                (x, x * 0.95) // slightly compressed
+            })
+            .collect();
         let npdc = compute_npdc(&measurements);
         // First point near 0, last point near 0.95
         assert!(npdc[0].1 < 0.1);
@@ -200,10 +206,12 @@ mod tests {
     #[test]
     fn npdc_monotonic_approximate() {
         // Approximately monotonic measurements
-        let measurements: Vec<(f64, f64)> = (0..=10).map(|i| {
-            let x = f64::from(i) / 10.0;
-            (x, (x * 1.1).min(1.0))
-        }).collect();
+        let measurements: Vec<(f64, f64)> = (0..=10)
+            .map(|i| {
+                let x = f64::from(i) / 10.0;
+                (x, (x * 1.1).min(1.0))
+            })
+            .collect();
         let npdc = compute_npdc(&measurements);
         // Check rough monotonicity (with tolerance for polynomial wiggle)
         for i in 1..npdc.len() {
@@ -219,10 +227,12 @@ mod tests {
 
     #[test]
     fn verify_g7_pass_on_neutral() {
-        let measurements: Vec<(f64, f64)> = (0..=10).map(|i| {
-            let x = f64::from(i) / 10.0;
-            (x, x)
-        }).collect();
+        let measurements: Vec<(f64, f64)> = (0..=10)
+            .map(|i| {
+                let x = f64::from(i) / 10.0;
+                (x, x)
+            })
+            .collect();
         let npdc = compute_npdc(&measurements);
         let (pass, max_de) = verify_g7_neutrality(&npdc);
         assert!(pass);
@@ -231,10 +241,12 @@ mod tests {
 
     #[test]
     fn verify_g7_fail_on_shifted() {
-        let measurements: Vec<(f64, f64)> = (0..=10).map(|i| {
-            let x = f64::from(i) / 10.0;
-            (x, (x + 0.1).min(1.0))
-        }).collect();
+        let measurements: Vec<(f64, f64)> = (0..=10)
+            .map(|i| {
+                let x = f64::from(i) / 10.0;
+                (x, (x + 0.1).min(1.0))
+            })
+            .collect();
         let npdc = compute_npdc(&measurements);
         let (_pass, max_de) = verify_g7_neutrality(&npdc);
         // Should fail with a noticeable shift

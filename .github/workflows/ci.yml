@@ -157,5 +157,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx affected --target=lint --base=origin/main --parallel=4
       - run: pnpm nx affected --target=typecheck --base=origin/main --parallel=4
-      - run: cargo fmt --check --manifest-path engines/titangeometry/Cargo.toml
-      - run: cargo clippy --manifest-path engines/titangeometry/Cargo.toml -- -D warnings
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace -- -D warnings

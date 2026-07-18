@@ -4,7 +4,7 @@
 //! of B's reference point such that B touching A (but not overlapping).
 //! For convex polygons, NFP(A, B) = MinkowskiDifference(A, B).
 
-use crate::polygon::{minkowski_difference, Pt, Polygon};
+use crate::polygon::{Polygon, Pt, minkowski_difference};
 
 /// Pre-computed No-Fit Polygon for a pair of shapes.
 #[derive(Debug, Clone)]
@@ -67,13 +67,13 @@ impl Nfp {
             let b = verts[j];
 
             // Project point onto line segment ab
-            let ab = b.sub(a);
-            let ap = point.sub(a);
+            let ab = b.subtract(a);
+            let ap = point.subtract(a);
             let ab_len_sq = ab.len_sq();
 
             if ab_len_sq < 1e-12 {
                 // Degenerate edge
-                let d = point.sub(a).len_sq();
+                let d = point.subtract(a).len_sq();
                 if d < best_dist {
                     best_dist = d;
                     best_point = a;
@@ -82,8 +82,8 @@ impl Nfp {
             }
 
             let t = (ap.dot(ab) / ab_len_sq).clamp(0.0, 1.0);
-            let proj = a.add(ab.scale(t));
-            let d = point.sub(proj).len_sq();
+            let proj = a.translate(ab.scale(t));
+            let d = point.subtract(proj).len_sq();
             if d < best_dist {
                 best_dist = d;
                 best_point = proj;
@@ -101,14 +101,14 @@ impl Nfp {
         }
 
         let closest = self.closest_boundary_point(point)?;
-        let dir = point.sub(closest);
+        let dir = point.subtract(closest);
         let len = dir.len_sq().sqrt();
         if len < 1e-12 {
             // Point is exactly on boundary — push along the edge normal
             let verts = &self.boundary.verts;
             let n = verts.len();
             if n >= 2 {
-                let edge = verts[1].sub(verts[0]);
+                let edge = verts[1].subtract(verts[0]);
                 return Some(Pt::new(-edge.y, edge.x).scale(1.0 / edge.len_sq().sqrt()));
             }
             return Some(Pt::new(1.0, 0.0));
@@ -120,12 +120,7 @@ impl Nfp {
 
 /// Sliding NFP: simulate orbiting polygon sliding along the edge of the fixed polygon.
 /// Returns a series of NFP boundary positions for continuous edge contact.
-pub fn slide_along_nfp(
-    nfp: &Nfp,
-    start: Pt,
-    direction: Pt,
-    max_distance: f64,
-) -> Vec<Pt> {
+pub fn slide_along_nfp(nfp: &Nfp, start: Pt, direction: Pt, max_distance: f64) -> Vec<Pt> {
     let mut positions = Vec::new();
     let mut current = start;
     positions.push(current);
@@ -139,7 +134,7 @@ pub fn slide_along_nfp(
 
     let mut traveled = 0.0;
     while traveled < max_distance {
-        let next = current.add(unit.scale(step));
+        let next = current.translate(unit.scale(step));
 
         if nfp.contains(next) {
             // Still inside — continue sliding
@@ -207,8 +202,8 @@ mod tests {
         let far = Pt::new(1000.0, 1000.0);
         let closest = nfp.closest_boundary_point(far).unwrap();
         // Closest point should be much nearer to the NFP than the original
-        let d_orig = far.sub(nfp.boundary.centroid()).len_sq();
-        let d_closest = far.sub(closest).len_sq();
+        let d_orig = far.subtract(nfp.boundary.centroid()).len_sq();
+        let d_closest = far.subtract(closest).len_sq();
         assert!(d_closest < d_orig);
     }
 
@@ -236,8 +231,16 @@ mod tests {
 
     #[test]
     fn nfp_triangles() {
-        let a = Polygon::new(vec![Pt::new(0.0, 0.0), Pt::new(10.0, 0.0), Pt::new(5.0, 8.0)]);
-        let b = Polygon::new(vec![Pt::new(0.0, 0.0), Pt::new(6.0, 0.0), Pt::new(3.0, 4.0)]);
+        let a = Polygon::new(vec![
+            Pt::new(0.0, 0.0),
+            Pt::new(10.0, 0.0),
+            Pt::new(5.0, 8.0),
+        ]);
+        let b = Polygon::new(vec![
+            Pt::new(0.0, 0.0),
+            Pt::new(6.0, 0.0),
+            Pt::new(3.0, 4.0),
+        ]);
         let nfp = Nfp::compute_convex(&a, &b);
         assert!(nfp.is_some());
         let nfp = nfp.unwrap();

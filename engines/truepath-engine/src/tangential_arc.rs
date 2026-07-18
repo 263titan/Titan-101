@@ -81,8 +81,14 @@ pub fn compute_tangential_arc(
     let center = Point::new(corner.x + bx * center_dist, corner.y + by * center_dist);
 
     // Tangent entry/exit points on the lines, at tangent_dist from the corner
-    let entry = Point::new(corner.x - in_dx * tangent_dist, corner.y - in_dy * tangent_dist);
-    let exit = Point::new(corner.x + out_dx * tangent_dist, corner.y + out_dy * tangent_dist);
+    let entry = Point::new(
+        corner.x - in_dx * tangent_dist,
+        corner.y - in_dy * tangent_dist,
+    );
+    let exit = Point::new(
+        corner.x + out_dx * tangent_dist,
+        corner.y + out_dy * tangent_dist,
+    );
 
     // Verify radii match (sanity check)
     let entry_r = (entry.x - center.x).hypot(entry.y - center.y);
@@ -180,11 +186,7 @@ pub fn arc_to_segments(arc: &TangentialArc, layer: u32) -> Vec<CutSegment> {
 ///
 /// This eliminates tearing on sharp canvas corner wraps by ensuring
 /// the blade follows a smooth tangential curve instead of a hard angle.
-pub fn interpolate_tangential_arcs(
-    path: &mut CutPath,
-    angle_threshold_deg: f64,
-    radius_mm: f64,
-) {
+pub fn interpolate_tangential_arcs(path: &mut CutPath, angle_threshold_deg: f64, radius_mm: f64) {
     if path.segments.len() < 3 || radius_mm < 1e-6 || angle_threshold_deg <= 0.0 {
         return;
     }
@@ -216,8 +218,7 @@ pub fn interpolate_tangential_arcs(
         let dy1 = corner.y - prev_point.y;
         let dx2 = next_point.x - corner.x;
         let dy2 = next_point.y - corner.y;
-        let dot = (dx1 * dx2 + dy1 * dy2)
-            / ((dx1.hypot(dy1) * dx2.hypot(dy2)).max(1e-12));
+        let dot = (dx1 * dx2 + dy1 * dy2) / ((dx1.hypot(dy1) * dx2.hypot(dy2)).max(1e-12));
         let turning_angle = (dot.clamp(-1.0, 1.0)).acos().to_degrees();
 
         if turning_angle > angle_threshold_deg && turning_angle < 179.0 {
@@ -230,15 +231,31 @@ pub fn interpolate_tangential_arcs(
                     arc.center.y + arc.radius * arc.start_angle.sin(),
                 );
                 let arc_exit = Point::new(
-                    arc.center.x + arc.radius * (arc.start_angle + if arc.clockwise { -arc.sweep_angle } else { arc.sweep_angle }).cos(),
-                    arc.center.y + arc.radius * (arc.start_angle + if arc.clockwise { -arc.sweep_angle } else { arc.sweep_angle }).sin(),
+                    arc.center.x
+                        + arc.radius
+                            * (arc.start_angle
+                                + if arc.clockwise {
+                                    -arc.sweep_angle
+                                } else {
+                                    arc.sweep_angle
+                                })
+                            .cos(),
+                    arc.center.y
+                        + arc.radius
+                            * (arc.start_angle
+                                + if arc.clockwise {
+                                    -arc.sweep_angle
+                                } else {
+                                    arc.sweep_angle
+                                })
+                            .sin(),
                 );
 
                 // Trim incoming segment to arc entry
                 let mut trimmed_in = path.segments[i].clone();
                 let len_in = trimmed_in.length();
-                let dist_to_entry = (arc_entry.x - trimmed_in.start.x)
-                    .hypot(arc_entry.y - trimmed_in.start.y);
+                let dist_to_entry =
+                    (arc_entry.x - trimmed_in.start.x).hypot(arc_entry.y - trimmed_in.start.y);
                 if dist_to_entry < len_in && dist_to_entry > MIN_ARC_CHORD_MM {
                     trimmed_in.end = arc_entry;
                     new_segments.push(trimmed_in);
@@ -251,8 +268,8 @@ pub fn interpolate_tangential_arcs(
                 // Trim outgoing segment from arc exit
                 if i + 1 < n {
                     let mut trimmed_out = path.segments[i + 1].clone();
-                    let dist_from_exit = (arc_exit.x - trimmed_out.end.x)
-                        .hypot(arc_exit.y - trimmed_out.end.y);
+                    let dist_from_exit =
+                        (arc_exit.x - trimmed_out.end.x).hypot(arc_exit.y - trimmed_out.end.y);
                     let len_out = trimmed_out.length();
                     if dist_from_exit < len_out && dist_from_exit > MIN_ARC_CHORD_MM {
                         trimmed_out.start = arc_exit;
@@ -305,8 +322,7 @@ pub fn count_sharp_corners(path: &CutPath, angle_threshold_deg: f64) -> usize {
         let dy1 = corner.y - prev_point.y;
         let dx2 = next_point.x - corner.x;
         let dy2 = next_point.y - corner.y;
-        let dot = (dx1 * dx2 + dy1 * dy2)
-            / ((dx1.hypot(dy1) * dx2.hypot(dy2)).max(1e-12));
+        let dot = (dx1 * dx2 + dy1 * dy2) / ((dx1.hypot(dy1) * dx2.hypot(dy2)).max(1e-12));
         let turning = (dot.clamp(-1.0, 1.0)).acos().to_degrees();
 
         if turning > angle_threshold_deg && turning < 179.0 {
@@ -366,7 +382,11 @@ mod tests {
     fn arc_to_segments_produces_segments() {
         let arc = compute_tangential_arc(&pt(0.0, 0.0), &pt(5.0, 0.0), &pt(5.0, 5.0), 1.0).unwrap();
         let segs = arc_to_segments(&arc, 0);
-        assert!(segs.len() >= 3, "arc should produce at least 3 segments, got {}", segs.len());
+        assert!(
+            segs.len() >= 3,
+            "arc should produce at least 3 segments, got {}",
+            segs.len()
+        );
         // First segment start should be close to the arc entry
         let first_start = segs[0].start;
         let expected_entry = Point::new(
@@ -459,7 +479,11 @@ mod tests {
             closed: false,
         };
         interpolate_tangential_arcs(&mut path, 30.0, 1.0);
-        assert_eq!(path.segments.len(), 2, "straight line should not be modified");
+        assert_eq!(
+            path.segments.len(),
+            2,
+            "straight line should not be modified"
+        );
     }
 
     #[test]

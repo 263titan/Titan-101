@@ -50,9 +50,14 @@ impl Segment2 {
 pub enum SegmentIntersection {
     None,
     /// Segments intersect at a single point.
-    Point { point: Point },
+    Point {
+        point: Point,
+    },
     /// Segments are collinear and overlap. Returns the two endpoints of the overlapping region.
-    Collinear { start: Point, end: Point },
+    Collinear {
+        start: Point,
+        end: Point,
+    },
 }
 
 /// Compute the intersection of two line segments using the Shamos-Hoey method.
@@ -364,7 +369,13 @@ mod tests {
 
     #[test]
     fn convex_hull_square() {
-        let pts = vec![pt(0.0, 0.0), pt(2.0, 0.0), pt(2.0, 2.0), pt(0.0, 2.0), pt(1.0, 1.0)];
+        let pts = vec![
+            pt(0.0, 0.0),
+            pt(2.0, 0.0),
+            pt(2.0, 2.0),
+            pt(0.0, 2.0),
+            pt(1.0, 1.0),
+        ];
         let hull = convex_hull(&pts);
         assert_eq!(hull.len(), 4);
     }
