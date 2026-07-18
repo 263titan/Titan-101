@@ -63,7 +63,7 @@ export function WelcomeScreen({ onSelect, version }: WelcomeScreenProps) {
         <p className="ps-welcome-subtitle">Choose a workspace to begin</p>
 
         <div className="ps-welcome-cards">
-          {WORKSPACES.map((ws, i) => (
+          {WORKSPACES.map((ws, _i) => (
             <button
               key={ws.id}
               className="ps-welcome-card"

@@ -1,4 +1,4 @@
-import { createLogger, SERVICE_PORTS } from '@titan/common';
+import { createLogger } from '@titan/common';
 import { ipcMain } from 'electron';
 import { requireDocument, pushUndo } from './state';
 import { findObjectById } from './utils';

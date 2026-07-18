@@ -16,7 +16,7 @@ export function registerViewHandlers(): void {
       const doc = requireDocument();
       doc.zoom = Math.min(ZOOM_MAX, doc.zoom * ZOOM_STEP);
       return { ok: true, zoom: doc.zoom };
-    } catch (error) {
+    } catch {
       return { ok: false, error: 'No document' };
     }
   });
@@ -26,7 +26,7 @@ export function registerViewHandlers(): void {
       const doc = requireDocument();
       doc.zoom = Math.max(ZOOM_MIN, doc.zoom / ZOOM_STEP);
       return { ok: true, zoom: doc.zoom };
-    } catch (error) {
+    } catch {
       return { ok: false, error: 'No document' };
     }
   });
@@ -44,7 +44,7 @@ export function registerViewHandlers(): void {
       doc.panX = 0;
       doc.panY = 0;
       return { ok: true, zoom: doc.zoom, panX: doc.panX, panY: doc.panY };
-    } catch (error) {
+    } catch {
       return { ok: false, error: 'No document' };
     }
   });
@@ -75,7 +75,7 @@ export function registerViewHandlers(): void {
       doc.panX = -(minX + selW / 2) * doc.zoom + winW / 2;
       doc.panY = -(minY + selH / 2) * doc.zoom + winH / 2;
       return { ok: true, zoom: doc.zoom, panX: doc.panX, panY: doc.panY };
-    } catch (error) {
+    } catch {
       return { ok: false, error: 'No document' };
     }
   });
@@ -86,7 +86,7 @@ export function registerViewHandlers(): void {
       doc.panX += params.deltaX;
       doc.panY += params.deltaY;
       return { ok: true, panX: doc.panX, panY: doc.panY };
-    } catch (error) {
+    } catch {
       return { ok: false, error: 'No document' };
     }
   });
@@ -99,7 +99,7 @@ export function registerViewHandlers(): void {
         doc.guides = doc.guides.filter((g) => !g.id.startsWith('grid-'));
       }
       return { ok: true, gridVisible: visible };
-    } catch (error) {
+    } catch {
       return { ok: false, error: 'No document' };
     }
   });
@@ -109,7 +109,7 @@ export function registerViewHandlers(): void {
       const doc = requireDocument();
       const guidesVisible = !doc.guides.every((g) => !g.id.startsWith('grid-'));
       return { ok: true, guidesVisible };
-    } catch (error) {
+    } catch {
       return { ok: false, error: 'No document' };
     }
   });
@@ -120,7 +120,7 @@ export function registerViewHandlers(): void {
       doc.rulers.horizontal = !doc.rulers.horizontal;
       doc.rulers.vertical = !doc.rulers.vertical;
       return { ok: true, rulers: doc.rulers };
-    } catch (error) {
+    } catch {
       return { ok: false, error: 'No document' };
     }
   });
@@ -151,7 +151,7 @@ export function registerViewHandlers(): void {
       }
 
       return { ok: true, gridSizeMm: size, guideCount: doc.guides.filter((g) => g.id.startsWith('grid-')).length };
-    } catch (error) {
+    } catch {
       return { ok: false, error: 'No document' };
     }
   });
@@ -159,7 +159,7 @@ export function registerViewHandlers(): void {
   ipcMain.handle('view:toggle-snap', (_event, params: { snapTo: 'grid' | 'objects' | 'guides' }) => {
     try {
       return { ok: true, snapTo: params.snapTo, enabled: true };
-    } catch (error) {
+    } catch {
       return { ok: false, error: 'No document' };
     }
   });
@@ -167,7 +167,7 @@ export function registerViewHandlers(): void {
   ipcMain.handle('view:toggle-overprint-preview', () => {
     try {
       return { ok: true, overprintPreview: true };
-    } catch (error) {
+    } catch {
       return { ok: false, error: 'Failed' };
     }
   });
@@ -175,7 +175,7 @@ export function registerViewHandlers(): void {
   ipcMain.handle('view:toggle-wireframe', () => {
     try {
       return { ok: true, wireframe: true };
-    } catch (error) {
+    } catch {
       return { ok: false, error: 'Failed' };
     }
   });

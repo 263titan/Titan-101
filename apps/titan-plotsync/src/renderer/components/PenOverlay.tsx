@@ -6,10 +6,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useMemo } from 'react';
-import type { PathSegment, Point2D } from '../engine/canvas-operations.js';
 import type { PenToolState } from '../engine/pen-tool.js';
 import { rubberBandD, pathPreviewD, ghostPathD } from '../engine/pen-tool.js';
-import { GRID_PRIMARY } from '../components/InteractiveCanvas.js';
 
 interface PenOverlayProps {
   pen: PenToolState;
@@ -33,7 +31,7 @@ const NODE_HOVER_COLOR = '#3b82f6';
 const BEND_INDICATOR_COLOR = '#f59e0b';
 
 function PenOverlayInner({ pen, zoom }: PenOverlayProps) {
-  const { points, isDragging, draggingIndex, mousePos, isHoveringFirst } = pen;
+  const { points, isDragging, mousePos, isHoveringFirst } = pen;
 
   // ── Path preview (solid line) ────────────────────────────────────────────
   const previewPath = useMemo(() => {
@@ -206,7 +204,6 @@ function PenOverlayInner({ pen, zoom }: PenOverlayProps) {
         {points.map((seg, i) => {
           const isHovered = pen.nodeHoverIndex === i;
           const isDraggingAnchor = pen.nodeDragIndex === i;
-          const isLast = i === points.length - 1;
           return (
             <rect
               key={`a-${i}`}

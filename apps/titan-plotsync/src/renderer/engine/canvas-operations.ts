@@ -4,7 +4,7 @@
 // Delegates to engineBridge (native or JS fallback) for geometry math.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { engineBridge, type JsPoint } from './engine-bridge.js';
+import { engineBridge } from './engine-bridge.js';
 
 // ── Shape model ──────────────────────────────────────────────────────────────
 

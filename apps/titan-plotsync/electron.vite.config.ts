@@ -25,6 +25,7 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/renderer/index.html') },
+        external: ['titan-engine-bridge'],
       },
     },
   },

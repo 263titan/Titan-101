@@ -17,7 +17,7 @@ export function registerCollaborationHandlers(): void {
       const docId = currentDocument?.id ?? '';
       const users = collabUsers.get(docId) ?? [];
       return { ok: true, users };
-    } catch (error) {
+    } catch {
       return { ok: false, error: 'Failed' };
     }
   });

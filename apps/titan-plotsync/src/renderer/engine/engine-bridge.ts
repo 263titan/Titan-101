@@ -119,7 +119,7 @@ function js_simplify_polyline(points: JsPoint[], tolerance: number): JsPoint[] {
   const sqDist = (p1: JsPoint, p2: JsPoint) =>
     (p1.x - p2.x) ** 2 + (p1.y - p2.y) ** 2;
   const sqDistToSegment = (p: JsPoint, a: JsPoint, b: JsPoint) => {
-    let l = sqDist(a, b);
+    const l = sqDist(a, b);
     if (l === 0) return sqDist(p, a);
     let t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l;
     t = Math.max(0, Math.min(1, t));
@@ -195,20 +195,6 @@ function js_boolean_operation(subject: JsPoint[], clip: JsPoint[], op: BooleanOp
 
   function pointInPolygonArr(p: JsPoint, poly: JsPoint[]): boolean {
     return js_point_in_polygon(p.x, p.y, poly);
-  }
-
-  // ── Winding order helpers ────────────────────────────────────────────────
-  function polygonAreaSigned(pts: JsPoint[]): number {
-    let area = 0;
-    for (let i = 0; i < pts.length; i++) {
-      const j = (i + 1) % pts.length;
-      area += pts[i]!.x * pts[j]!.y - pts[j]!.x * pts[i]!.y;
-    }
-    return area / 2;
-  }
-
-  function ensureCW(pts: JsPoint[]): JsPoint[] {
-    return polygonAreaSigned(pts) > 0 ? pts : [...pts].reverse();
   }
 
   // ── Boundary merging for union ───────────────────────────────────────────

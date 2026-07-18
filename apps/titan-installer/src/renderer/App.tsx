@@ -44,7 +44,7 @@ const ALL_STEPS: WizardStep[] = [
 ];
 
 export default function App() {
-  const { currentStep, setComponents, setInstallDir, systemCheck, setSystemCheck, setIsSilent } = useInstallerStore();
+  const { currentStep, setComponents, setInstallDir, setSystemCheck, setIsSilent } = useInstallerStore();
 
   useEffect(() => {
     async function init() {

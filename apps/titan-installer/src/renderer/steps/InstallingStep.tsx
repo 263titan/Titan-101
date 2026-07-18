@@ -6,7 +6,7 @@ import { useInstallerStore } from '../store/installer-store.js';
 
 export function InstallingStep() {
   const {
-    installProgress, addProgress, installComplete, installSuccess, installErrors,
+    installProgress, addProgress, installComplete,
     setInstallComplete, installDir, components, setStep,
   } = useInstallerStore();
 
@@ -139,7 +139,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px',
     border: '1px solid #1E1E3A', borderRadius: 8, backgroundColor: '#12122A',
   },
-  componentIcon: { fontSize: 14, width: 24, textAlign: 'center, color: '#6C63FF' },
+  componentIcon: { fontSize: 14, width: 24, textAlign: 'center', color: '#6C63FF' },
   componentDetails: { flex: 1 },
   componentName: { fontSize: 13, fontWeight: 600, color: '#E0E0E0' },
   componentPhase: { fontSize: 11, color: '#666', marginTop: 2 },

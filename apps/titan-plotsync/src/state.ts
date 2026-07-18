@@ -1,11 +1,9 @@
-import { createLogger, generateId, now, JOB_UNDO_STACK_DEPTH } from '@titan/common';
+import { generateId, now, JOB_UNDO_STACK_DEPTH } from '@titan/common';
 import { app } from 'electron';
 import type { BrowserWindow } from 'electron';
 import path from 'path';
 import type { TitanDocument, Template, CollabUser, CollabChatMessage, PrintSettings, ColorSwatch, CanvasObject, Layer, ObjectType } from './types';
 import { BUILT_IN_TEMPLATES } from './templates';
-
-const log = createLogger('plotsync');
 
 // ── Application State ─────────────────────────────────────────────────────
 

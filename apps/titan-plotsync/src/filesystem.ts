@@ -34,7 +34,7 @@ export function registerFileSystemHandlers(): void {
     try {
       const result = await dialog.showOpenDialog(options);
       return result;
-    } catch (error) {
+    } catch {
       return { canceled: true, filePaths: [] };
     }
   });
@@ -43,7 +43,7 @@ export function registerFileSystemHandlers(): void {
     try {
       const result = await dialog.showSaveDialog(options);
       return result;
-    } catch (error) {
+    } catch {
       return { canceled: true, filePath: undefined };
     }
   });

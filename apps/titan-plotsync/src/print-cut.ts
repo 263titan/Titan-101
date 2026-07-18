@@ -215,7 +215,7 @@ export function registerPrintCutHandlers(): void {
 
   ipcMain.handle('print:rip-preview', () => {
     try {
-      const doc = requireDocument();
+      requireDocument();
       log.info('RIP preview requested', { port: SERVICE_PORTS.PLOTVISION });
       return {
         ok: true,

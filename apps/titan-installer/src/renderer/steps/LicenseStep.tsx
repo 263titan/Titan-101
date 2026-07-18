@@ -25,7 +25,7 @@ export function LicenseStep() {
       } else {
         setError(result.error ?? 'Invalid license key');
       }
-    } catch (e) {
+    } catch {
       setError('Failed to activate license. Please check your connection.');
     }
     setIsActivating(false);

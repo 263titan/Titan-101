@@ -15,7 +15,7 @@ import {
 import {
   createPenToolState, hitTestFirstAnchor, constrainAngle, computeHandleIn,
   hitTestAnchor, hitTestSegment, bendSegment, autoSmoothPath,
-  computeGhostPath, computeSnapGuides, toggleNodeSmooth,
+  computeGhostPath, computeSnapGuides,
   hitTestSegmentIndex, addAnchorPoint, deleteAnchorPoint, convertAnchorPoint,
 } from '../engine/pen-tool.js';
 import type { Point2D, SelectionHandle, CanvasShape, PathSegment } from '../engine/canvas-operations.js';
@@ -77,7 +77,7 @@ export function InteractiveCanvas() {
 
   // ── Pen tool local state (ref-based, no Zustand re-render storm) ─────────
   const penRef = useRef<PenToolState>(createPenToolState());
-  const [penRenderTick, setPenRenderTick] = useState(0);
+  const [, setPenRenderTick] = useState(0);
   const penRafRef = useRef(0);
   const schedulePenRender = useCallback(() => {
     if (penRafRef.current) return;
@@ -765,7 +765,7 @@ export function InteractiveCanvas() {
     if (selectedIds.length !== 1) return null;
     const shape = shapes.find((s) => s.id === selectedIds[0]);
     if (!shape) return null;
-    const cx = shape.x + shape.width / 2, cy = shape.y + shape.height / 2;
+    const cx = shape.x + shape.width / 2;
     const rh = getRotationHandle(shape);
     const handles = [
       { id: 'nw', x: shape.x, y: shape.y }, { id: 'n', x: shape.x + shape.width / 2, y: shape.y },

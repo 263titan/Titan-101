@@ -4,7 +4,7 @@
 // default context menu with a production-quality Titan-styled menu.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useCanvasStore } from '../store/canvas-store.js';
 
 interface MenuItem {

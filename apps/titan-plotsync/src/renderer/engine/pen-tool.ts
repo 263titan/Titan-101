@@ -15,7 +15,6 @@ import type { Point2D, PathSegment, ControlPoint } from './canvas-operations.js'
 const ANCHOR_SIZE = 5;
 const HANDLE_RADIUS = 3.5;
 const CLOSE_HIT_RADIUS = 8;
-const SEGMENT_HIT_TOLERANCE = 12;
 export const RUBBER_BAND_DASH = '6 4';
 
 // ── Animation State ──────────────────────────────────────────────────────────
@@ -241,7 +240,6 @@ function closestPointOnCubicBezier(
   const steps = 32;
   let bestT = 0;
   let bestDist = Infinity;
-  let bestPoint = p0;
 
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
@@ -250,7 +248,6 @@ function closestPointOnCubicBezier(
     if (d < bestDist) {
       bestDist = d;
       bestT = t;
-      bestPoint = pt;
     }
   }
 
@@ -697,7 +694,6 @@ export function deleteAnchorPoint(
   points: PathSegment[], anchorIndex: number
 ): PathSegment[] {
   if (points.length <= 2) return points;
-  const n = points.length;
   const result = [...points];
   result.splice(anchorIndex, 1);
   return result;

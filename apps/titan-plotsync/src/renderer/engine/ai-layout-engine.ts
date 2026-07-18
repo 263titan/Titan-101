@@ -38,10 +38,6 @@ function shapeCenter(s: CanvasShape): { cx: number; cy: number } {
 function shapeRight(s: CanvasShape): number { return s.x + s.width; }
 function shapeBottom(s: CanvasShape): number { return s.y + s.height; }
 
-function distance(a: { x: number; y: number }, b: { x: number; y: number }): number {
-  return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
-}
-
 function snapToGrid(value: number, gridSize: number): number {
   return Math.round(value / gridSize) * gridSize;
 }
@@ -156,7 +152,6 @@ function checkSpacingHints(shapes: CanvasShape[]): LayoutHint[] {
       const b = shapes[j]!;
 
       const gapX = Math.max(0, Math.max(a.x, b.x) - Math.min(shapeRight(a), shapeRight(b)));
-      const gapY = Math.max(0, Math.max(a.y, b.y) - Math.min(shapeBottom(a), shapeBottom(b)));
 
       if (gapX > 0 && gapX < 20 && Math.abs(gapX - snapToGrid(gapX, gridSize)) > 2) {
         hints.push({
@@ -252,9 +247,7 @@ function checkConsistencyHints(shapes: CanvasShape[]): LayoutHint[] {
     if (group.length < 3) continue;
 
     const widths = group.map(s => Math.round(s.width));
-    const heights = group.map(s => Math.round(s.height));
     const uniqueWidths = new Set(widths);
-    const uniqueHeights = new Set(heights);
 
     if (uniqueWidths.size > 1 && uniqueWidths.size <= 3) {
       hints.push({

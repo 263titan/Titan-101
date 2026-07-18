@@ -3,7 +3,7 @@
 // Frameless window title bar with embedded menus + window controls.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { MenuBar } from './MenuBar.js';
 
 const api = window.titanPlotsync;

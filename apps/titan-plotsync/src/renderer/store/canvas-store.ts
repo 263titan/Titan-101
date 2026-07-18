@@ -7,9 +7,8 @@ import { create } from 'zustand';
 import type { CanvasShape, PathSegment, Point2D, SelectionHandle, DragState } from '../engine/canvas-operations.js';
 import {
   hitTestAll, hitTestHandle,
-  createRectShape, createEllipseShape, createLineShape, createPathShape, createTextShape,
-  createPolygonShape, createStarShape,
-  moveShapes, resizeShape, rotateShape,
+  createPathShape,
+  resizeShape, rotateShape,
   booleanOp, contourShape, simplifyShape, convexHullShape,
   smoothPath,
   type BooleanOpType,
@@ -497,7 +496,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
           const cx = orig.x + orig.width / 2;
           const cy = orig.y + orig.height / 2;
           const startAngle = Math.atan2(ds.startMouse.y - cy, ds.startMouse.x - cx);
-          let currentAngle = Math.atan2(mouseY - cy, mouseX - cx);
+          const currentAngle = Math.atan2(mouseY - cy, mouseX - cx);
           let deltaAngle = currentAngle - startAngle;
           // Shift = snap to 15 degrees
           if (ds.shiftKey) {
@@ -525,7 +524,6 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   // ── Pen Tool ─────────────────────────────────────────────────────────────
 
   penStart: (pt) => {
-    const s = get();
     const newSeg: PathSegment = {
       anchor: { ...pt },
       handleIn: null,

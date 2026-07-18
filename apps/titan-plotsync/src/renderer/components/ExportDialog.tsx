@@ -5,7 +5,7 @@
 
 import React, { useCallback } from 'react';
 import { useCanvasStore } from '../store/canvas-store.js';
-import type { CanvasShape, Point2D } from '../engine/canvas-operations.js';
+import type { CanvasShape } from '../engine/canvas-operations.js';
 
 interface Props {
   visible: boolean;
