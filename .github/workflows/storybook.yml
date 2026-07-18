@@ -8,7 +8,7 @@ on:
 
 jobs:
   build-storybook:
-    name: Build & Deploy Storybook
+    name: Build Storybook
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,15 +22,20 @@ jobs:
           node-version: '22'
           cache: 'pnpm'
 
-      - run: pnpm install --frozen-lockfile
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
-      - name: Build Storybook
-        run: pnpm nx storybook libs-ui --ci
+      - name: Build UI library
+        run: pnpm nx build ui
 
-      - name: Deploy to GitHub Pages
-        if: github.ref == 'refs/heads/main'
-        uses: peaceiris/actions-gh-pages@v3
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./libs/ui/storybook-static
-          destination_dir: storybook
+      # TODO: Configure Storybook in libs/ui/.storybook/ then uncomment:
+      # - name: Build Storybook
+      #   run: pnpm nx storybook ui --ci
+      #
+      # - name: Deploy to GitHub Pages
+      #   if: github.ref == 'refs/heads/main'
+      #   uses: peaceiris/actions-gh-pages@v3
+      #   with:
+      #     github_token: ${{ secrets.GITHUB_TOKEN }}
+      #     publish_dir: ./libs/ui/storybook-static
+      #     destination_dir: storybook

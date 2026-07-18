@@ -20,14 +20,13 @@ RUN cargo build --release -p titankernel -p titancolor -p titangeometry \
 
 # ── Stage 2: Install Node.js dependencies ────────────────────────────────────
 FROM base AS node-deps
+RUN npm install -g pnpm@10
 WORKDIR /app
-COPY package.json yarn.lock .yarnrc.yml ./
-COPY .yarn .yarn
-RUN corepack enable && yarn workspaces focus --production 2>/dev/null || true
-COPY tsconfig.base.json ./
+COPY package.json pnpm-lock.yaml .npmrc ./
 COPY libs/common/package.json libs/common/
 COPY libs/framework/package.json libs/framework/
-RUN corepack enable && yarn install --immutable 2>/dev/null || yarn install
+RUN pnpm install --frozen-lockfile 2>/dev/null || pnpm install
+COPY tsconfig.base.json ./
 
 # ── Stage 3: Build TypeScript ────────────────────────────────────────────────
 FROM node-deps AS ts-builder

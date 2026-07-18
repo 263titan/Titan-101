@@ -4,7 +4,6 @@
   "private": true,
   "description": "Titan Production Suite — The Next-Gen All-in-One Production Platform",
   "license": "UNLICENSED",
-  "packageManager": "pnpm@10.12.1",
   "scripts": {
     "build": "nx run-many --target=build --all",
     "build:affected": "nx affected --target=build",

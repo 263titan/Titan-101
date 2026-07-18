@@ -124,18 +124,18 @@ if (Test-CommandExists "node") {
     $script:FailCount++
 }
 
-# --- Yarn (>=4) ---
-if (Test-CommandExists "yarn") {
-    $yarnVer = (yarn --version 2>$null) -replace '^v', ''
-    $yv = Get-MajorMinor $yarnVer
-    if ($yv.Major -ge 4) {
-        Write-Pass "Yarn v$yarnVer (>=4)"
+# --- pnpm (>=10) ---
+if (Test-CommandExists "pnpm") {
+    $pnpmVer = (pnpm --version 2>$null) -replace '^v', ''
+    $pv = Get-MajorMinor $pnpmVer
+    if ($pv.Major -ge 10) {
+        Write-Pass "pnpm v$pnpmVer (>=10)"
     } else {
-        Write-Fail "Yarn v$yarnVer found but >=4 required (this repo uses Yarn 4.1.1)"
+        Write-Fail "pnpm v$pnpmVer found but >=10 required"
         $script:FailCount++
     }
 } else {
-    Write-Fail "Yarn not found - install via: npm install -g yarn"
+    Write-Fail "pnpm not found - install via: npm install -g pnpm"
     $script:FailCount++
 }
 
@@ -190,22 +190,22 @@ if ($script:FailCount -gt 0) {
 }
 
 # ==============================================================================
-#  2. YARN INSTALL
+#  2. PNPM INSTALL
 # ==============================================================================
 
-Write-Header "Step 2/7 - Installing Dependencies (yarn install)"
+Write-Header "Step 2/7 - Installing Dependencies (pnpm install)"
 
 Push-Location $RepoRoot
 try {
     $installStart = Get-Date
-    $output = yarn install 2>&1
+    $output = pnpm install 2>&1
     $exitCode = $LASTEXITCODE
     $installElapsed = ((Get-Date) - $installStart).TotalSeconds
 
     if ($exitCode -eq 0) {
-        Write-Pass "yarn install completed in $([math]::Round($installElapsed, 1))s"
+        Write-Pass "pnpm install completed in $([math]::Round($installElapsed, 1))s"
     } else {
-        Write-Fail "yarn install failed (exit code $exitCode)"
+        Write-Fail "pnpm install failed (exit code $exitCode)"
         $script:FailCount++
         $script:ExitCode = 1
     }
@@ -240,7 +240,7 @@ if (-not $SkipBuild) {
             }
 
             $libStart = Get-Date
-            $output = yarn workspace ("@titan/" + (Split-Path $lib -Leaf)) build 2>&1
+            $output = pnpm nx build (Split-Path $lib -Leaf) 2>&1
             $exitCode = $LASTEXITCODE
             $libElapsed = ((Get-Date) - $libStart).TotalSeconds
 
@@ -297,42 +297,14 @@ if (-not $SkipPortCheck) {
 }
 
 # ==============================================================================
-#  5. BUILD RUST ENGINES (titankernel)
+#  5. BUILD RUST ENGINES
 # ==============================================================================
 
 Write-Header "Step 5/7 - Building Rust Engines"
 
 $enginesDir = Join-Path $RepoRoot "engines"
-$kernelDir  = Join-Path $enginesDir "titankernel"
 
 if ($HasRust -and -not $SkipEngineBuild) {
-    if (Test-Path $kernelDir) {
-        $cargoToml = Join-Path $kernelDir "Cargo.toml"
-        if (Test-Path $cargoToml) {
-            $engineStart = Get-Date
-            Push-Location $kernelDir
-            try {
-                $output = cargo build --release 2>&1
-                $exitCode = $LASTEXITCODE
-                $engineElapsed = ((Get-Date) - $engineStart).TotalSeconds
-
-                if ($exitCode -eq 0) {
-                    Write-Pass "titankernel built in $([math]::Round($engineElapsed, 1))s"
-                } else {
-                    Write-Fail "titankernel build failed (exit code $exitCode)"
-                    $script:FailCount++
-                    $script:ExitCode = 1
-                }
-            } finally {
-                Pop-Location
-            }
-        } else {
-            Write-Warn "engines/titankernel/Cargo.toml not found"
-        }
-    } else {
-        Write-Warn "engines/titankernel directory not found"
-    }
-
     # Build workspace (all engines)
     $workspaceCargo = Join-Path $RepoRoot "Cargo.toml"
     if (Test-Path $workspaceCargo) {
@@ -401,7 +373,7 @@ foreach ($svc in $services) {
 
 Write-Host ""
 Write-Host "  Start all services: " -NoNewline
-Write-Host "yarn start:all" -ForegroundColor Cyan
+Write-Host "pnpm start:all" -ForegroundColor Cyan
 Write-Host ""
 
 # ==============================================================================
@@ -414,7 +386,7 @@ if (-not $SkipLint) {
     Push-Location $RepoRoot
     try {
         $lintStart = Get-Date
-        $output = yarn lint 2>&1
+        $output = pnpm nx run-many --target=lint --all 2>&1
         $exitCode = $LASTEXITCODE
         $lintElapsed = ((Get-Date) - $lintStart).TotalSeconds
 
@@ -458,9 +430,9 @@ Write-Host ""
 
 if ($script:ExitCode -eq 0) {
     Write-Host "  Ready to develop! Try:" -ForegroundColor Green
-    Write-Host "    yarn start:all          Start background services" -ForegroundColor White
-    Write-Host "    yarn dev                Start the launcher in dev mode" -ForegroundColor White
-    Write-Host "    yarn test               Run all tests" -ForegroundColor White
+    Write-Host "    pnpm start:all          Start background services" -ForegroundColor White
+    Write-Host "    pnpm nx serve titan-launcher   Start the launcher in dev mode" -ForegroundColor White
+    Write-Host "    pnpm test               Run all tests" -ForegroundColor White
     Write-Host ""
 } else {
     Write-Host "  Setup completed with errors. Fix the failures above and re-run:" -ForegroundColor Yellow

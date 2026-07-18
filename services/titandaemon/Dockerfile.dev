@@ -14,18 +14,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.85
 ENV PATH="/root/.cargo/bin:${PATH}"
 
-# Install global dev tools
-RUN npm install -g nx tsx typescript
+# Install pnpm + global dev tools
+RUN npm install -g pnpm@10 nx tsx typescript
 
 WORKDIR /app
 
 # Copy workspace files first (layer caching)
-COPY package.json yarn.lock .yarnrc.yml ./
-COPY .yarn .yarn
+COPY package.json pnpm-lock.yaml .npmrc ./
 COPY Cargo.toml Cargo.lock ./
 
 # Install Node.js dependencies
-RUN corepack enable && yarn install
+RUN pnpm install
 
 # Copy source
 COPY . .
