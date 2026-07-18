@@ -65,8 +65,8 @@ jobs:
           fetch-depth: 0
       - id: affected
         run: |
-          echo "ts=$(pnpm nx affected:apps --base=origin/develop --plain | tr '\n' ',')" >> $GITHUB_OUTPUT
-          echo "rust=$(pnpm nx affected --target=build --base=origin/develop --plain | grep -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor)' | tr '\n' ',')" >> $GITHUB_OUTPUT
+          echo "ts=$(pnpm nx affected:apps --base=origin/main --plain | tr '\n' ',')" >> $GITHUB_OUTPUT
+          echo "rust=$(pnpm nx affected --target=build --base=origin/main --plain | grep -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor)' | tr '\n' ',')" >> $GITHUB_OUTPUT
 
   # ── TypeScript Build ──────────────────────────────────────────────────────
   build-ts:
@@ -85,7 +85,7 @@ jobs:
           node-version: '22'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm nx affected --target=build --base=origin/develop --parallel=4
+      - run: pnpm nx affected --target=build --base=origin/main --parallel=4
 
   # ── Rust Engine Build ─────────────────────────────────────────────────────
   build-rust:
@@ -96,10 +96,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - run: pnpm install --frozen-lockfile
       - run: |
-          pnpm nx affected --target=build --base=origin/develop \
+          pnpm nx affected --target=build --base=origin/main \
             --projects=titangeometry,titanboolean,titanoffset,titancolor,truepath-engine,plotvision-engine
 
   # ── Unit Tests ────────────────────────────────────────────────────────────
@@ -120,7 +128,7 @@ jobs:
           cache: 'pnpm'
       - uses: dtolnay/rust-toolchain@stable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm nx affected --target=test --base=origin/develop --parallel=4 --coverage
+      - run: pnpm nx affected --target=test --base=origin/main --parallel=4 --coverage
 
       - name: Upload coverage
         uses: codecov/codecov-action@v5
@@ -147,7 +155,7 @@ jobs:
         with:
           components: rustfmt, clippy
       - run: pnpm install --frozen-lockfile
-      - run: pnpm nx affected --target=lint --base=origin/develop --parallel=4
-      - run: pnpm nx affected --target=typecheck --base=origin/develop --parallel=4
+      - run: pnpm nx affected --target=lint --base=origin/main --parallel=4
+      - run: pnpm nx affected --target=typecheck --base=origin/main --parallel=4
       - run: cargo fmt --check --manifest-path engines/titangeometry/Cargo.toml
       - run: cargo clippy --manifest-path engines/titangeometry/Cargo.toml -- -D warnings
