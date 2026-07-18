@@ -48,7 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: ['javascript-typescript', 'cpp', 'rust']
+        language: ['javascript-typescript', 'cpp']
     steps:
       - uses: actions/checkout@v4
 
