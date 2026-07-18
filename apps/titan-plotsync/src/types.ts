@@ -1,5 +1,3 @@
-// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-
 export type DocumentUnits = 'mm' | 'inch' | 'px';
 export type ObjectType = 'path' | 'text' | 'image' | 'rect' | 'ellipse' | 'group' | 'barcode' | 'qr';
 export type GuideOrientation = 'horizontal' | 'vertical';

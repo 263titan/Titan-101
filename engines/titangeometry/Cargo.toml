@@ -4,7 +4,6 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 description = "Titan 2D vector geometry engine"
-license.workspace = true
 
 [lib]
 name = "titangeometry"

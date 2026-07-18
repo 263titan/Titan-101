@@ -1,5 +1,4 @@
-﻿// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-import { FontScanner } from './font-scanner';
+﻿import { FontScanner } from './font-scanner';
 
 describe('FontScanner', () => {
   let scanner: FontScanner;

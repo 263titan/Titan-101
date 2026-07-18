@@ -1,5 +1,3 @@
-// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-
 import { ipcMain, dialog, shell } from 'electron';
 import fs from 'fs';
 import path from 'path';

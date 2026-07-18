@@ -1,5 +1,3 @@
-// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-
 import { createLogger, generateId, now, SERVICE_PORTS } from '@titan/common';
 import { ipcMain } from 'electron';
 import type { DeviceProxyInfo } from './types';

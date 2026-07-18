@@ -1,5 +1,3 @@
-// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-
 import { createLogger, generateId, now } from '@titan/common';
 import { ipcMain } from 'electron';
 import { createDefaultLayer, requireDocument, pushUndo, templates } from './state';

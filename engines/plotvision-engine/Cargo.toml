@@ -4,7 +4,6 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 description = "Titan computer vision engine for mark detection and contour tracing"
-license.workspace = true
 
 [lib]
 name = "plotvision_engine"

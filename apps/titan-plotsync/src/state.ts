@@ -1,5 +1,3 @@
-// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-
 import { createLogger, generateId, now, JOB_UNDO_STACK_DEPTH } from '@titan/common';
 import { app } from 'electron';
 import type { BrowserWindow } from 'electron';

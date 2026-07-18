@@ -1,4 +1,3 @@
-// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
 import type { Config } from 'jest';
 
 const config: Config = {

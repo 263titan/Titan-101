@@ -3,7 +3,6 @@
   "version": "0.1.1",
   "private": true,
   "description": "Titan Production Suite — The Next-Gen All-in-One Production Platform",
-  "license": "UNLICENSED",
   "scripts": {
     "build": "nx run-many --target=build --all",
     "build:affected": "nx affected --target=build",

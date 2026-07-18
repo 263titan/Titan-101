@@ -1,5 +1,4 @@
-﻿// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-import { FontAnalyzer } from './font-analyzer';
+﻿import { FontAnalyzer } from './font-analyzer';
 
 describe('FontAnalyzer', () => {
   let analyzer: FontAnalyzer;

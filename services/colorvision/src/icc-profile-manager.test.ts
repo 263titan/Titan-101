@@ -1,5 +1,4 @@
-﻿// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-import { ICCProfileManager } from './icc-profile-manager';
+﻿import { ICCProfileManager } from './icc-profile-manager';
 
 describe('ICCProfileManager', () => {
   let manager: ICCProfileManager;

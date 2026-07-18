@@ -1,6 +1,4 @@
-﻿// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-
-interface Point { x: number; y: number }
+﻿interface Point { x: number; y: number }
 interface PathInput { points: Point[]; closed: boolean; layer?: string; bladeOffset?: number; overcut?: number }
 interface Bounds { minX: number; minY: number; maxX: number; maxY: number }
 

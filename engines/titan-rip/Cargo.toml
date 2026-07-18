@@ -4,7 +4,6 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 description = "Titan adaptive halftoning and RIP raster pipeline engine"
-license.workspace = true
 
 [lib]
 name = "titan_rip"

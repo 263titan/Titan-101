@@ -1,5 +1,4 @@
-﻿// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-import { app } from './index';
+﻿import { app } from './index';
 import supertest from 'supertest';
 
 const request = supertest(app);

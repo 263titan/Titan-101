@@ -1,5 +1,4 @@
-﻿// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-import { FontActivator } from './font-activator';
+﻿import { FontActivator } from './font-activator';
 
 describe('FontActivator', () => {
   let activator: FontActivator;

@@ -1,6 +1,4 @@
-﻿// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-
-const mockRun = jest.fn().mockReturnValue({ changes: 0 });
+﻿const mockRun = jest.fn().mockReturnValue({ changes: 0 });
 const mockAll = jest.fn().mockReturnValue([]);
 const mockExec = jest.fn();
 const mockPragma = jest.fn();

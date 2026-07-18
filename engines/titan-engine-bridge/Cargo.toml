@@ -2,7 +2,6 @@
 name = "titan-engine-bridge"
 version = "0.1.0"
 edition = "2024"
-license = "UNLICENSED"
 description = "N-API bindings for Titan Rust engines (Node.js FFI bridge)"
 
 [lib]

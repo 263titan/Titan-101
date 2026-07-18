@@ -1,5 +1,3 @@
-// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-
 import { createLogger, now, generateId } from '@titan/common';
 import { ipcMain } from 'electron';
 import { getCurrentDocument, requireDocument, collabUsers, collabMessages, getMainWindow } from './state';

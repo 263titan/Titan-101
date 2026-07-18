@@ -1,5 +1,3 @@
-// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-
 import { ipcMain } from 'electron';
 import { requireDocument, getMainWindow } from './state';
 import { getAllObjectsByIds } from './utils';

@@ -246,8 +246,6 @@ All code must:
 
 ## License
 
-Copyright © 2024-2026 Cognizyn. All rights reserved.
-
 See [`LICENSE`](LICENSE) for details.
 
 ---

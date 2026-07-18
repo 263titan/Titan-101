@@ -1,5 +1,3 @@
-// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-
 import { createLogger, now } from '@titan/common';
 import { ipcMain, dialog } from 'electron';
 import path from 'path';

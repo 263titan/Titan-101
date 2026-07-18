@@ -4,7 +4,6 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 description = "Titan cut-path optimization engine"
-license.workspace = true
 
 [lib]
 name = "truepath_engine"

@@ -1,5 +1,4 @@
-﻿// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-import { scoreNestingEfficiency, optimizeNesting, scoreBatchNesting } from './nesting-engine';
+﻿import { scoreNestingEfficiency, optimizeNesting, scoreBatchNesting } from './nesting-engine';
 import type { NestingJob, NestingPart } from './nesting-engine';
 
 function makePart(id: string, w: number, h: number, overrides: Partial<NestingPart> = {}): NestingPart {

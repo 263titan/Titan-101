@@ -1,6 +1,4 @@
-﻿// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-
-interface Point { x: number; y: number }
+﻿interface Point { x: number; y: number }
 
 function otsuThreshold(pixels: Uint8Array): number {
   const hist = new Uint32Array(256);

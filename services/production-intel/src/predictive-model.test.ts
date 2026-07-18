@@ -1,5 +1,4 @@
-﻿// Copyright (c) 2025. Cognizyn — Titan Production Suite. MIT License.
-import { predictComponentMaintenance } from './predictive-model';
+﻿import { predictComponentMaintenance } from './predictive-model';
 import type { HealthObservation } from './predictive-model';
 
 function makeObservations(n: number, startHealth: number, endHealth: number): HealthObservation[] {

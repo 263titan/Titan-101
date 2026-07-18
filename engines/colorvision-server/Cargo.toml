@@ -4,7 +4,6 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 description = "High-performance Rust gRPC color vision microservice"
-license.workspace = true
 
 [[bin]]
 name = "colorvision-server"
