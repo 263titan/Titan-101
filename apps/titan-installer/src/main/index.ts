@@ -4,7 +4,7 @@
 // device discovery, service setup.
 // ─────────────────────────────────────────────────────────────────────────────
 import {
-  app, BrowserWindow, ipcMain, shell, dialog,
+  app, BrowserWindow, ipcMain, session, shell, dialog,
 } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -399,6 +399,18 @@ async function createWindow(): Promise<BrowserWindow> {
     },
   });
 
+  // Enforce Content Security Policy
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        'Content-Security-Policy': [
+          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.titan-suite.com wss://api.titan-suite.com",
+        ],
+      },
+    });
+  });
+
   win.once('ready-to-show', () => win.show());
 
   if (process.env['ELECTRON_RENDERER_URL']) {
@@ -555,4 +567,17 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => {
   app.quit();
+});
+
+// Prevent navigation to external URLs
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('will-navigate', (event, url) => {
+    if (!url.startsWith('http://localhost') && !url.startsWith('file://')) {
+      event.preventDefault();
+    }
+  });
+  contents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
 });

@@ -7,7 +7,7 @@
 import crypto from 'crypto';
 import { createLogger, now } from '@titan/common';
 
-const log = createLogger('titandaemon:authority-gate');
+const _log = createLogger('titandaemon:authority-gate');
 
 // ── Types ────────────────────────────────────────────────────────────────────
 

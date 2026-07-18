@@ -4,7 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import {
   app, BrowserWindow, ipcMain, dialog, protocol, net,
-  nativeTheme, session,
+  session, shell,
 } from 'electron';
 import path from 'path';
 import fs from 'fs/promises';
@@ -165,12 +165,13 @@ function createWindow(): void {
     },
   });
 
+  // Enforce Content Security Policy
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
         ...details.responseHeaders,
         'Content-Security-Policy': [
-          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:*",
+          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.titan-suite.com wss://api.titan-suite.com",
         ],
       },
     });
@@ -1027,11 +1028,15 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
+// Prevent navigation to external URLs
 app.on('web-contents-created', (_event, contents) => {
   contents.on('will-navigate', (event, url) => {
-    const parsedUrl = new URL(url);
-    if (parsedUrl.protocol !== 'file:' && !url.startsWith('http://localhost')) {
+    if (!url.startsWith('http://localhost') && !url.startsWith('file://')) {
       event.preventDefault();
     }
+  });
+  contents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url);
+    return { action: 'deny' };
   });
 });

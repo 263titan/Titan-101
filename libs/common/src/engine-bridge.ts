@@ -253,7 +253,6 @@ function loadNative(): NativeBridge {
       // The .node file is built by napi-rs during `cargo build`
       // Path varies by platform: titan_engine_bridge.win32-x64-msvc.node
       const platform = process.platform;
-      const arch = process.arch;
       const suffix = platform === 'win32' ? '.win32-x64-msvc.node' :
                      platform === 'darwin' ? '.darwin-arm64.node' :
                      '.linux-x64-gnu.node';

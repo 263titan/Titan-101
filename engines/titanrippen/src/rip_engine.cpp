@@ -1,6 +1,7 @@
 #include "titanrippen/rip_engine.hpp"
 #include <cstring>
 #include <cmath>
+#include <cstdint>
 #include <algorithm>
 #include <sstream>
 #include <iostream>
@@ -8,6 +9,17 @@
 #include <limits>
 
 namespace titan::rippen {
+
+// ── Safe numeric conversion helper ──────────────────────────────────────────
+template<typename T, typename Func>
+bool safeNumParse(const std::string& s, T& outVal, Func parseFunc) {
+    try {
+        outVal = parseFunc(s);
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
 
 // ═════════════════════════════════════════════════════════════════════════════
 // PDF Parser — Minimal but functional PDF structure parser
@@ -154,10 +166,16 @@ private:
         std::string s(reinterpret_cast<const char*>(data_ + start), pos_ - start);
         if (hasDot) {
             obj.type = PdfObject::REAL;
-            obj.realVal = std::stod(s);
+            if (!safeNumParse(s, obj.realVal, [](const std::string& str) { return std::stod(str); })) {
+                setError("Invalid numeric real conversion");
+                return false;
+            }
         } else {
             obj.type = PdfObject::INT;
-            obj.intVal = std::stoi(s);
+            if (!safeNumParse(s, obj.intVal, [](const std::string& str) { return std::stoi(str); })) {
+                setError("Invalid numeric integer conversion");
+                return false;
+            }
         }
         return true;
     }
@@ -268,7 +286,11 @@ private:
         size_t start = pos_;
         while (pos_ < length_ && depth > 0) {
             uint8_t c = data_[pos_];
-            if (c == '\\') { pos_ += 2; continue; }
+            if (c == '\\') {
+                if (pos_ + 1 < length_) pos_ += 2;
+                else pos_++;
+                continue;
+            }
             if (c == '(') depth++;
             if (c == ')') depth--;
             if (depth > 0) pos_++;
@@ -368,7 +390,21 @@ private:
                     PdfObject countObj;
                     parseNumber(countObj);
                     int count = (countObj.type == PdfObject::INT) ? countObj.intVal : 0;
-                    xrefOffsets_.resize(startObj.intVal + count);
+                    if (startObj.type != PdfObject::INT || startObj.intVal < 0 || count < 0) {
+                        setError("Malformed XREF table dimensions");
+                        return false;
+                    }
+
+                    // Enforce a hard ceiling to prevent intentional Out-Of-Memory (DoS) attacks
+                    if (static_cast<int64_t>(startObj.intVal) + count > 1000000) {
+                        setError("XREF table size exceeds maximum platform ceiling");
+                        return false;
+                    }
+
+                    size_t targetSize = static_cast<size_t>(startObj.intVal) + static_cast<size_t>(count);
+                    if (targetSize > xrefOffsets_.size()) {
+                        xrefOffsets_.resize(targetSize);
+                    }
                     for (int j = 0; j < count; j++) {
                         skipWhitespace();
                         // Read offset (10 digits), generation (5 digits), in-use flag (f/n)
@@ -377,9 +413,15 @@ private:
                         // Parse the line: "0000000000 00000 f "
                         std::string line(reinterpret_cast<const char*>(data_ + lineStart), pos_ - lineStart);
                         if (line.size() >= 18 && line[17] == 'n') {
-                            int offset = std::stoi(line.substr(0, 10));
-                            if (startObj.intVal + j < static_cast<int>(xrefOffsets_.size())) {
-                                xrefOffsets_[startObj.intVal + j] = offset;
+                            int offset = 0;
+                            try {
+                                offset = std::stoi(line.substr(0, 10));
+                            } catch (const std::exception&) {
+                                continue; // skip malformed line
+                            }
+                            size_t idx = static_cast<size_t>(startObj.intVal) + static_cast<size_t>(j);
+                            if (idx < xrefOffsets_.size()) {
+                                xrefOffsets_[idx] = offset;
                             }
                         }
                         pos_++; // skip newline
@@ -675,7 +717,7 @@ private:
                 scan[x0 * 3 + 2] = 0;
             }
             if (x0 == x1 && y0 == y1) break;
-            int e2 = 2 * err;
+            int64_t e2 = 2LL * static_cast<int64_t>(err);
             if (e2 >= dy) { err += dy; x0 += sx; }
             if (e2 <= dx) { err += dx; y0 += sy; }
         }
@@ -954,6 +996,10 @@ bool RipEngine::decodePdf(const std::string& path) {
 }
 
 bool RipEngine::decodePdfBuffer(const uint8_t* data, size_t length) {
+    if (!data || length == 0) {
+        impl_->decoded = false;
+        return false;
+    }
     impl_->fileData.assign(data, data + length);
     impl_->decoded = impl_->parser.parse(data, length);
     if (!impl_->decoded) {

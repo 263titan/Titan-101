@@ -1,5 +1,5 @@
 import { createLogger } from '@titan/common';
-import { BrowserWindow, app, Menu, nativeTheme } from 'electron';
+import { BrowserWindow, app, Menu, nativeTheme, session, shell } from 'electron';
 import path from 'path';
 import { setMainWindow, openDocuments, getCurrentDocument } from './state';
 import { registerDocumentHandlers } from './document';
@@ -49,11 +49,35 @@ function createWindow(): void {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   });
 
   setMainWindow(mainWindow);
+
+  // Enforce Content Security Policy
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        'Content-Security-Policy': [
+          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.titan-suite.com wss://api.titan-suite.com",
+        ],
+      },
+    });
+  });
+
+  // Prevent navigation to external URLs
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith('http://localhost') && !url.startsWith('file://')) {
+      event.preventDefault();
+    }
+  });
 
   mainWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(`<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Titan PlotSync</title>

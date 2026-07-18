@@ -4,7 +4,7 @@
 // into the daemon, exposing it over IPC for desktop apps.
 // ─────────────────────────────────────────────────────────────────────────────
 import { EventEmitter } from 'events';
-import { createLogger, now } from '@titan/common';
+import { createLogger } from '@titan/common';
 
 const log = createLogger('titandaemon:framework');
 
@@ -231,7 +231,7 @@ export class FrameworkPluginManager extends EventEmitter {
   getPlugin(id: string): PluginMeta | undefined {
     const p = this.plugins.get(id);
     if (!p) return undefined;
-    const { onActivate: _, onDeactivate: __, ...meta } = p;
+    const { onActivate: _onActivate, onDeactivate: _onDeactivate, ...meta } = p;
     return meta;
   }
 

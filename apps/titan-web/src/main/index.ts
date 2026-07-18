@@ -2,11 +2,10 @@
 // Titan Web — E-commerce storefront & product catalog
 // Main Process (TypeScript, electron-vite)
 // ─────────────────────────────────────────────────────────────────────────────
-import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron';
+import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createLogger, TITAN_VERSION, SERVICE_PORTS } from '@titan/common';
-import { createGrpcChannel, loadProto, callRpc } from '@titan/networking';
 
 const log = createLogger('titan-web:main');
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -37,6 +36,18 @@ function createWindow(): void {
     },
   });
 
+  // Enforce Content Security Policy
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        'Content-Security-Policy': [
+          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.titan-suite.com wss://api.titan-suite.com",
+        ],
+      },
+    });
+  });
+
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
     log.info('Titan Web window shown', { version: TITAN_VERSION, devMode: DEV_MODE });
@@ -64,7 +75,6 @@ function registerIpcHandlers(): void {
       const port = ports[serviceName.toUpperCase()] ?? ports[serviceName];
       if (!port) return { healthy: false, error: 'Unknown service' };
 
-      const channel = createGrpcChannel({ host: 'localhost', port, useTls: false });
       return { healthy: true, port };
     } catch (e) {
       return { healthy: false, error: String(e) };
@@ -83,4 +93,17 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
+});
+
+// Prevent navigation to external URLs
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('will-navigate', (event, url) => {
+    if (!url.startsWith('http://localhost') && !url.startsWith('file://')) {
+      event.preventDefault();
+    }
+  });
+  contents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
 });

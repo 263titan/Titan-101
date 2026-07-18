@@ -85,7 +85,7 @@ struct RenderEngine::Impl {
         const RenderConfig& config
     ) {
         const uint32_t channels = config.channels;
-        const size_t rowBytes = tile.width * channels;
+        const size_t rowBytes = static_cast<size_t>(tile.width) * static_cast<size_t>(channels);
 
         if (outputSize < rowBytes * tile.height) {
             error = "Output buffer too small";
@@ -111,7 +111,7 @@ struct RenderEngine::Impl {
         commandCount = std::min(commandCount, static_cast<uint32_t>(inputSize / 20));
 
         size_t offset = 4;
-        for (uint32_t cmd = 0; cmd < commandCount && offset + 16 <= inputSize; cmd++) {
+        for (uint32_t cmd = 0; cmd < commandCount && offset + 17 <= inputSize; cmd++) {
             uint8_t type = input[offset++];
             float x, y, w, h;
             std::memcpy(&x, input + offset, sizeof(float)); offset += sizeof(float);
@@ -198,10 +198,11 @@ struct RenderEngine::Impl {
     ) {
         for (uint8_t c = 0; c < channels; c++) {
             // Error diffusion buffer (separate per channel)
-            std::vector<float> errorBuf(width * height, 0.0f);
+            size_t numPixels = static_cast<size_t>(width) * static_cast<size_t>(height);
+            std::vector<float> errorBuf(numPixels, 0.0f);
 
             // Load channel data into float buffer
-            for (size_t i = 0; i < width * height; i++) {
+            for (size_t i = 0; i < numPixels; i++) {
                 size_t offset = i * channels + c;
                 errorBuf[i] = (offset < bufferSize) ? static_cast<float>(buffer[offset]) : 0.0f;
             }
@@ -227,7 +228,7 @@ struct RenderEngine::Impl {
             }
 
             // Write back
-            for (size_t i = 0; i < width * height; i++) {
+            for (size_t i = 0; i < numPixels; i++) {
                 size_t offset = i * channels + c;
                 if (offset < bufferSize) {
                     buffer[offset] = fast_clamp(static_cast<int>(errorBuf[i]));
@@ -337,23 +338,39 @@ void RenderEngine::renderTileAsync(
     const RenderConfig& config,
     RenderCallback callback
 ) {
-    // Copy parameters for thread safety
+    // Null verification check
+    if (!inputBuffer || !outputBuffer || inputSize == 0 || outputSize == 0) {
+        if (callback) callback(false, RenderStats{});
+        return;
+    }
+
     auto inputCopy = std::make_shared<std::vector<uint8_t>>(inputBuffer, inputBuffer + inputSize);
     auto outputCopy = std::make_shared<std::vector<uint8_t>>(outputSize, 0);
 
-    std::thread([this, inputCopy, outputCopy, outputSize, tile, config, callback]() {
-        bool ok = renderTile(
+    // Capture engine state metric by value instead of linking 'this'
+    RenderStats currentStatsSnapshot;
+    {
+        std::lock_guard<std::mutex> lock(impl_->statsMutex);
+        currentStatsSnapshot = impl_->stats;
+    }
+
+    std::thread([inputCopy, outputCopy, outputSize, tile, config, outputBuffer, currentStatsSnapshot, callback]() {
+        RenderEngine engine;
+        engine.initialize(GpuBackend::Cpu);
+        bool ok = engine.renderTile(
             inputCopy->data(), inputCopy->size(),
             outputCopy->data(), outputSize,
             tile, config
         );
 
-        // Copy result back to original output buffer
         if (ok && outputCopy->size() <= outputSize) {
+            // Note: The caller must guarantee target memory durability until the callback fires
             std::memcpy(outputBuffer, outputCopy->data(), outputCopy->size());
         }
 
-        callback(ok, impl_->stats);
+        if (callback) {
+            callback(ok, currentStatsSnapshot);
+        }
     }).detach();
 }
 

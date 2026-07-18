@@ -1,6 +1,8 @@
 appId: com.titan-suite.launcher
 productName: Titan Launcher
 copyright: Copyright © 2024 Titan Production Suite
+description: Titan Production Suite — Professional print & cut workflow launcher
+author: 263Titan
 
 directories:
   output: dist/installers
@@ -8,8 +10,9 @@ directories:
 win:
   target:
     - target: nsis
-      arch: [x64]
-  signingHashAlgorithms: [sha256]
+      arch:
+        - x64
+  icon: assets/icon.ico
 
 nsis:
   oneClick: false
@@ -19,7 +22,9 @@ nsis:
 mac:
   target:
     - target: dmg
-      arch: [arm64, x64]
+      arch:
+        - arm64
+        - x64
   hardenedRuntime: true
   entitlements: assets/entitlements.plist
   entitlementsInherit: assets/entitlements.plist
@@ -28,14 +33,17 @@ mac:
 linux:
   target:
     - target: AppImage
-      arch: [x64]
+      arch:
+        - x64
     - target: deb
-      arch: [x64]
+      arch:
+        - x64
   category: Office
 
 protocols:
   name: Titan URL Protocol
-  schemes: [titan]
+  schemes:
+    - titan
 
 publish:
   provider: generic

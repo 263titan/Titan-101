@@ -1,4 +1,4 @@
-import { ipcMain, dialog, shell } from 'electron';
+import { ipcMain, dialog, shell, app } from 'electron';
 import fs from 'fs';
 import path from 'path';
 import { recentFiles } from './state';
@@ -7,9 +7,21 @@ import { recentFiles } from './state';
 // File System & App Info IPC
 // ═══════════════════════════════════════════════════════════════════════════
 
+function isPathAllowed(filePath: string): boolean {
+  const resolved = path.resolve(filePath);
+  const userData = app.getPath('userData');
+  const tempDir = app.getPath('temp');
+  const homeDir = app.getPath('home');
+  const allowedPrefixes = [userData, tempDir, path.join(homeDir, 'Documents'), path.join(homeDir, 'Desktop')];
+  return allowedPrefixes.some(prefix => resolved.startsWith(prefix));
+}
+
 export function registerFileSystemHandlers(): void {
   ipcMain.handle('fs:readFile', async (_event, filePath: string) => {
     try {
+      if (!isPathAllowed(filePath)) {
+        return { ok: false, error: 'Access denied: path not in allowed directories' };
+      }
       const content = fs.readFileSync(filePath, 'utf-8');
       return { ok: true, content };
     } catch (error) {
@@ -19,6 +31,9 @@ export function registerFileSystemHandlers(): void {
 
   ipcMain.handle('fs:writeFile', async (_event, filePath: string, data: string) => {
     try {
+      if (!isPathAllowed(filePath)) {
+        return { ok: false, error: 'Access denied: path not in allowed directories' };
+      }
       const dir = path.dirname(filePath);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
@@ -63,6 +78,10 @@ export function registerAppInfoHandlers(): void {
 
   ipcMain.handle('app:open-external', async (_event, url: string) => {
     try {
+      const parsedUrl = new URL(url);
+      if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+        return { ok: false, error: 'Only https and http URLs allowed' };
+      }
       await shell.openExternal(url);
       return { ok: true };
     } catch (error) {

@@ -140,7 +140,6 @@ export class Logger {
 
   // Create a child logger with additional context always attached
   child(childContext: Record<string, unknown>): Logger {
-    const parent = this;  // eslint-disable-line @typescript-eslint/no-this-alias
     const child = new Logger(this.service, { sinks: [...this.sinks] });
 
     // Override the log method to merge contexts

@@ -321,7 +321,7 @@ export class PrintSpooler extends EventEmitter {
   } {
     let totalQueued = 0;
     let totalActive = 0;
-    let totalCompleted = 0;
+    const totalCompleted = 0;
     let totalFailed = 0;
     let activeDevices = 0;
 

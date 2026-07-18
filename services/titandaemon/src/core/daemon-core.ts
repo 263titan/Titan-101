@@ -14,7 +14,6 @@ import {
   validateImportAuthority,
   validateGeometryAuthority,
   type AuthorityReport,
-  type FullAuthorityResult,
   type FileFormat,
 } from './authority-gate.js';
 

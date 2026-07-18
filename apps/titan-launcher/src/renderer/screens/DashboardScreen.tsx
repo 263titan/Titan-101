@@ -7,7 +7,6 @@ import {
   MessageSquare, RefreshCw,
 } from 'lucide-react';
 import { useLauncherStore } from '../store/launcher-store.js';
-import type { TitanApp } from '../../shared/types.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DashboardScreen — Command Center layout
@@ -43,7 +42,7 @@ const VERSION = 'v0.1.1';
 export function DashboardScreen() {
   const {
     auth, logout, systemInfo, loadSystemInfo,
-    apps, selectedAppId, selectApp, launchApp,
+    apps, selectApp, launchApp,
     launchingAppId, runningApps,
     notifications, dismissNotification,
   } = useLauncherStore();

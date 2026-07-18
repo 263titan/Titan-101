@@ -2,6 +2,8 @@
   "name": "@titan/launcher",
   "version": "0.1.0",
   "private": true,
+  "description": "Titan Production Suite — Professional print & cut workflow launcher",
+  "author": "263Titan",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",

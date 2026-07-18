@@ -5,7 +5,7 @@
 // fallback for environments without the native module.
 // ─────────────────────────────────────────────────────────────────────────────
 import { EventEmitter } from 'events';
-import { createLogger, now } from '@titan/common';
+import { createLogger } from '@titan/common';
 
 const log = createLogger('titandaemon:kernel');
 
@@ -403,7 +403,7 @@ export class KernelBridge extends EventEmitter {
   async init(): Promise<void> {
     try {
       // Try loading native module
-      const _bridge = require('@titan/engine-bridge');
+      require('@titan/engine-bridge');
       this.nativeAvailable = true;
       log.info('Native titankernel loaded via N-API bridge');
     } catch {

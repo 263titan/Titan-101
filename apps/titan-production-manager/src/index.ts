@@ -24,10 +24,7 @@ import {
   type JobAsset,
   type Device,
   type DeviceState,
-  type DeviceStatus,
-  type DeviceType,
-  type DeviceProtocol,
-  type DeviceCapabilities,
+
   type InkLevel,
   type Substrate,
   type PaginatedResponse,
@@ -94,7 +91,7 @@ function daysAgo(days: number): string {
   return d.toISOString();
 }
 
-function hoursAgo(hours: number): string {
+function _hoursAgo(hours: number): string {
   const d = new Date();
   d.setHours(d.getHours() - hours);
   return d.toISOString();
