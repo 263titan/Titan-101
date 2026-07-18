@@ -1,0 +1,27 @@
+//! Titan Adaptive Halftoning and RIP Pipeline Engine
+//!
+//! `titan-rip` is the rasterization brain of the Titan Production Suite.
+//! It sits between the color-management module and the final spooler,
+//! converting continuous-tone CMYK data into binary dot masks while
+//! actively routing around hardware defects (dead/deflected nozzles).
+//!
+//! # Architecture
+//!
+//! ```text
+//! Contone CMYK → Linearization LUT → Adaptive Halftoner → Pass Mask → Spooler
+//!                      ↑                     ↑
+//!              Spectrophotometer      Printhead Health Map
+//! ```
+
+pub mod halftone;
+pub mod pipeline;
+pub mod simulator;
+
+/// Engine version
+pub const VERSION: &str = "0.1.0";
+
+/// Returns the engine version string.
+#[must_use]
+pub fn version() -> &'static str {
+    VERSION
+}

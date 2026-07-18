@@ -19,17 +19,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'yarn'
+          node-version: '22'
+          cache: 'pnpm'
 
-      - run: yarn install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
 
       - name: Build DeviceSync + TruePath
         run: |
-          yarn nx build devicesync
-          yarn nx build truepath
+          pnpm nx build devicesync
+          pnpm nx build truepath
           cargo build --release --workspace -p truepath-engine
         working-directory: ${{ github.workspace }}
 
@@ -38,7 +42,7 @@ jobs:
           TITAN_LAB: 'true'
           TITAN_LAB_HOST: ${{ vars.TITAN_LAB_HOST }}
           TITAN_DEVICE_FILTER: ${{ inputs.device }}
-        run: yarn nx run tests-hardware:test
+        run: pnpm nx run tests-hardware:test
 
       - name: Upload test results
         if: always()

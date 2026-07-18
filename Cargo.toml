@@ -9,6 +9,7 @@ members = [
   "engines/plotvision-engine",
   "engines/nest-engine",
   "engines/titan-engine-bridge",
+  "engines/titan-rip",
   "engines/titankernel",
   "engines/colorvision-server",
 ]

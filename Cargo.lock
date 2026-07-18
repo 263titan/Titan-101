@@ -1312,11 +1312,22 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
+ "titan-rip",
  "titanboolean",
  "titancolor",
  "titangeometry",
  "titanoffset",
  "truepath-engine",
+]
+
+[[package]]
+name = "titan-rip"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "proptest",
+ "rayon",
+ "serde",
 ]
 
 [[package]]

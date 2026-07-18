@@ -23,6 +23,7 @@ truepath-engine = { path = "../truepath-engine" }
 plotvision-engine = { path = "../plotvision-engine" }
 titancolor = { path = "../titancolor" }
 nest-engine = { path = "../nest-engine" }
+titan-rip = { path = "../titan-rip" }
 
 [build-dependencies]
 napi-build = "2"

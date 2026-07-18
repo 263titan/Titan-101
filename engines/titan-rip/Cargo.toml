@@ -1,0 +1,26 @@
+[package]
+name = "titan-rip"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Titan adaptive halftoning and RIP raster pipeline engine"
+license.workspace = true
+
+[lib]
+name = "titan_rip"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde.workspace = true
+rayon.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+criterion.workspace = true
+
+[[bench]]
+name = "halftone_bench"
+harness = false
+
+[lints]
+workspace = true

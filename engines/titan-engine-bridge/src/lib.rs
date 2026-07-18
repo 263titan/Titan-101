@@ -558,6 +558,7 @@ pub fn engine_versions() -> serde_json::Value {
         "truepath": truepath_engine::version(),
         "plotvision": plotvision_engine::version(),
         "color": titancolor::version(),
+        "rip": titan_rip::version(),
     })
 }
 
@@ -1277,4 +1278,197 @@ pub fn minkowski_sum(
     let result = nest_engine::minkowski_sum(&pa, &pb);
     let verts: Vec<Vec<f64>> = result.verts.iter().map(|v| vec![v.x, v.y]).collect();
     serde_json::json!({ "vertices": verts })
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Adaptive Halftoning Engine Bindings
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Version of the RIP engine
+#[napi]
+pub fn rip_version() -> String {
+    titan_rip::version().to_string()
+}
+
+/// Process a single-channel contone buffer through adaptive halftoning.
+/// Dead nozzles get infinite threshold; error is redistributed to adjacent
+/// healthy nozzles via Floyd-Steinberg diffusion.
+///
+/// `dead_nozzles` is a flat array of [nozzle_index, severity, ...] pairs.
+#[napi]
+pub fn adaptive_halftone(
+    contone_buffer: Vec<u8>,
+    width: u32,
+    height: u32,
+    nozzle_count: u32,
+    dead_nozzles: Vec<f64>,
+    passes: u32,
+) -> Vec<u8> {
+    let mut head = titan_rip::halftone::PrintheadState::new(nozzle_count, 21.0);
+    let mut i = 0;
+    while i + 1 < dead_nozzles.len() {
+        let nozzle = dead_nozzles[i] as u32;
+        let severity = dead_nozzles[i + 1] as f32;
+        head.mark_defective(nozzle, severity);
+        i += 2;
+    }
+
+    let toner = titan_rip::halftone::AdaptiveHalftoner::new(
+        head,
+        titan_rip::halftone::HalftoneConfig::default(),
+        passes,
+    );
+
+    toner.process_smart_mask(&contone_buffer, width, height)
+}
+
+/// Process CMYK contone buffer through adaptive halftoning (all 4 channels).
+/// Returns the halftoned CMYK output buffer.
+#[napi]
+pub fn adaptive_halftone_cmyk(
+    cmyk_buffer: Vec<u8>,
+    width: u32,
+    height: u32,
+    nozzle_count: u32,
+    dead_nozzles: Vec<f64>,
+    passes: u32,
+) -> Vec<u8> {
+    let mut head = titan_rip::halftone::PrintheadState::new(nozzle_count, 21.0);
+    let mut i = 0;
+    while i + 1 < dead_nozzles.len() {
+        let nozzle = dead_nozzles[i] as u32;
+        let severity = dead_nozzles[i + 1] as f32;
+        head.mark_defective(nozzle, severity);
+        i += 2;
+    }
+
+    let toner = titan_rip::halftone::AdaptiveHalftoner::new(
+        head,
+        titan_rip::halftone::HalftoneConfig::default(),
+        passes,
+    );
+
+    toner.process_cmyk(&cmyk_buffer, width, height)
+}
+
+/// Run a full simulation comparing static vs adaptive halftoning.
+/// Returns JSON with per-scanline density profiles, banding index,
+/// MAE, PSNR, and improvement ratios.
+#[napi]
+pub fn simulate_halftone_comparison(
+    width: u32,
+    height: u32,
+    fill_level: u32,
+    nozzle_count: u32,
+    dead_nozzles: Vec<f64>,
+    passes: u32,
+    gradient: String,
+) -> serde_json::Value {
+    let mut head = titan_rip::halftone::PrintheadState::new(nozzle_count, 21.0);
+    let mut i = 0;
+    while i + 1 < dead_nozzles.len() {
+        let nozzle = dead_nozzles[i] as u32;
+        let severity = dead_nozzles[i + 1] as f32;
+        head.mark_defective(nozzle, severity);
+        i += 2;
+    }
+
+    let grad = match gradient.as_str() {
+        "linear_h" => titan_rip::simulator::GradientType::LinearHorizontal,
+        "linear_v" => titan_rip::simulator::GradientType::LinearVertical,
+        "radial" => titan_rip::simulator::GradientType::Radial,
+        "ramp" => titan_rip::simulator::GradientType::Ramp,
+        _ => titan_rip::simulator::GradientType::Solid,
+    };
+
+    let config = titan_rip::simulator::SimulationConfig {
+        width,
+        height,
+        fill_level: fill_level as u8,
+        gradient: grad,
+    };
+
+    let cmp = titan_rip::simulator::compare(&head, &config, passes);
+
+    serde_json::json!({
+        "summary": cmp.summary,
+        "static": {
+            "bandingIndex": cmp.static_result.banding_index,
+            "mae": cmp.static_result.mae,
+            "psnr": cmp.static_result.psnr,
+            "coveragePct": cmp.static_result.coverage_pct,
+            "dotCount": cmp.static_result.dot_count,
+        },
+        "adaptive": {
+            "bandingIndex": cmp.adaptive_result.banding_index,
+            "mae": cmp.adaptive_result.mae,
+            "psnr": cmp.adaptive_result.psnr,
+            "coveragePct": cmp.adaptive_result.coverage_pct,
+            "dotCount": cmp.adaptive_result.dot_count,
+        },
+        "improvement": {
+            "banding": cmp.banding_improvement,
+            "mae": cmp.mae_improvement,
+            "psnr": cmp.psnr_improvement,
+        },
+    })
+}
+
+/// Diagnose nozzle health from a scanned print buffer.
+/// Returns a list of defective nozzle reports with severity and recommendations.
+#[napi]
+pub fn diagnose_nozzles(
+    scan_buffer: Vec<u8>,
+    width: u32,
+    height: u32,
+    nozzle_count: u32,
+    pass: u32,
+) -> serde_json::Value {
+    let head = titan_rip::halftone::PrintheadState::new(nozzle_count, 21.0);
+    let toner = titan_rip::halftone::AdaptiveHalftoner::new(
+        head,
+        titan_rip::halftone::HalftoneConfig::default(),
+        pass,
+    );
+
+    let reports = toner.diagnose_nozzles(&scan_buffer, width, height, pass);
+    let json_reports: Vec<serde_json::Value> = reports
+        .into_iter()
+        .map(|r| {
+            serde_json::json!({
+                "nozzleIndex": r.nozzle_index,
+                "severity": r.severity,
+                "missRate": r.miss_rate,
+                "recommendation": format!("{:?}", r.recommendation),
+            })
+        })
+        .collect();
+
+    serde_json::json!({
+        "defectiveNozzles": json_reports,
+        "count": json_reports.len(),
+    })
+}
+
+/// Get health statistics for a printhead.
+#[napi]
+pub fn printhead_health(
+    nozzle_count: u32,
+    dead_nozzles: Vec<f64>,
+) -> serde_json::Value {
+    let mut head = titan_rip::halftone::PrintheadState::new(nozzle_count, 21.0);
+    let mut i = 0;
+    while i + 1 < dead_nozzles.len() {
+        let nozzle = dead_nozzles[i] as u32;
+        let severity = dead_nozzles[i + 1] as f32;
+        head.mark_defective(nozzle, severity);
+        i += 2;
+    }
+
+    serde_json::json!({
+        "nozzleCount": head.nozzle_count,
+        "deadCount": head.dead_count(),
+        "deflectedCount": head.deflected_count(),
+        "healthPct": (head.health_pct() * 100.0).round() / 100.0,
+    })
 }
