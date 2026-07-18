@@ -1,8 +1,6 @@
 appId: com.titan-suite.launcher
 productName: Titan Launcher
 copyright: Copyright © 2024 Titan Production Suite
-description: Titan Production Suite — Professional print & cut workflow launcher
-author: 263Titan
 
 directories:
   output: dist/installers
