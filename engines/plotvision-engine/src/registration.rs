@@ -1,13 +1,13 @@
 //! Multi-sensor alignment pipeline solving for 2D affine transformations.
 
-use crate::hal::{SensorTelemetry, OwnedSensorTelemetry, BoundedTelemetryQueue, FramePayload};
+use crate::hal::{BoundedTelemetryQueue, FramePayload, OwnedSensorTelemetry, SensorTelemetry};
 use crate::mark_profiles::{MarkProfileType, TargetGeometry};
-use crate::types::{Point, HomographyMatrix};
-use std::sync::{Arc, Mutex};
+use crate::types::{HomographyMatrix, Point};
+use nalgebra::{Matrix3, SMatrix, Vector3};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
-use nalgebra::{Matrix3, SMatrix, Vector3};
 
 /// Complete 2D Affine Matrix mapping designed print points to corrected hardware points.
 ///
@@ -228,7 +228,7 @@ impl ThreadedRegistrationPipeline {
     ) -> Self {
         let mut pipeline = RegistrationPipeline::new(profile, specs);
         pipeline.nominal_targets = nominal_targets;
-        
+
         let pipeline = Arc::new(Mutex::new(pipeline));
         let queue = Arc::new(BoundedTelemetryQueue::new(queue_capacity));
         let shutdown = Arc::new(AtomicBool::new(false));
@@ -243,9 +243,8 @@ impl ThreadedRegistrationPipeline {
                 if let Some(owned_telemetry) = queue_clone.pop_timeout(Duration::from_millis(50)) {
                     let mut pipeline = pipeline_clone.lock().unwrap();
                     let accepted = match owned_telemetry {
-                        OwnedSensorTelemetry::Laser(reading) => {
-                            pipeline.process_telemetry_packet(SensorTelemetry::Laser(reading), nominal_idx)
-                        }
+                        OwnedSensorTelemetry::Laser(reading) => pipeline
+                            .process_telemetry_packet(SensorTelemetry::Laser(reading), nominal_idx),
                         OwnedSensorTelemetry::VisualFrame(ref frame) => {
                             let ref_telemetry = SensorTelemetry::VisualFrame(FramePayload {
                                 width: frame.width,
@@ -274,7 +273,10 @@ impl ThreadedRegistrationPipeline {
     /// Submits a telemetry packet to the processing queue.
     /// This method is non-blocking and safe to call from time-critical paths.
     /// Returns Err if the queue is full (applying backpressure).
-    pub fn submit_telemetry(&self, telemetry: OwnedSensorTelemetry) -> Result<(), OwnedSensorTelemetry> {
+    pub fn submit_telemetry(
+        &self,
+        telemetry: OwnedSensorTelemetry,
+    ) -> Result<(), OwnedSensorTelemetry> {
         self.queue.try_push(telemetry)
     }
 
@@ -286,7 +288,10 @@ impl ThreadedRegistrationPipeline {
     /// Returns the solved affine transform if we have enough measurements.
     pub fn get_transform(&self) -> Option<AffineTransform2D> {
         let pipeline = self.pipeline.lock().unwrap();
-        AffineTransform2D::solve_least_squares(&pipeline.nominal_targets, &pipeline.resolved_measurements)
+        AffineTransform2D::solve_least_squares(
+            &pipeline.nominal_targets,
+            &pipeline.resolved_measurements,
+        )
     }
 
     /// Returns the solved homography transform if we have at least 4 measurements.
@@ -322,7 +327,10 @@ pub struct RegistrationSolver;
 impl RegistrationSolver {
     /// Computes a scale-invariant 3x3 Homography matrix from 4 matching point pairs
     /// using the Direct Linear Transformation (DLT) algorithm.
-    pub fn compute_homography(nominal: &[Point2D; 4], physical: &[Point2D; 4]) -> Option<HomographyMatrix> {
+    pub fn compute_homography(
+        nominal: &[Point2D; 4],
+        physical: &[Point2D; 4],
+    ) -> Option<HomographyMatrix> {
         // Construct a 9x9 matrix on the stack (8 constraint rows + 1 zero-padded row).
         // nalgebra's thin SVD of an 8x9 matrix only materializes 8 right singular vectors
         // (V^T shape = 8x9), so v_t.row(8) would be out of bounds. Padding to 9x9 forces
@@ -352,20 +360,16 @@ impl RegistrationSolver {
             a[(row2, 8)] = p.y;
         }
 
-        // Compute Singular Value Decomposition (SVD). 
+        // Compute Singular Value Decomposition (SVD).
         // nalgebra automatically sorts singular values in descending order.
         let svd = a.svd(true, true);
         let v_t = svd.v_t?;
-        
+
         // The right-singular vector corresponding to the lowest singular value is the null-space solution
         let h = v_t.row(8);
-        
+
         Some(HomographyMatrix {
-            matrix: [
-                h[0], h[1], h[2],
-                h[3], h[4], h[5],
-                h[6], h[7], h[8],
-            ],
+            matrix: [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8]],
         })
     }
 
@@ -373,12 +377,18 @@ impl RegistrationSolver {
     pub fn transform_coordinate(matrix: &HomographyMatrix, target: Point2D) -> Option<Point2D> {
         let input = Vector3::new(target.x, target.y, 1.0);
         let h_matrix = Matrix3::new(
-            matrix.matrix[0], matrix.matrix[1], matrix.matrix[2],
-            matrix.matrix[3], matrix.matrix[4], matrix.matrix[5],
-            matrix.matrix[6], matrix.matrix[7], matrix.matrix[8],
+            matrix.matrix[0],
+            matrix.matrix[1],
+            matrix.matrix[2],
+            matrix.matrix[3],
+            matrix.matrix[4],
+            matrix.matrix[5],
+            matrix.matrix[6],
+            matrix.matrix[7],
+            matrix.matrix[8],
         );
         let output = h_matrix * input;
-        
+
         // Trap division by zero scenarios for highly degraded matrices
         if output.z.abs() < 1e-10 {
             return None;
@@ -581,13 +591,37 @@ mod tests {
         );
 
         // Submit measurements
-        let r1 = LaserReading { physical_x: 0.0, physical_y: 0.0, intensity: 0.1 };
-        let r2 = LaserReading { physical_x: 100.0, physical_y: 0.0, intensity: 0.1 };
-        let r3 = LaserReading { physical_x: 100.0, physical_y: 100.0, intensity: 0.1 };
+        let r1 = LaserReading {
+            physical_x: 0.0,
+            physical_y: 0.0,
+            intensity: 0.1,
+        };
+        let r2 = LaserReading {
+            physical_x: 100.0,
+            physical_y: 0.0,
+            intensity: 0.1,
+        };
+        let r3 = LaserReading {
+            physical_x: 100.0,
+            physical_y: 100.0,
+            intensity: 0.1,
+        };
 
-        assert!(pipeline.submit_telemetry(OwnedSensorTelemetry::Laser(r1)).is_ok());
-        assert!(pipeline.submit_telemetry(OwnedSensorTelemetry::Laser(r2)).is_ok());
-        assert!(pipeline.submit_telemetry(OwnedSensorTelemetry::Laser(r3)).is_ok());
+        assert!(
+            pipeline
+                .submit_telemetry(OwnedSensorTelemetry::Laser(r1))
+                .is_ok()
+        );
+        assert!(
+            pipeline
+                .submit_telemetry(OwnedSensorTelemetry::Laser(r2))
+                .is_ok()
+        );
+        assert!(
+            pipeline
+                .submit_telemetry(OwnedSensorTelemetry::Laser(r3))
+                .is_ok()
+        );
 
         // Wait for processing to complete in background thread
         let mut attempts = 0;
@@ -616,7 +650,7 @@ mod tests {
 
         let mat = RegistrationSolver::compute_homography(&nominal, &physical)
             .expect("SVD calculation failed on identity array");
-            
+
         let target = Point2D { x: 50.0, y: 50.0 };
         let mapped = RegistrationSolver::transform_coordinate(&mat, target).unwrap();
 

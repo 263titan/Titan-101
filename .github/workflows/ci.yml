@@ -65,8 +65,11 @@ jobs:
           fetch-depth: 0
       - id: affected
         run: |
-          echo "ts=$(pnpm nx affected:apps --base=${{ github.event.pull_request.base.sha || github.event.before }} --plain | tr '\n' ',')" >> $GITHUB_OUTPUT
-          echo "rust=$(pnpm nx affected --target=build --base=${{ github.event.pull_request.base.sha || github.event.before }} --plain | grep -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor)' | tr '\n' ',')" >> $GITHUB_OUTPUT
+          AFFECTED=$(pnpm nx show projects --affected --base=${{ github.event.pull_request.base.sha || github.event.before }} 2>/dev/null || echo "")
+          TS_PROJS=$(echo "$AFFECTED" | grep -v -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor)' | tr '\n' ',' | sed 's/,$//' || true)
+          RUST_PROJS=$(echo "$AFFECTED" | grep -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor)' | tr '\n' ',' | sed 's/,$//' || true)
+          echo "ts=$TS_PROJS" >> $GITHUB_OUTPUT
+          echo "rust=$RUST_PROJS" >> $GITHUB_OUTPUT
 
   # ── TypeScript Build ──────────────────────────────────────────────────────
   build-ts:

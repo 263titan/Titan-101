@@ -233,12 +233,14 @@ impl<'a> From<SensorTelemetry<'a>> for OwnedSensorTelemetry {
     fn from(telemetry: SensorTelemetry<'a>) -> Self {
         match telemetry {
             SensorTelemetry::Laser(r) => OwnedSensorTelemetry::Laser(r),
-            SensorTelemetry::VisualFrame(f) => OwnedSensorTelemetry::VisualFrame(OwnedFramePayload {
-                width: f.width,
-                height: f.height,
-                pixels: f.pixels.to_vec(),
-                optics: f.optics,
-            }),
+            SensorTelemetry::VisualFrame(f) => {
+                OwnedSensorTelemetry::VisualFrame(OwnedFramePayload {
+                    width: f.width,
+                    height: f.height,
+                    pixels: f.pixels.to_vec(),
+                    optics: f.optics,
+                })
+            }
         }
     }
 }
@@ -681,7 +683,10 @@ mod tests {
         assert!(buf.try_push((5.0, 6.0)).is_err()); // Full
 
         assert_eq!(buf.pop(), (1.0, 2.0));
-        assert_eq!(buf.pop_timeout(Duration::from_millis(10)).unwrap(), (3.0, 4.0));
+        assert_eq!(
+            buf.pop_timeout(Duration::from_millis(10)).unwrap(),
+            (3.0, 4.0)
+        );
         assert!(buf.try_pop().is_none()); // Empty
     }
 }

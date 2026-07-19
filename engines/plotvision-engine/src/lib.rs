@@ -24,19 +24,21 @@ pub use homography::{
     apply_affine, apply_homography, compute_affine, compute_homography, reprojection_error,
 };
 pub use inline_camera::*;
+pub use interface::{
+    CameraFrame, DetectionStats, PixelFormat, RegistrationMarkProcessor, ToolpathOffset,
+    VisionError, VisionProcessor,
+};
 pub use mark_profiles::{DetectedFeature, MarkProfileType, TargetGeometry};
 pub use pipeline::{
     BarcodeData, CommandType, CutJob, CutJobMetadata, CutPath, ExecutionChainManager,
     MarginBarcodeDecoder, RegistrationResult, ToolpathCommand, generate_toolpath,
     interpolate_continuous_transform,
 };
-pub use registration::{AffineTransform2D, RegistrationPipeline, RegistrationSolver, ThreadedRegistrationPipeline};
 pub use registration::Point2D;
-pub use types::*;
-pub use interface::{
-    CameraFrame, PixelFormat, VisionProcessor, RegistrationMarkProcessor,
-    DetectionStats, ToolpathOffset, VisionError,
+pub use registration::{
+    AffineTransform2D, RegistrationPipeline, RegistrationSolver, ThreadedRegistrationPipeline,
 };
+pub use types::*;
 
 pub const fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")

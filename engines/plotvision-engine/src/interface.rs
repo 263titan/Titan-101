@@ -246,14 +246,13 @@ impl RegistrationMarkProcessor {
         // Build fixed-size arrays for the solver from the first 4 pairs.
         let mut nominal_arr = [Point2D { x: 0.0, y: 0.0 }; 4];
         let mut physical_arr = [Point2D { x: 0.0, y: 0.0 }; 4];
-        for i in 0..4 {
-            nominal_arr[i] = self.nominal_points[i];
-            physical_arr[i] = self.resolved_points[i];
-        }
+        nominal_arr.copy_from_slice(&self.nominal_points[..4]);
+        physical_arr.copy_from_slice(&self.resolved_points[..4]);
 
-        self.homography =
-            Some(RegistrationSolver::compute_homography(&nominal_arr, &physical_arr)
-                .ok_or(VisionError::DegenerateGeometry)?);
+        self.homography = Some(
+            RegistrationSolver::compute_homography(&nominal_arr, &physical_arr)
+                .ok_or(VisionError::DegenerateGeometry)?,
+        );
 
         Ok(())
     }
@@ -400,10 +399,7 @@ fn score_blob_for_mark_type(
                 for r in (inner as u32)..=(outer as u32) {
                     let px = (center.x + r as f64 * angle.cos()).round() as i32;
                     let py = (center.y + r as f64 * angle.sin()).round() as i32;
-                    if px >= 0
-                        && py >= 0
-                        && (px as u32) < image.width
-                        && (py as u32) < image.height
+                    if px >= 0 && py >= 0 && (px as u32) < image.width && (py as u32) < image.height
                     {
                         total += 1;
                         if image.get(px as u32, py as u32) < 128 {
@@ -448,10 +444,7 @@ fn score_blob_for_mark_type(
                 for &(dx, dy) in &[(1i32, 1i32), (1, -1), (-1, 1), (-1, -1)] {
                     let px = cx + dx * d;
                     let py = cy + dy * d;
-                    if px >= 0
-                        && py >= 0
-                        && (px as u32) < image.width
-                        && (py as u32) < image.height
+                    if px >= 0 && py >= 0 && (px as u32) < image.width && (py as u32) < image.height
                     {
                         off_axis_total += 1;
                         if image.get(px as u32, py as u32) < 128 {
@@ -481,10 +474,7 @@ fn score_blob_for_mark_type(
                 for frac in (0..=20u32).map(|i| i as f64 / 20.0) {
                     let px = (center.x + r * frac * dx).round() as i32;
                     let py = (center.y + r * frac * dy).round() as i32;
-                    if px >= 0
-                        && py >= 0
-                        && (px as u32) < image.width
-                        && (py as u32) < image.height
+                    if px >= 0 && py >= 0 && (px as u32) < image.width && (py as u32) < image.height
                     {
                         total += 1;
                         if image.get(px as u32, py as u32) < 128 {
@@ -510,10 +500,7 @@ fn score_blob_for_mark_type(
                     let frac = d as f64 / radius;
                     let px = (center.x + radius * frac * angle.cos()).round() as i32;
                     let py = (center.y + radius * frac * angle.sin()).round() as i32;
-                    if px >= 0
-                        && py >= 0
-                        && (px as u32) < image.width
-                        && (py as u32) < image.height
+                    if px >= 0 && py >= 0 && (px as u32) < image.width && (py as u32) < image.height
                     {
                         arm_total += 1;
                         if image.get(px as u32, py as u32) < 128 {
@@ -617,8 +604,7 @@ mod tests {
         };
 
         let nominals = vec![Point2D { x: 20.0, y: 20.0 }];
-        let mut processor =
-            RegistrationMarkProcessor::new(nominals, MarkType::Cross, 0.1);
+        let mut processor = RegistrationMarkProcessor::new(nominals, MarkType::Cross, 0.1);
 
         let result = processor.process_frame(&frame);
         assert!(result.is_ok());
@@ -634,19 +620,15 @@ mod tests {
             buffer: &pixels,
             format: PixelFormat::Gray8,
         };
-        let mut processor =
-            RegistrationMarkProcessor::new(vec![], MarkType::Cross, 0.5);
+        let mut processor = RegistrationMarkProcessor::new(vec![], MarkType::Cross, 0.5);
         let err = processor.process_frame(&frame).unwrap_err();
         assert!(matches!(err, VisionError::InvalidBufferSize { .. }));
     }
 
     #[test]
     fn get_toolpath_offsets_none_before_4_marks() {
-        let processor = RegistrationMarkProcessor::new(
-            vec![Point2D { x: 0.0, y: 0.0 }],
-            MarkType::Cross,
-            0.5,
-        );
+        let processor =
+            RegistrationMarkProcessor::new(vec![Point2D { x: 0.0, y: 0.0 }], MarkType::Cross, 0.5);
         assert!(processor.get_toolpath_offsets().is_none());
     }
 
@@ -690,7 +672,10 @@ mod tests {
 
     #[test]
     fn vision_error_display_messages() {
-        let e1 = VisionError::InvalidBufferSize { expected: 100, actual: 50 };
+        let e1 = VisionError::InvalidBufferSize {
+            expected: 100,
+            actual: 50,
+        };
         assert!(e1.to_string().contains("50"));
         let e2 = VisionError::InsufficientMarks(3);
         assert!(e2.to_string().contains('3'));

@@ -3,15 +3,13 @@
 // Titan Engine Bridge — N-API Bindings
 // Exposes Rust engine functions to Node.js / TypeScript via napi-rs.
 // ─────────────────────────────────────────────────────────────────────────────
-use napi_derive::napi;
 use napi::bindgen_prelude::Buffer;
+use napi_derive::napi;
+use plotvision_engine::core as pv_core;
+use plotvision_engine::{MarkType, Point2D, VisionProcessor as _};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::sync::Mutex;
-use plotvision_engine::{
-    VisionProcessor as _, MarkType, Point2D,
-};
-use plotvision_engine::core as pv_core;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Common types
@@ -1618,7 +1616,6 @@ pub fn printhead_health(nozzle_count: u32, dead_nozzles: Vec<f64>) -> serde_json
 // NativeVisionEngine — Stateful N-API class binding for the vision pipeline
 // ═══════════════════════════════════════════════════════════════════════════════
 
-
 /// A nominal (design-space) registration mark coordinate passed from JavaScript.
 #[derive(Clone)]
 #[napi(object)]
@@ -1664,10 +1661,10 @@ impl NativeVisionEngine {
         confidence_threshold: f64,
     ) -> Self {
         let mark_type = match mark_type_str.to_lowercase().as_str() {
-            "circle"   => MarkType::Circle,
+            "circle" => MarkType::Circle,
             "triangle" => MarkType::Triangle,
-            "diamond"  => MarkType::Diamond,
-            _          => MarkType::Cross,
+            "diamond" => MarkType::Diamond,
+            _ => MarkType::Cross,
         };
 
         let nominals: Vec<Point2D> = nominal_points
@@ -1695,12 +1692,14 @@ impl NativeVisionEngine {
         format_str: String,
     ) -> napi::Result<JsDetectionStats> {
         let format = match format_str.to_uppercase().as_str() {
-            "GRAY8"  => plotvision_engine::PixelFormat::Gray8,
+            "GRAY8" => plotvision_engine::PixelFormat::Gray8,
             "YUV420" => plotvision_engine::PixelFormat::Yuv420,
             other => {
                 return Err(napi::Error::new(
                     napi::Status::InvalidArg,
-                    format!("Unsupported pixel format \"{other}\". Expected \"GRAY8\" or \"YUV420\"."),
+                    format!(
+                        "Unsupported pixel format \"{other}\". Expected \"GRAY8\" or \"YUV420\"."
+                    ),
                 ));
             }
         };
@@ -1722,7 +1721,7 @@ impl NativeVisionEngine {
             .process_frame(&frame)
             .map(|stats| JsDetectionStats {
                 marks_detected: u32::from(stats.marks_detected),
-                confidence:     f64::from(stats.confidence),
+                confidence: f64::from(stats.confidence),
             })
             .map_err(|e| {
                 napi::Error::new(
@@ -1740,8 +1739,8 @@ impl NativeVisionEngine {
         })?;
 
         Ok(processor.get_toolpath_offsets().map(|o| JsToolpathOffset {
-            dx:           o.dx,
-            dy:           o.dy,
+            dx: o.dx,
+            dy: o.dy,
             rotation_rad: o.rotation_rad,
         }))
     }
