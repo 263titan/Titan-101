@@ -1609,3 +1609,117 @@ pub fn printhead_health(nozzle_count: u32, dead_nozzles: Vec<f64>) -> serde_json
         "healthPct": (head.health_pct() * 100.0).round() / 100.0,
     })
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PlotVision Engine — Zero-Copy Frame Processing
+// ═══════════════════════════════════════════════════════════════════════════════
+
+use napi::bindgen_prelude::Buffer;
+use plotvision_engine::core as pv_core;
+use plotvision_engine::registration::Point2D;
+use plotvision_engine::types::MarkType;
+
+#[napi(object)]
+pub struct JsRoiCoordinates {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+#[napi(object)]
+pub struct JsDetectedMark {
+    pub id: u32,
+    pub x: f64,
+    pub y: f64,
+    pub confidence: f64,
+}
+
+#[napi(object)]
+pub struct JsToolpathOffset {
+    pub dx: f64,
+    pub dy: f64,
+    pub rotation_rad: f64,
+}
+
+#[napi(object)]
+pub struct JsFrameResult {
+    pub homography_matrix: Vec<f64>,
+    pub detected_marks: Vec<JsDetectedMark>,
+    pub toolpath_offset: Option<JsToolpathOffset>,
+    pub roi_coordinates: JsRoiCoordinates,
+    pub total_marks_resolved: u32,
+    pub is_aligned: bool,
+}
+
+/// Parse a mark type string into the Rust enum.
+fn parse_mark_type(s: &str) -> Result<MarkType, napi::Error> {
+    match s.to_lowercase().as_str() {
+        "cross" => Ok(MarkType::Cross),
+        "circle" => Ok(MarkType::Circle),
+        "diamond" => Ok(MarkType::Diamond),
+        "triangle" => Ok(MarkType::Triangle),
+        _ => Err(napi::Error::from_reason(format!(
+            "unknown mark type: '{s}'. Expected: cross, circle, diamond, triangle"
+        ))),
+    }
+}
+
+/// Process a single camera frame through the PlotVision registration pipeline.
+///
+/// **Zero-copy**: `frame_data` is a `Buffer` or `Uint8Array` from Node.js.
+/// napi-rs passes the underlying memory pointer directly to Rust as `&[u8]`
+/// without copying.
+///
+/// Returns geometric metadata: homography matrix, detected marks, toolpath
+/// correction offset, and region of interest.
+#[napi]
+pub fn process_frame(
+    frame_data: Buffer, // Owned reference — V8 will not GC during execution
+    width: u32,
+    height: u32,
+    nominal_marks: Vec<JsPoint>,
+    mark_type: String,
+    confidence_threshold: f64,
+) -> Result<JsFrameResult, napi::Error> {
+    let config = pv_core::ProcessConfig {
+        nominal_marks: nominal_marks
+            .into_iter()
+            .map(|p| Point2D { x: p.x, y: p.y })
+            .collect(),
+        mark_type: parse_mark_type(&mark_type)?,
+        confidence_threshold,
+        width,
+        height,
+    };
+
+    let result = pv_core::process_frame(&frame_data, &config)
+        .map_err(|e| napi::Error::from_reason(e.to_string()))?;
+
+    Ok(JsFrameResult {
+        homography_matrix: result.homography,
+        detected_marks: result
+            .marks
+            .into_iter()
+            .map(|m| JsDetectedMark {
+                id: m.id,
+                x: m.x,
+                y: m.y,
+                confidence: m.confidence as f64,
+            })
+            .collect(),
+        toolpath_offset: result.offset.map(|o| JsToolpathOffset {
+            dx: o.dx,
+            dy: o.dy,
+            rotation_rad: o.rotation_rad,
+        }),
+        roi_coordinates: JsRoiCoordinates {
+            x: result.roi.x,
+            y: result.roi.y,
+            width: result.roi.width,
+            height: result.roi.height,
+        },
+        total_marks_resolved: result.total_marks_resolved,
+        is_aligned: result.is_aligned,
+    })
+}
