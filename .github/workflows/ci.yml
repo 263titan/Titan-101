@@ -43,13 +43,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Cache Nx
-        uses: actions/cache@v4
-        with:
-          path: .nx/cache
-          key: nx-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ github.sha }}
-          restore-keys: |
-            nx-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}-
+
 
   # ── Detect Affected ───────────────────────────────────────────────────────
   affected:
@@ -88,6 +82,15 @@ jobs:
           node-version: '22'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      - name: Cache Nx
+        uses: actions/cache@v4
+        with:
+          path: .nx/cache
+          key: nx-${{ runner.os }}-build-ts-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            nx-${{ runner.os }}-build-ts-${{ hashFiles('**/pnpm-lock.yaml') }}-
+            nx-${{ runner.os }}-build-ts-
+            nx-${{ runner.os }}-
       - run: pnpm nx affected --target=build --base=${{ github.event.pull_request.base.sha || github.event.before }} --parallel=4
 
   # ── Rust Engine Build ─────────────────────────────────────────────────────
@@ -109,6 +112,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: pnpm install --frozen-lockfile
+      - name: Cache Nx
+        uses: actions/cache@v4
+        with:
+          path: .nx/cache
+          key: nx-${{ runner.os }}-build-rust-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            nx-${{ runner.os }}-build-rust-${{ hashFiles('**/pnpm-lock.yaml') }}-
+            nx-${{ runner.os }}-build-rust-
+            nx-${{ runner.os }}-
       - run: |
           pnpm nx affected --target=build --base=${{ github.event.pull_request.base.sha || github.event.before }} \
             --projects=titangeometry,titanboolean,titanoffset,titancolor,truepath-engine,plotvision-engine
@@ -131,6 +143,15 @@ jobs:
           cache: 'pnpm'
       - uses: dtolnay/rust-toolchain@stable
       - run: pnpm install --frozen-lockfile
+      - name: Cache Nx
+        uses: actions/cache@v4
+        with:
+          path: .nx/cache
+          key: nx-${{ runner.os }}-test-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            nx-${{ runner.os }}-test-${{ hashFiles('**/pnpm-lock.yaml') }}-
+            nx-${{ runner.os }}-test-
+            nx-${{ runner.os }}-
       - run: pnpm nx affected --target=test --base=${{ github.event.pull_request.base.sha || github.event.before }} --parallel=4 --coverage
 
       - name: Upload coverage
@@ -158,6 +179,15 @@ jobs:
         with:
           components: rustfmt, clippy
       - run: pnpm install --frozen-lockfile
+      - name: Cache Nx
+        uses: actions/cache@v4
+        with:
+          path: .nx/cache
+          key: nx-${{ runner.os }}-quality-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            nx-${{ runner.os }}-quality-${{ hashFiles('**/pnpm-lock.yaml') }}-
+            nx-${{ runner.os }}-quality-
+            nx-${{ runner.os }}-
       - run: pnpm nx affected --target=lint --base=${{ github.event.pull_request.base.sha || github.event.before }} --parallel=4
       - run: pnpm nx affected --target=typecheck --base=${{ github.event.pull_request.base.sha || github.event.before }} --parallel=4
       - run: cargo fmt --all -- --check

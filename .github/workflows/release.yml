@@ -37,6 +37,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Cache Nx
+        uses: actions/cache@v4
+        with:
+          path: .nx/cache
+          key: nx-${{ runner.os }}-release-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            nx-${{ runner.os }}-release-${{ hashFiles('**/pnpm-lock.yaml') }}-
+            nx-${{ runner.os }}-release-
+            nx-${{ runner.os }}-
+
       - name: Build all engines
         run: ./scripts/build/build-engines.sh
 
@@ -109,6 +119,8 @@ jobs:
                 --platform linux/amd64,linux/arm64 \
                 --tag ghcr.io/titan-suite/$service:${{ github.ref_name }} \
                 --tag ghcr.io/titan-suite/$service:latest \
+                --cache-from type=registry,ref=ghcr.io/titan-suite/$service:buildcache \
+                --cache-to type=registry,ref=ghcr.io/titan-suite/$service:buildcache,mode=max \
                 --push \
                 services/$service
             else
