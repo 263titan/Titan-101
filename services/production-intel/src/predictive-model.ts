@@ -32,18 +32,11 @@ export interface PredictionResult {
 
 // ── Weibull distribution utilities ──────────────────────────────────────────
 
-function weibullCDF(t: number, beta: number, eta: number): number {
-  if (t <= 0) return 0;
-  return 1 - Math.exp(-((t / eta) ** beta));
-}
+// weibullCDF(t,β,η)  = 1 - exp(-(t/η)^β)   — used offline for parameter fitting
+// weibullHazardRate(t,β,η) = (β/η)·(t/η)^(β-1) — instantaneous failure rate
 
 function weibullReliability(t: number, beta: number, eta: number): number {
   return Math.exp(-((t / eta) ** beta));
-}
-
-function weibullHazardRate(t: number, beta: number, eta: number): number {
-  if (t <= 0) return 0;
-  return (beta / eta) * ((t / eta) ** (beta - 1));
 }
 
 // ── Exponential smoothing ──────────────────────────────────────────────────
@@ -82,13 +75,11 @@ function linearRegression(
   let sumY = 0;
   let sumXY = 0;
   let sumX2 = 0;
-  let sumY2 = 0;
   for (let i = 0; i < n; i++) {
     sumX += x[i]!;
     sumY += y[i]!;
     sumXY += x[i]! * y[i]!;
     sumX2 += x[i]! * x[i]!;
-    sumY2 += y[i]! * y[i]!;
   }
   const denom = n * sumX2 - sumX * sumX;
   if (denom === 0) return { slope: 0, intercept: sumY / n, r2: 0 };
@@ -163,7 +154,7 @@ export function predictComponentMaintenance(
 ): PredictionResult {
   const wearModel = estimateWeibullParams(observations, componentName);
 
-  const { level, trend } = exponentialSmoothing(
+  const { trend } = exponentialSmoothing(
     observations.map(o => o.health),
     0.3,
   );

@@ -80,7 +80,7 @@ export class FluidCostSyncServer extends EventEmitter {
         });
 
         stream.on('error', (err: Error) => {
-          log.error('Fluid cost stream error', { error: err.message });
+          log.error('Fluid cost stream error', err);
           this.channel = null;
         });
       },
@@ -117,7 +117,7 @@ export class FluidCostSyncServer extends EventEmitter {
       try {
         this.channel.write(snapshot);
       } catch (err) {
-        log.error('Failed to write to fluid cost stream', { error: String(err) });
+        log.error('Failed to write to fluid cost stream', err instanceof Error ? err : new Error(String(err)));
       }
     }
 

@@ -56,8 +56,10 @@ jobs:
         uses: github/codeql-action/init@v3
         with:
           languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.language == 'cpp' && 'none' || 'autobuild' }}
 
       - name: Auto-build
+        if: matrix.language != 'cpp'
         uses: github/codeql-action/autobuild@v3
 
       - name: Perform CodeQL Analysis

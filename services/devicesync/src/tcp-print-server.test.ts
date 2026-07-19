@@ -124,11 +124,12 @@ describe('TcpPrintServer', () => {
     });
 
     const printer = createVirtualPrinter(TEST_PORT);
-    printer.config.jobId = 'full-cycle-test';
-    printer.config.totalTiles = 5;
-    printer.config.tileIntervalMs = 10;
-    printer.config.tileWidthPx = 64;
-    printer.config.tileHeightPx = 64;
+    const printerConfig = (printer as unknown as { config: Record<string, unknown> }).config;
+    printerConfig['jobId'] = 'full-cycle-test';
+    printerConfig['totalTiles'] = 5;
+    printerConfig['tileIntervalMs'] = 10;
+    printerConfig['tileWidthPx'] = 64;
+    printerConfig['tileHeightPx'] = 64;
 
     await printer.connect();
     await printer.startJob();

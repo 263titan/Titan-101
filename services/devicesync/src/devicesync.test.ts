@@ -1,4 +1,4 @@
-import { MockRasterStream, createMockPrintJob } from './mock-raster-stream.js';
+import { MockRasterStream } from './mock-raster-stream.js';
 import { RolandDriver } from './drivers/roland-driver.js';
 import { MimakiDriver } from './drivers/mimaki-driver.js';
 import { HpLatexDriver } from './drivers/hp-latex-driver.js';

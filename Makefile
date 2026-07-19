@@ -1,175 +1,142 @@
-# Titan Production Suite Build System
+# Titan Production Suite — Root Build System
+# This Makefile provides a unified interface for all workspace operations.
+# Run `make help` for a full list of targets.
 
-This directory contains the Makefile for building and managing the Titan Production Suite monorepo.
+.PHONY: help setup build build-affected test test-affected test-integration \
+        test-engines test-full lint lint-affected typecheck graph \
+        start-all start-printsync start-plotsync \
+        docker-login docker-build docker-push \
+        ci ci-short clean info
 
-## Purpose
+# ── Default target ───────────────────────────────────────────────────────────
 
-The Makefile provides a unified interface for common development and deployment tasks, reducing the need to remember different pnpm/nx/cargo commands for routine operations.
+help:
+	@echo ""
+	@echo "Titan Production Suite — Available Make Targets"
+	@echo "================================================"
+	@echo "  setup              Install all workspace dependencies"
+	@echo "  build              Build all packages"
+	@echo "  build-affected     Build only changed packages"
+	@echo "  test               Run all tests"
+	@echo "  test-affected      Run tests for affected packages"
+	@echo "  test-integration   Run integration tests"
+	@echo "  test-engines       Run Rust engine tests"
+	@echo "  test-full          Run complete CI test suite"
+	@echo "  lint               Lint all packages"
+	@echo "  lint-affected      Lint affected packages"
+	@echo "  typecheck          Type check all packages"
+	@echo "  graph              Display workspace dependency graph"
+	@echo "  ci                 Run complete CI workflow"
+	@echo "  ci-short           Run lightweight CI checks"
+	@echo "  clean              Clean all build artifacts"
+	@echo "  info               Display system information"
+	@echo ""
 
-## Installation and Setup
+# ── Setup ────────────────────────────────────────────────────────────────────
 
-### Prerequisites
-```bash
-# Ensure you have the following tools installed:
-# - bash (macOS/Linux) or Git Bash (Windows)
-# - node.js (v20+)
-# - pnpm (v10+)
-# - Rust (v1.85+)
-# - Docker (for production deployment)
-# - cargo (for Rust engine testing)
-```
+setup:
+	pnpm install
 
-### Initial Setup
-```bash
-# Clone the repository
-git clone https://github.com/263titan/Titan-101.git
-cd Titan-101
+# ── Build ────────────────────────────────────────────────────────────────────
 
-# The Makefile will be automatically available after this setup
-```
+build:
+	pnpm run build:all
 
-## Build Targets
+build-affected:
+	pnpm run build:affected
 
-### Development Targets
+# ── Test ─────────────────────────────────────────────────────────────────────
 
-**`make setup`** - Install dependencies
-```bash
-pnpm install
-```
+test:
+	pnpm run test:all
 
-**`make build`** - Build all packages
-```bash
-pnpm run build:all
-```
+test-affected:
+	pnpm run test:affected
 
-**`make build:affected`** - Build only changed packages
-```bash
-pnpm run build:affected
-```
+test-integration:
+	pnpm run test:integration
 
-**`make test`** - Run all tests
-```bash
-pnpm run test:all
-```
+test-engines:
+	cd engines && cargo test --workspace
 
-**`make test:affected`** - Run tests for affected packages
-```bash
-pnpm run test:affected
-```
+test-full:
+	pnpm run test:ci && pnpm run test:integration && cd engines && cargo test --workspace
 
-**`make lint`** - Lint all packages
-```bash
-pnpm run lint:ci
-```
+# ── Lint & Type Check ────────────────────────────────────────────────────────
 
-**`make lint:affected`** - Lint affected packages
-```bash
-pnpm run lint:affected
-```
+lint:
+	pnpm run lint:ci
 
-**`make typecheck`** - Type check all packages
-```bash
-pnpm run typecheck:ci
-```
+lint-affected:
+	pnpm run lint:affected
 
-**`make graph`** - Display workspace dependency graph
-```bash
-pnpm run graph
-```
+typecheck:
+	pnpm run typecheck:ci
 
-### Testing Targets
+# ── Dependency Graph ─────────────────────────────────────────────────────────
 
-**`make test:integration`** - Run integration tests
-```bash
-pnpm run test:integration
-```
+graph:
+	pnpm run graph
 
-**`make test:engines`** - Run Rust engine tests
-```bash
-cd engines && cargo test --workspace
-```
+# ── Dev Servers ──────────────────────────────────────────────────────────────
 
-**`make test:full`** - Run complete CI test suite
-```bash
-pnpm run test:ci && pnpm run test:integration && cd engines && cargo test --workspace
-```
+start-all:
+	pnpm run start:all
 
-### Development Server Targets
+start-printsync:
+	pnpm nx serve titan-printsync
 
-**`make start:all`** - Start all services
-```bash
-pnpm run start:all
-```
+start-plotsync:
+	pnpm nx serve titan-plotsync
 
-**`make start:titan-printsync`** - Start PrintSync application
-```bash
-pnpm nx serve titan-printsync
-```
+# ── Docker ───────────────────────────────────────────────────────────────────
 
-**`make start:titan-plotsync`** - Start PlotSync application
-```bash
-pnpm nx serve titan-plotsync
-```
+SERVICES := titanflow titandaemon devicesync synctrace colorvision production-intel updater titan-cloudsync
+REGISTRY := ghcr.io/titan-suite
 
-### Production Targets
+docker-login:
+	echo "$$GHCR_TOKEN" | docker login ghcr.io -u 263titan --password-stdin
 
-**`make docker:login`** - Login to container registry
-```bash
-echo "$$GHCR_TOKEN" | docker login ghcr.io -u 263titan --password-stdin
-```
+docker-build:
+	@for service in $(SERVICES); do \
+	  if [ -f "services/$$service/Dockerfile" ]; then \
+	    echo "Building $$service..."; \
+	    docker buildx build \
+	      --platform linux/amd64,linux/arm64 \
+	      --tag $(REGISTRY)/$$service:latest \
+	      services/$$service; \
+	  else \
+	    echo "Skipping $$service (no Dockerfile)"; \
+	  fi; \
+	done
 
-**`make docker:build:all`** - Build all Docker images
-```bash
-for service in titanflow titandaemon devicesync synctrace colorvision production-intel updater titan-cloudsync; do
-  if [ -f "services/$service/Dockerfile" ]; then
-    echo "Building $service..."
-    docker buildx build \
-      --platform linux/amd64,linux/arm64 \
-      --tag ghcr.io/titan-suite/$service:latest \
-      services/$service
-  else
-    echo "Skipping $service (no Dockerfile)"
-  fi
-done
-```
+docker-push:
+	@for service in $(SERVICES); do \
+	  if [ -f "services/$$service/Dockerfile" ]; then \
+	    echo "Pushing $$service..."; \
+	    docker push $(REGISTRY)/$$service:latest; \
+	  fi; \
+	done
 
-**`make docker:push:all`** - Push all Docker images to registry
-```bash
-for service in titanflow titandaemon devicesync synctrace colorvision production-intel updater titan-cloudsync; do
-  if [ -f "services/$service/Dockerfile" ]; then
-    echo "Pushing $service..."
-    docker push ghcr.io/titan-suite/$service:latest
-done
-```
+# ── CI/CD ────────────────────────────────────────────────────────────────────
 
-### CI/CD Targets
+ci:
+	pnpm run build:ci && pnpm run test:ci && pnpm run lint:ci && pnpm run typecheck:ci
 
-**`make ci`** - Run complete CI workflow
-```bash
-pnpm run build:ci && pnpm run test:ci && pnpm run lint:ci && pnpm run typecheck:ci
-```
+ci-short:
+	pnpm run build:affected && pnpm run test:affected && pnpm run lint:affected
 
-**`make ci:short`** - Run lightweight CI checks
-```bash
-pnpm run build:affected && pnpm run test:affected && pnpm run lint:affected
-```
+# ── Maintenance ──────────────────────────────────────────────────────────────
 
-### Maintenance Targets
+clean:
+	pnpm run nx reset
+	cd engines && cargo clean
+	rm -rf node_modules .pnpm-store
+	rm -rf dist/ dist-electron/ release/
+	rm -rf .turbo .nx-cache
 
-**`make clean`** - Clean build artifacts
-```bash
-pnpm run nx reset
-cd engines && cargo clean
-rm -rf node_modules .pnpm-store
-rm -rf dist/ dist-electron/ release/
-rm -rf .turbo .nx-cache
-```
-
-**`make info`** - Display system information
-```bash
-pnpm --version
-node --version
-cargo --version
-echo "Node.js $$NODE_VERSION"
-echo "Rust $$
-"
+info:
+	@echo "pnpm:  $$(pnpm --version)"
+	@echo "node:  $$(node --version)"
+	@echo "cargo: $$(cargo --version)"
+	@echo "rust:  $$(rustc --version)"

@@ -1,9 +1,11 @@
 pub mod calibrate;
 pub mod contour;
+pub mod core;
 pub mod detect;
 pub mod hal;
 pub mod homography;
 pub mod inline_camera;
+pub mod interface;
 pub mod mark_profiles;
 pub mod pipeline;
 pub mod registration;
@@ -28,8 +30,13 @@ pub use pipeline::{
     MarginBarcodeDecoder, RegistrationResult, ToolpathCommand, generate_toolpath,
     interpolate_continuous_transform,
 };
-pub use registration::{AffineTransform2D, RegistrationPipeline};
+pub use registration::{AffineTransform2D, RegistrationPipeline, RegistrationSolver, ThreadedRegistrationPipeline};
+pub use registration::Point2D;
 pub use types::*;
+pub use interface::{
+    CameraFrame, PixelFormat, VisionProcessor, RegistrationMarkProcessor,
+    DetectionStats, ToolpathOffset, VisionError,
+};
 
 pub const fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")

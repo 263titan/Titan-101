@@ -2,6 +2,9 @@
 //! Provides unified interfaces for Optical Laser, Carriage Camera, and MobileSync streams.
 
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
+use std::sync::{Condvar, Mutex};
+use std::time::Duration;
 
 /// Unified classification of registration mark acquisition hardware.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -204,6 +207,257 @@ impl MobileSyncStreamSocket {
     }
 }
 
+/// Owned version of spatial image window to pass across thread boundaries.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OwnedFramePayload {
+    /// Width of the video frame in pixels.
+    pub width: u32,
+    /// Height of the video frame in pixels.
+    pub height: u32,
+    /// Raw uncompressed pixel byte data (Grayscale Luma L8 format).
+    pub pixels: Vec<u8>,
+    /// Lens calibration matrix parameters associated with this frame's capture source.
+    pub optics: LensDistortion,
+}
+
+/// Owned version of unified sensor reading container to pass across thread boundaries.
+#[derive(Debug, Clone)]
+pub enum OwnedSensorTelemetry {
+    /// Single-point laser reflection intensity matrix update.
+    Laser(LaserReading),
+    /// Frame-buffer matrix update originating from native or remote camera pipelines.
+    VisualFrame(OwnedFramePayload),
+}
+
+impl<'a> From<SensorTelemetry<'a>> for OwnedSensorTelemetry {
+    fn from(telemetry: SensorTelemetry<'a>) -> Self {
+        match telemetry {
+            SensorTelemetry::Laser(r) => OwnedSensorTelemetry::Laser(r),
+            SensorTelemetry::VisualFrame(f) => OwnedSensorTelemetry::VisualFrame(OwnedFramePayload {
+                width: f.width,
+                height: f.height,
+                pixels: f.pixels.to_vec(),
+                optics: f.optics,
+            }),
+        }
+    }
+}
+
+pub struct BoundedTelemetryQueue {
+    queue: Mutex<VecDeque<OwnedSensorTelemetry>>,
+    capacity: usize,
+    not_full: Condvar,
+    not_empty: Condvar,
+}
+
+impl BoundedTelemetryQueue {
+    pub fn new(capacity: usize) -> Self {
+        Self {
+            queue: Mutex::new(VecDeque::with_capacity(capacity)),
+            capacity,
+            not_full: Condvar::new(),
+            not_empty: Condvar::new(),
+        }
+    }
+
+    /// Push an item, blocking if full until capacity becomes available.
+    pub fn push(&self, item: OwnedSensorTelemetry) {
+        let mut queue = self.queue.lock().unwrap();
+        while queue.len() >= self.capacity {
+            queue = self.not_full.wait(queue).unwrap();
+        }
+        queue.push_back(item);
+        self.not_empty.notify_one();
+    }
+
+    /// Push an item, blocking with a timeout if full.
+    /// Returns `true` if pushed, `false` if timed out.
+    pub fn push_timeout(&self, item: OwnedSensorTelemetry, timeout: Duration) -> bool {
+        let mut queue = self.queue.lock().unwrap();
+        let mut remaining = timeout;
+        while queue.len() >= self.capacity {
+            let start = std::time::Instant::now();
+            let result = self.not_full.wait_timeout(queue, remaining).unwrap();
+            queue = result.0;
+            let elapsed = start.elapsed();
+            if result.1.timed_out() {
+                return false;
+            }
+            remaining = remaining.checked_sub(elapsed).unwrap_or(Duration::ZERO);
+        }
+        queue.push_back(item);
+        self.not_empty.notify_one();
+        true
+    }
+
+    /// Push an item without blocking. Returns Err(item) if full.
+    pub fn try_push(&self, item: OwnedSensorTelemetry) -> Result<(), OwnedSensorTelemetry> {
+        let mut queue = self.queue.lock().unwrap();
+        if queue.len() >= self.capacity {
+            Err(item)
+        } else {
+            queue.push_back(item);
+            self.not_empty.notify_one();
+            Ok(())
+        }
+    }
+
+    /// Pop an item, blocking if empty.
+    pub fn pop(&self) -> OwnedSensorTelemetry {
+        let mut queue = self.queue.lock().unwrap();
+        while queue.is_empty() {
+            queue = self.not_empty.wait(queue).unwrap();
+        }
+        let item = queue.pop_front().unwrap();
+        self.not_full.notify_one();
+        item
+    }
+
+    /// Pop an item, blocking with a timeout.
+    pub fn pop_timeout(&self, timeout: Duration) -> Option<OwnedSensorTelemetry> {
+        let mut queue = self.queue.lock().unwrap();
+        let mut remaining = timeout;
+        while queue.is_empty() {
+            let start = std::time::Instant::now();
+            let result = self.not_empty.wait_timeout(queue, remaining).unwrap();
+            queue = result.0;
+            let elapsed = start.elapsed();
+            if result.1.timed_out() {
+                return None;
+            }
+            remaining = remaining.checked_sub(elapsed).unwrap_or(Duration::ZERO);
+        }
+        let item = queue.pop_front();
+        if item.is_some() {
+            self.not_full.notify_one();
+        }
+        item
+    }
+
+    /// Pop an item without blocking. Returns None if empty.
+    pub fn try_pop(&self) -> Option<OwnedSensorTelemetry> {
+        let mut queue = self.queue.lock().unwrap();
+        let item = queue.pop_front();
+        if item.is_some() {
+            self.not_full.notify_one();
+        }
+        item
+    }
+
+    /// Returns the number of items in the queue.
+    pub fn len(&self) -> usize {
+        self.queue.lock().unwrap().len()
+    }
+
+    /// Returns true if empty.
+    pub fn is_empty(&self) -> bool {
+        self.queue.lock().unwrap().is_empty()
+    }
+}
+
+pub struct CoordinateRingBuffer {
+    queue: Mutex<VecDeque<(f64, f64)>>,
+    capacity: usize,
+    not_full: Condvar,
+    not_empty: Condvar,
+}
+
+impl CoordinateRingBuffer {
+    pub fn new(capacity: usize) -> Self {
+        Self {
+            queue: Mutex::new(VecDeque::with_capacity(capacity)),
+            capacity,
+            not_full: Condvar::new(),
+            not_empty: Condvar::new(),
+        }
+    }
+
+    pub fn push(&self, item: (f64, f64)) {
+        let mut queue = self.queue.lock().unwrap();
+        while queue.len() >= self.capacity {
+            queue = self.not_full.wait(queue).unwrap();
+        }
+        queue.push_back(item);
+        self.not_empty.notify_one();
+    }
+
+    pub fn push_timeout(&self, item: (f64, f64), timeout: Duration) -> bool {
+        let mut queue = self.queue.lock().unwrap();
+        let mut remaining = timeout;
+        while queue.len() >= self.capacity {
+            let start = std::time::Instant::now();
+            let result = self.not_full.wait_timeout(queue, remaining).unwrap();
+            queue = result.0;
+            let elapsed = start.elapsed();
+            if result.1.timed_out() {
+                return false;
+            }
+            remaining = remaining.checked_sub(elapsed).unwrap_or(Duration::ZERO);
+        }
+        queue.push_back(item);
+        self.not_empty.notify_one();
+        true
+    }
+
+    pub fn try_push(&self, item: (f64, f64)) -> Result<(), (f64, f64)> {
+        let mut queue = self.queue.lock().unwrap();
+        if queue.len() >= self.capacity {
+            Err(item)
+        } else {
+            queue.push_back(item);
+            self.not_empty.notify_one();
+            Ok(())
+        }
+    }
+
+    pub fn pop(&self) -> (f64, f64) {
+        let mut queue = self.queue.lock().unwrap();
+        while queue.is_empty() {
+            queue = self.not_empty.wait(queue).unwrap();
+        }
+        let item = queue.pop_front().unwrap();
+        self.not_full.notify_one();
+        item
+    }
+
+    pub fn pop_timeout(&self, timeout: Duration) -> Option<(f64, f64)> {
+        let mut queue = self.queue.lock().unwrap();
+        let mut remaining = timeout;
+        while queue.is_empty() {
+            let start = std::time::Instant::now();
+            let result = self.not_empty.wait_timeout(queue, remaining).unwrap();
+            queue = result.0;
+            let elapsed = start.elapsed();
+            if result.1.timed_out() {
+                return None;
+            }
+            remaining = remaining.checked_sub(elapsed).unwrap_or(Duration::ZERO);
+        }
+        let item = queue.pop_front();
+        if item.is_some() {
+            self.not_full.notify_one();
+        }
+        item
+    }
+
+    pub fn try_pop(&self) -> Option<(f64, f64)> {
+        let mut queue = self.queue.lock().unwrap();
+        let item = queue.pop_front();
+        if item.is_some() {
+            self.not_full.notify_one();
+        }
+        item
+    }
+
+    pub fn len(&self) -> usize {
+        self.queue.lock().unwrap().len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.queue.lock().unwrap().is_empty()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -380,5 +634,54 @@ mod tests {
         assert_ne!(SensorType::LaserProbe, SensorType::CarriageCamera);
         assert_ne!(SensorType::CarriageCamera, SensorType::MobileSync);
         assert_ne!(SensorType::LaserProbe, SensorType::MobileSync);
+    }
+
+    #[test]
+    fn bounded_telemetry_queue_push_pop() {
+        let queue = BoundedTelemetryQueue::new(2);
+        assert_eq!(queue.len(), 0);
+        assert!(queue.is_empty());
+
+        let reading = LaserReading {
+            physical_x: 10.0,
+            physical_y: 20.0,
+            intensity: 0.1,
+        };
+        let t1 = OwnedSensorTelemetry::Laser(reading);
+        let t2 = OwnedSensorTelemetry::Laser(reading);
+
+        assert!(queue.try_push(t1).is_ok());
+        assert!(queue.try_push(t2).is_ok());
+        assert_eq!(queue.len(), 2);
+        assert!(!queue.is_empty());
+
+        // queue is full, try_push should fail
+        let t3 = OwnedSensorTelemetry::Laser(reading);
+        assert!(queue.try_push(t3).is_err());
+
+        // Pop items
+        match queue.try_pop().unwrap() {
+            OwnedSensorTelemetry::Laser(r) => assert_eq!(r.physical_x, 10.0),
+            _ => panic!("Expected Laser reading"),
+        }
+        assert_eq!(queue.len(), 1);
+
+        // Can push again now
+        let t4 = OwnedSensorTelemetry::Laser(reading);
+        assert!(queue.try_push(t4).is_ok());
+    }
+
+    #[test]
+    fn coordinate_ring_buffer_push_pop() {
+        let buf = CoordinateRingBuffer::new(2);
+        assert!(buf.is_empty());
+
+        assert!(buf.try_push((1.0, 2.0)).is_ok());
+        assert!(buf.try_push((3.0, 4.0)).is_ok());
+        assert!(buf.try_push((5.0, 6.0)).is_err()); // Full
+
+        assert_eq!(buf.pop(), (1.0, 2.0));
+        assert_eq!(buf.pop_timeout(Duration::from_millis(10)).unwrap(), (3.0, 4.0));
+        assert!(buf.try_pop().is_none()); // Empty
     }
 }

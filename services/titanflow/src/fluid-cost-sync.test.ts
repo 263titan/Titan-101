@@ -143,8 +143,8 @@ describe('FluidCostSyncServer', () => {
 
     const snapshots = server.getSnapshots();
     expect(snapshots).toHaveLength(2);
-    expect(snapshots[0].channels).toHaveLength(1);
-    expect(snapshots[1].channels).toHaveLength(2);
+    expect(snapshots[0]!.channels).toHaveLength(1);
+    expect(snapshots[1]!.channels).toHaveLength(2);
   });
 
   test('createServiceDefinition returns valid gRPC definition', () => {

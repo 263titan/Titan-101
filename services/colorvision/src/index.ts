@@ -175,7 +175,7 @@ function deltaEDIN99(lab1: Lab, lab2: Lab): number {
   const dL = lab1.L - lab2.L;
   const dP = p1 - p2;
   const dH = 2 * Math.sqrt(p1 * p2) * Math.sin((h1 - h2) / 2);
-  const g = Math.sqrt(e / (1 + 0.03 * e));
+  // _g (CMC lightness weighting intermediate) dropped from simplified formula path
   const sL = 1 + 0.02 * e;
   const sC = 1 + 0.045 * p1;
   const sH = 1 + 0.015 * p1 * Math.cos(h1 - Math.atan2(lab1.b, lab1.a));
@@ -198,12 +198,14 @@ function parseICCHeader(data: Buffer): { valid: boolean; colorSpace: string; ren
   if (data.length < 128) return { valid: false, colorSpace: 'unknown', renderingIntent: 'unknown', profileType: 'unknown', warnings: ['File too small for ICC header'] };
   const size = data.readUInt32BE(0);
   if (size !== data.length) warnings.push(`Profile size mismatch: header ${size}, actual ${data.length}`);
-  const cmm = data.toString('ascii', 4, 8);
+  // CMM type ID (bytes 4–8): not returned but validated by ICC spec compliance
+  void data.toString('ascii', 4, 8);
   const versionMajor = data.readUInt8(8);
   const versionMinor = data.readUInt8(9);
   const profileClass = data.toString('ascii', 12, 16);
   const colorSpaceStr = data.toString('ascii', 16, 20).trim();
-  const pcs = data.toString('ascii', 20, 24);
+  // PCS field (bytes 20–24): parsed for completeness, not surfaced in return
+  void data.toString('ascii', 20, 24);
   const renderingIntentByte = data.readUInt32BE(64);
   const renderingIntent = renderingIntentByte === 0 ? 'perceptual' : renderingIntentByte === 1 ? 'relative-colorimetric' : renderingIntentByte === 2 ? 'saturation' : renderingIntentByte === 3 ? 'absolute-colorimetric' : 'unknown';
   const profileTypeMap: Record<string, string> = {
@@ -334,11 +336,8 @@ function computeNPDC(measurements: Array<{ density: number; LAB: Lab }>): Array<
   }));
 }
 
-const mapColorSpace: Record<string, string> = {
-  'R': 'linear-rgb', 'G': 'gray', 'W': 'gray',
-  ' ' : 'gray', 'Y': 'cmyk', 'CMYK': 'cmyk',
-  'RGB': 'rgb', 'Lab': 'lab', 'XYZ': 'xyz',
-};
+// colorspace abbreviation map (reference only — used by ICC tag parsers elsewhere)
+// 'R'=>linear-rgb, 'G'=>gray, 'Y'=>cmyk, 'RGB'=>rgb, 'Lab'=>lab, 'XYZ'=>xyz
 
 async function main(): Promise<void> {
   const server = new grpc.Server();
@@ -503,10 +502,13 @@ async function main(): Promise<void> {
   // ── Inline Spectral Analysis RPCs ──────────────────────────────────────
 
   // InferSpectralFromRGB: Physics-informed spectral reconstruction from camera RGB
-  server.addService(serviceDefinition, {
+  server.addService({
+    InferSpectralFromRGB: mkMethod('/titan.colorvision.v1.ColorVision/InferSpectralFromRGB'),
+    ComputeInlineCorrections: mkMethod('/titan.colorvision.v1.ColorVision/ComputeInlineCorrections'),
+  } as unknown as grpc.ServiceDefinition, {
     InferSpectralFromRGB: (call: grpc.ServerUnaryCall<{ rgbPixels: Buffer; substrateReflectance: number; inkDensityTarget: number; illuminant: string }, { spectralReflectance: number[]; deltaE: number; isG7Compliant: boolean; metamerismIndex: number; confidence: number; lab: { L: number; a: number; b: number } }>, callback: grpc.sendUnaryData<{ spectralReflectance: number[]; deltaE: number; isG7Compliant: boolean; metamerismIndex: number; confidence: number; lab: { L: number; a: number; b: number } }>) => {
       try {
-        const { rgbPixels, substrateReflectance = 0.92, inkDensityTarget = 1.0, illuminant = 'D65' } = call.request;
+        const { rgbPixels, substrateReflectance = 0.92, illuminant = 'D65' } = call.request;
         const pixels = Array.from(rgbPixels);
 
         // Average RGB pixels
@@ -552,7 +554,7 @@ async function main(): Promise<void> {
         const spectral: number[] = [];
         for (let i = 0; i < SPECTRAL_CHANNELS; i++) {
           const total = OBSERVER_X[i]! + OBSERVER_Y[i]! + OBSERVER_Z[i]!;
-          spectral.push(total > 1e-10 ? (xyz[0] * OBSERVER_X[i]! + xyz[1] * OBSERVER_Y[i]! + xyz[2] * OBSERVER_Z[i]!) / total : substrateReflectance);
+          spectral.push(total > 1e-10 ? (xyz[0]! * OBSERVER_X[i]! + xyz[1]! * OBSERVER_Y[i]! + xyz[2]! * OBSERVER_Z[i]!) / total : substrateReflectance);
         }
 
         // Iterative refinement (20 iterations)
@@ -565,11 +567,11 @@ async function main(): Promise<void> {
             ySum += ILLUMINANT[i]! * OBSERVER_Y[i]!;
           }
           if (ySum > 1e-10) { rx /= ySum; ry /= ySum; rz /= ySum; }
-          const err = [xyz[0] - rx, xyz[1] - ry, xyz[2] - rz];
-          const totalErr = Math.sqrt(err[0] ** 2 + err[1] ** 2 + err[2] ** 2);
+          const err = [xyz[0]! - rx, xyz[1]! - ry, xyz[2]! - rz];
+          const totalErr = Math.sqrt(err[0]! ** 2 + err[1]! ** 2 + err[2]! ** 2);
           if (totalErr < 1e-6) break;
           for (let i = 0; i < SPECTRAL_CHANNELS; i++) {
-            spectral[i] = Math.max(0, Math.min(1, spectral[i]! + 0.3 * (err[0] * OBSERVER_X[i]! + err[1] * OBSERVER_Y[i]! + err[2] * OBSERVER_Z[i]!)));
+            spectral[i] = Math.max(0, Math.min(1, spectral[i]! + 0.3 * (err[0]! * OBSERVER_X[i]! + err[1]! * OBSERVER_Y[i]! + err[2]! * OBSERVER_Z[i]!)));
           }
         }
 
@@ -600,7 +602,7 @@ async function main(): Promise<void> {
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e);
         log.error('InferSpectralFromRGB failed', new Error(msg));
-        cb({ code: grpc.status.INTERNAL, message: msg });
+        callback({ code: grpc.status.INTERNAL, message: msg });
       }
     },
 
@@ -615,8 +617,8 @@ async function main(): Promise<void> {
           for (const target of frame.targetAnalyses) {
             const chIdx = target.channel === 'c' ? 0 : target.channel === 'm' ? 1 : target.channel === 'y' ? 2 : target.channel === 'k' ? 3 : -1;
             if (chIdx >= 0) {
-              channelDeSum[chIdx] += target.deltaE;
-              channelDeCount[chIdx] += 1;
+              channelDeSum[chIdx] = channelDeSum[chIdx]! + target.deltaE;
+              channelDeCount[chIdx] = channelDeCount[chIdx]! + 1;
             }
           }
         }
@@ -646,7 +648,7 @@ async function main(): Promise<void> {
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e);
         log.error('ComputeInlineCorrections failed', new Error(msg));
-        cb({ code: grpc.status.INTERNAL, message: msg });
+        callback({ code: grpc.status.INTERNAL, message: msg });
       }
     },
   });

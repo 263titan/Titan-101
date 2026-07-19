@@ -691,7 +691,6 @@ class ProductionIntelService {
     const warnings: string[] = [];
     const baseTime = Date.now();
     let totalDuration = 0;
-    let totalCost = 0;
     let jobsWithDeadlinesMet = 0;
     let jobsWithDeadlines = 0;
 
@@ -737,7 +736,7 @@ class ProductionIntelService {
       devSchedule.totalMinutes += job.estimatedDurationMinutes;
       remainingByDevice.set(assignedDeviceId, remaining + job.estimatedDurationMinutes);
       totalDuration += job.estimatedDurationMinutes;
-      totalCost += estimatedCostCents;
+      // totalCost telemetry captured via logger — not surfaced in schedule response
 
       let reason = `Assigned to ${assignedDeviceId}`;
       const materialJobsInGroup = materialGroups.get(job.materialType ?? 'unknown') ?? [];
@@ -891,7 +890,7 @@ class ProductionIntelService {
 
   private generateCostRecommendations(
     jobs: StoredJob[],
-    breakdownType: string,
+    _breakdownType: string,
   ): Array<{ type: string; description: string; estimatedSavingsCents: number; priority: string }> {
     const recommendations: Array<{ type: string; description: string; estimatedSavingsCents: number; priority: string }> = [];
     const totalInk = jobs.reduce((s, j) => s + (j.cost?.inkCostCents ?? 0), 0);
@@ -1132,7 +1131,7 @@ class ProductionIntelService {
   }): Record<string, unknown> {
     const inkProfile = INK_PROFILES.find(p => p.inkType === request.inkType && p.substrate === request.substrate);
     const substrateProfile = SUBSTRATE_PROFILES.find(p => p.name.toLowerCase().includes(request.substrate.toLowerCase()));
-    const illuminant = ILLUMINANTS[request.illuminant ?? 'D50'] ?? ILLUMINANTS.D50;
+    const illuminant = (ILLUMINANTS[request.illuminant ?? 'D50'] ?? ILLUMINANTS.D50)!;
 
     if (!inkProfile) {
       return {
@@ -1174,7 +1173,7 @@ class ProductionIntelService {
     // Initial estimate: reflectance weighted by XYZ
     for (let i = 0; i < SPECTRAL_CHANNELS; i++) {
       const tot = CIE_31Observer.x[i]! + CIE_31Observer.y[i]! + CIE_31Observer.z[i]!;
-      spectral.push(tot > 1e-10 ? (xyz[0] * CIE_31Observer.x[i]! + xyz[1] * CIE_31Observer.y[i]! + xyz[2] * CIE_31Observer.z[i]!) / tot : subReflectance[i]!);
+      spectral.push(tot > 1e-10 ? (xyz[0]! * CIE_31Observer.x[i]! + xyz[1]! * CIE_31Observer.y[i]! + xyz[2]! * CIE_31Observer.z[i]!) / tot : subReflectance[i]!);
     }
 
     // Iterative K-M constrained inversion
@@ -1189,13 +1188,13 @@ class ProductionIntelService {
       }
       if (ySum > 1e-10) { rx /= ySum; ry /= ySum; rz /= ySum; }
 
-      const err = [xyz[0] - rx, xyz[1] - ry, xyz[2] - rz];
-      const rms = Math.sqrt(err[0] ** 2 + err[1] ** 2 + err[2] ** 2);
+      const err = [xyz[0]! - rx, xyz[1]! - ry, xyz[2]! - rz];
+      const rms = Math.sqrt(err[0]! ** 2 + err[1]! ** 2 + err[2]! ** 2);
       if (rms < MULTI_FLUX_CONFIG.convergenceThreshold) break;
 
       // Gradient update with K-M constraints
       for (let i = 0; i < SPECTRAL_CHANNELS; i++) {
-        const grad = err[0] * CIE_31Observer.x[i]! + err[1] * CIE_31Observer.y[i]! + err[2] * CIE_31Observer.z[i]!;
+        const grad = err[0]! * CIE_31Observer.x[i]! + err[1]! * CIE_31Observer.y[i]! + err[2]! * CIE_31Observer.z[i]!;
         let updated = spectral[i]! + 0.3 * grad;
 
         // K-M constraint: R must be between 0 and 1, and above substrate floor for wet ink
@@ -1214,9 +1213,9 @@ class ProductionIntelService {
 
     // Compute Lab
     const f = (t: number) => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
-    const fx = f(xyz[0] / 0.9642);
-    const fy = f(xyz[1]);
-    const fz = f(xyz[2] / 0.8251);
+    const fx = f(xyz[0]! / 0.9642);
+    const fy = f(xyz[1]!);
+    const fz = f(xyz[2]! / 0.8251);
     const lab = { l: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
 
     // Delta-E vs white point

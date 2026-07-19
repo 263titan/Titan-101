@@ -1,4 +1,4 @@
-import { createLogger, generateId, now, sha256 } from '@titan/common';
+import { createLogger, now, sha256 } from '@titan/common';
 
 const log = createLogger('colorvision:g7-compliance');
 
@@ -60,7 +60,7 @@ export interface FograComplianceResult {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-const D50 = { X: 0.9642, Y: 1.0, Z: 0.8249 } as const;
+// D50 illuminant XYZ: X=0.9642, Y=1.0, Z=0.8249 (used for reference white conversion)
 
 function deltaE76(
   a: { L: number; a: number; b: number },

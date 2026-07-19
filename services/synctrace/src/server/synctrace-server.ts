@@ -147,7 +147,7 @@ export class SyncTraceServer {
       },
     };
 
-    return new Promise((resolve, reject) => {
+    return new Promise<void>((resolve, reject) => {
       this.grpcServer!.addService(
         this._buildServiceDefinition(),
         serviceImpl,

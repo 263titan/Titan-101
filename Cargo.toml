@@ -22,6 +22,7 @@ rust-version = "1.85"
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 rayon = "1.10"
+nalgebra = "0.33"
 proptest = "1"
 criterion = { version = "0.5", features = ["html_reports"] }
 tonic = "0.13"

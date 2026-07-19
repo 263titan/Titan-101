@@ -4,7 +4,14 @@
 // Exposes Rust engine functions to Node.js / TypeScript via napi-rs.
 // ─────────────────────────────────────────────────────────────────────────────
 use napi_derive::napi;
+use napi::bindgen_prelude::Buffer;
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
+use std::sync::Mutex;
+use plotvision_engine::{
+    VisionProcessor as _, MarkType, Point2D,
+};
+use plotvision_engine::core as pv_core;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Common types
@@ -459,10 +466,10 @@ pub fn detect_marks(
 ) -> Vec<serde_json::Value> {
     let image = plotvision_engine::ImageBuffer::new(width, height, pixels);
     let mt = match mark_type.as_str() {
-        "circle" => plotvision_engine::MarkType::Circle,
-        "triangle" => plotvision_engine::MarkType::Triangle,
-        "diamond" => plotvision_engine::MarkType::Diamond,
-        _ => plotvision_engine::MarkType::Cross,
+        "circle" => MarkType::Circle,
+        "triangle" => MarkType::Triangle,
+        "diamond" => MarkType::Diamond,
+        _ => MarkType::Cross,
     };
 
     plotvision_engine::detect_marks(&image, mt, threshold)
@@ -957,9 +964,6 @@ pub fn preflight_validate(data: Vec<u8>, filename: String) -> serde_json::Value 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Shared Buffer Pool — Reusable memory for zero-copy pipeline
 // ═══════════════════════════════════════════════════════════════════════════════
-
-use std::collections::VecDeque;
-use std::sync::Mutex;
 
 static BUFFER_POOL: Mutex<Option<VecDeque<Vec<u8>>>> = Mutex::new(None);
 
@@ -1611,13 +1615,173 @@ pub fn printhead_health(nozzle_count: u32, dead_nozzles: Vec<f64>) -> serde_json
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// NativeVisionEngine — Stateful N-API class binding for the vision pipeline
+// ═══════════════════════════════════════════════════════════════════════════════
+
+
+/// A nominal (design-space) registration mark coordinate passed from JavaScript.
+#[derive(Clone)]
+#[napi(object)]
+pub struct JsNominalPoint {
+    pub x: f64,
+    pub y: f64,
+}
+
+/// Per-frame detection statistics returned to the Electron main process.
+#[napi(object)]
+pub struct JsDetectionStats {
+    /// Number of registration marks detected in this frame.
+    pub marks_detected: u32,
+    /// Average blob confidence across detected marks (0.0–1.0).
+    pub confidence: f64,
+}
+
+/// Toolpath correction offset returned once >= 4 marks have been resolved.
+#[napi(object)]
+pub struct JsToolpathOffset {
+    /// X-axis translation in document units (mm or motor steps).
+    pub dx: f64,
+    /// Y-axis translation in document units.
+    pub dy: f64,
+    /// Residual rotation skew in radians (positive = CCW).
+    pub rotation_rad: f64,
+}
+
+/// Stateful vision processor that accumulates registration marks across frames
+/// and computes the DLT homography correction vector for the active print job.
+#[napi]
+pub struct NativeVisionEngine {
+    inner: Mutex<plotvision_engine::RegistrationMarkProcessor>,
+}
+
+#[napi]
+impl NativeVisionEngine {
+    /// Constructs the engine for a specific print job.
+    #[napi(constructor)]
+    pub fn new(
+        nominal_points: Vec<JsNominalPoint>,
+        mark_type_str: String,
+        confidence_threshold: f64,
+    ) -> Self {
+        let mark_type = match mark_type_str.to_lowercase().as_str() {
+            "circle"   => MarkType::Circle,
+            "triangle" => MarkType::Triangle,
+            "diamond"  => MarkType::Diamond,
+            _          => MarkType::Cross,
+        };
+
+        let nominals: Vec<Point2D> = nominal_points
+            .into_iter()
+            .map(|p| Point2D { x: p.x, y: p.y })
+            .collect();
+
+        Self {
+            inner: Mutex::new(plotvision_engine::RegistrationMarkProcessor::new(
+                nominals,
+                mark_type,
+                confidence_threshold,
+            )),
+        }
+    }
+
+    /// Feeds a raw camera frame into the vision pipeline.
+    #[napi]
+    pub fn process_frame(
+        &self,
+        buffer: Buffer,
+        width: u32,
+        height: u32,
+        stride: u32,
+        format_str: String,
+    ) -> napi::Result<JsDetectionStats> {
+        let format = match format_str.to_uppercase().as_str() {
+            "GRAY8"  => plotvision_engine::PixelFormat::Gray8,
+            "YUV420" => plotvision_engine::PixelFormat::Yuv420,
+            other => {
+                return Err(napi::Error::new(
+                    napi::Status::InvalidArg,
+                    format!("Unsupported pixel format \"{other}\". Expected \"GRAY8\" or \"YUV420\"."),
+                ));
+            }
+        };
+
+        let raw_bytes: &[u8] = &buffer;
+        let frame = plotvision_engine::CameraFrame {
+            width,
+            height,
+            stride,
+            buffer: raw_bytes,
+            format,
+        };
+
+        let mut processor = self.inner.lock().map_err(|e| {
+            napi::Error::new(napi::Status::GenericFailure, format!("Mutex poisoned: {e}"))
+        })?;
+
+        processor
+            .process_frame(&frame)
+            .map(|stats| JsDetectionStats {
+                marks_detected: u32::from(stats.marks_detected),
+                confidence:     f64::from(stats.confidence),
+            })
+            .map_err(|e| {
+                napi::Error::new(
+                    napi::Status::GenericFailure,
+                    format!("Vision pipeline error: {e}"),
+                )
+            })
+    }
+
+    /// Returns the toolpath correction offset once >= 4 marks have been resolved.
+    #[napi]
+    pub fn get_offsets(&self) -> napi::Result<Option<JsToolpathOffset>> {
+        let processor = self.inner.lock().map_err(|e| {
+            napi::Error::new(napi::Status::GenericFailure, format!("Mutex poisoned: {e}"))
+        })?;
+
+        Ok(processor.get_toolpath_offsets().map(|o| JsToolpathOffset {
+            dx:           o.dx,
+            dy:           o.dy,
+            rotation_rad: o.rotation_rad,
+        }))
+    }
+
+    /// Returns the number of registration marks resolved so far.
+    #[napi]
+    pub fn resolved_count(&self) -> napi::Result<u32> {
+        let processor = self.inner.lock().map_err(|e| {
+            napi::Error::new(napi::Status::GenericFailure, format!("Mutex poisoned: {e}"))
+        })?;
+        Ok(processor.resolved_count() as u32)
+    }
+
+    /// Returns true once a valid homography has been solved.
+    #[napi]
+    pub fn is_aligned(&self) -> napi::Result<bool> {
+        let processor = self.inner.lock().map_err(|e| {
+            napi::Error::new(napi::Status::GenericFailure, format!("Mutex poisoned: {e}"))
+        })?;
+        Ok(processor.is_aligned())
+    }
+
+    /// Resets all accumulated marks and the homography state.
+    #[napi]
+    pub fn reset(&self) -> napi::Result<()> {
+        self.inner
+            .lock()
+            .map_err(|e| {
+                napi::Error::new(napi::Status::GenericFailure, format!("Mutex poisoned: {e}"))
+            })?
+            .reset();
+        Ok(())
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // PlotVision Engine — Zero-Copy Frame Processing
 // ═══════════════════════════════════════════════════════════════════════════════
 
-use napi::bindgen_prelude::Buffer;
-use plotvision_engine::core as pv_core;
-use plotvision_engine::registration::Point2D;
-use plotvision_engine::types::MarkType;
+// pv_core, Point2D, MarkType are imported at file top.
 
 #[napi(object)]
 pub struct JsRoiCoordinates {
@@ -1635,12 +1799,7 @@ pub struct JsDetectedMark {
     pub confidence: f64,
 }
 
-#[napi(object)]
-pub struct JsToolpathOffset {
-    pub dx: f64,
-    pub dy: f64,
-    pub rotation_rad: f64,
-}
+// JsToolpathOffset is defined above in the NativeVisionEngine section.
 
 #[napi(object)]
 pub struct JsFrameResult {

@@ -842,7 +842,7 @@ describe('ICCProfileManager', () => {
       p1.colorSpace = 'RGB ';
       const p2 = manager.registerProfile('/cmyk.icc', 'CMYK');
       p2.colorSpace = 'CMYK';
-      const all = manager.listProfiles();
+      // Filtering is tested via rgbOnly below; no need to capture full list.
       const rgbOnly = manager.listProfiles({ colorSpace: 'RGB' });
       expect(rgbOnly.length).toBeGreaterThanOrEqual(1);
       expect(rgbOnly.every((p) => p.colorSpace.includes('RGB'))).toBe(true);

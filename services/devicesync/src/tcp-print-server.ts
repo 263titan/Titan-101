@@ -60,10 +60,7 @@ export interface ServerStats {
 
 // ── Packet Reader ──────────────────────────────────────────────────────────
 
-interface ParsedPacket {
-  type: PacketType;
-  payload: Buffer;
-}
+// Packet fields: type (PacketType) + payload (Buffer) — used inline by parsePacketHeader only.
 
 function parsePacketHeader(buf: Buffer): { type: PacketType; payloadLen: number } | null {
   if (buf.length < 12) return null;
@@ -154,8 +151,8 @@ export class TcpPrintServer extends EventEmitter {
     let buffer = Buffer.alloc(0);
 
     socket.on('data', (chunk) => {
-      buffer = Buffer.concat([buffer, chunk]);
-      buffer = this.processBuffer(socket, buffer, remoteAddr);
+      buffer = Buffer.from(Buffer.concat([buffer, chunk])) as Buffer<ArrayBuffer>;
+      buffer = this.processBuffer(socket, buffer, remoteAddr) as typeof buffer;
     });
 
     socket.on('close', () => {
@@ -198,7 +195,7 @@ export class TcpPrintServer extends EventEmitter {
       this.handlePacket(socket, header.type, Buffer.from(payload), _remoteAddr);
     }
 
-    return consumed > 0 ? _buffer.subarray(consumed) : _buffer;
+    return (consumed > 0 ? _buffer.subarray(consumed) : _buffer) as Buffer<ArrayBuffer>;
   }
 
   private handlePacket(socket: net.Socket, type: PacketType, payload: Buffer, remoteAddr: string): void {

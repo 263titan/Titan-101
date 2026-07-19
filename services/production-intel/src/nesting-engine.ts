@@ -60,44 +60,8 @@ function aabbOverlap(a: AABB, b: AABB, gap: number): boolean {
 
 // ── Convex hull (Andrew's monotone chain) ──────────────────────────────────
 
-function convexHull(points: Array<{ x: number; y: number }>): Array<{ x: number; y: number }> {
-  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
-  if (sorted.length <= 1) return sorted;
-
-  const cross = (o: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }) =>
-    (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-
-  const lower: Array<{ x: number; y: number }> = [];
-  for (const p of sorted) {
-    while (lower.length >= 2 && cross(lower[lower.length - 2]!, lower[lower.length - 1]!, p) <= 0) {
-      lower.pop();
-    }
-    lower.push(p);
-  }
-
-  const upper: Array<{ x: number; y: number }> = [];
-  for (const p of sorted.reverse()) {
-    while (upper.length >= 2 && cross(upper[upper.length - 2]!, upper[upper.length - 1]!, p) <= 0) {
-      upper.pop();
-    }
-    upper.push(p);
-  }
-
-  lower.pop();
-  upper.pop();
-  return lower.concat(upper);
-}
-
-function convexHullArea(hull: Array<{ x: number; y: number }>): number {
-  if (hull.length < 3) return 0;
-  let area = 0;
-  for (let i = 0; i < hull.length; i++) {
-    const j = (i + 1) % hull.length;
-    area += hull[i]!.x * hull[j]!.y;
-    area -= hull[j]!.x * hull[i]!.y;
-  }
-  return Math.abs(area) / 2;
-}
+// convexHull (Andrew's monotone chain) and convexHullArea are reserved
+// for future tight-bounding-box nesting optimisation; omitted from BLF pass.
 
 // ── Bottom-Left Fill (BLF) nesting algorithm ───────────────────────────────
 
@@ -167,7 +131,7 @@ function bottomLeftFill(nestingJob: NestingJob): NestingResult {
   }
 
   const totalPartArea = parts.reduce((sum, p) => sum + p.area, 0);
-  const usedArea = placements.reduce((sum, p) => sum + p.width * p.height, 0);
+  // usedArea is measured via bounding box dimensions below (usedWidth * usedHeight)
   const boundingBox = placements.length > 0 ? {
     minX: Math.min(...placements.map(p => p.x)),
     minY: Math.min(...placements.map(p => p.y)),
