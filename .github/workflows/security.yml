@@ -64,6 +64,13 @@ jobs:
         uses: github/codeql-action/analyze@v3
         with:
           category: "/language:${{ matrix.language }}"
+          upload: false
+
+      - name: Upload Scan Results
+        uses: actions/upload-artifact@v4
+        with:
+          name: sast-results-${{ matrix.language }}
+          path: ${{ runner.workspace }}/results/*.sarif
 
   secret-scan:
     name: Secret Scanning
