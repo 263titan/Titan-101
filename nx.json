@@ -30,9 +30,19 @@
       "!{projectRoot}/**/*.test.ts",
       "!{projectRoot}/**/__tests__/**/*"
     ],
-    "sharedGlobals": ["{workspaceRoot}/tsconfig.base.json", "{workspaceRoot}/eslint.config.mjs"]
+    "sharedGlobals": ["{workspaceRoot}/tsconfig.base.json", "{workspaceRoot}/eslint.config.mjs", "{workspaceRoot}/Cargo.toml", "{workspaceRoot}/Cargo.lock"]
   },
   "defaultBase": "develop",
   "nxCloudAccessToken": "",
-  "analytics": false
+  "analytics": false,
+  "tasksRunnerOptions": {
+    "default": {
+      "runner": "nx/tasks-runners/default",
+      "options": {
+        "cacheDirectory": ".nx/cache",
+        "parallel": 3,
+        "retainDependentProjects": true
+      }
+    }
+  }
 }

@@ -1,0 +1,62 @@
+{
+  "name": "titan-rip",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "engines/titan-rip/src",
+  "projectType": "library",
+  "tags": ["scope:engine", "type:rust"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo build --release -p titan-rip",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml",
+        "sharedGlobals"
+      ],
+      "outputs": [
+        "{workspaceRoot}/target/release/libtitan_rip.*"
+      ],
+      "cache": true
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo test -p titan-rip",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml"
+      ],
+      "cache": true
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo clippy -p titan-rip -- -D warnings",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml"
+      ],
+      "cache": true
+    },
+    "bench": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo bench -p titan-rip",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml",
+        "{projectRoot}/benches/**/*"
+      ],
+      "cache": true
+    }
+  }
+}

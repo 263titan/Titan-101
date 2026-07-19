@@ -9,7 +9,8 @@
       "options": {
         "command": "npx electron-vite build",
         "cwd": "apps/titan-plotsync"
-      }
+      },
+      "dependsOn": ["titangeometry:build", "titanboolean:build", "titanoffset:build", "truepath-engine:build", "plotvision-engine:build", "titan-engine-bridge:build"]
     },
     "test": {
       "executor": "nx:run-commands",

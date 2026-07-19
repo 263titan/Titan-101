@@ -8,16 +8,30 @@
     "build": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "cargo build --release",
-        "cwd": "engines/titankernel"
-      }
+        "command": "cargo build --release -p titankernel",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml",
+        "sharedGlobals"
+      ],
+      "outputs": [
+        "{workspaceRoot}/target/release/libtitankernel.*"
+      ],
+      "cache": true
     },
     "test": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "cargo test --release",
-        "cwd": "engines/titankernel"
-      }
+        "command": "cargo test -p titankernel --release",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml"
+      ],
+      "cache": true
     }
   }
 }

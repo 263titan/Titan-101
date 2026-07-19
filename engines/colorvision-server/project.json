@@ -10,7 +10,17 @@
       "options": {
         "command": "cargo build --release -p colorvision-server",
         "cwd": "."
-      }
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml",
+        "{projectRoot}/build.rs",
+        "sharedGlobals"
+      ],
+      "outputs": [
+        "{workspaceRoot}/target/release/colorvision-server"
+      ],
+      "cache": true
     },
     "build:debug": {
       "executor": "nx:run-commands",
@@ -24,14 +34,24 @@
       "options": {
         "command": "cargo test -p colorvision-server",
         "cwd": "."
-      }
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml"
+      ],
+      "cache": true
     },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
         "command": "cargo clippy -p colorvision-server -- -D warnings",
         "cwd": "."
-      }
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml"
+      ],
+      "cache": true
     }
   }
 }

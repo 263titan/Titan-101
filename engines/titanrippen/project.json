@@ -5,7 +5,38 @@
   "projectType": "library",
   "tags": ["scope:engine", "type:cpp"],
   "targets": {
-    "build": { "executor": "nx:run-commands", "options": { "command": "cmake -B build -S . && cmake --build build", "cwd": "engines/titanrippen" } },
-    "test": { "executor": "nx:run-commands", "options": { "command": "ctest --test-dir build", "cwd": "engines/titanrippen" } }
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cmake -B build -S . && cmake --build build --config Release",
+        "cwd": "engines/titanrippen"
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/include/**/*",
+        "{projectRoot}/CMakeLists.txt",
+        "sharedGlobals"
+      ],
+      "outputs": [
+        "{projectRoot}/build/titanrippen.dll",
+        "{projectRoot}/build/titanrippen.lib",
+        "{projectRoot}/build/titanrippen.pdb"
+      ],
+      "cache": true
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "ctest --test-dir build",
+        "cwd": "engines/titanrippen"
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/include/**/*",
+        "{projectRoot}/CMakeLists.txt",
+        "{projectRoot}/tests/**/*"
+      ],
+      "cache": true
+    }
   }
 }

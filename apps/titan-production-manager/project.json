@@ -5,7 +5,7 @@
   "projectType": "application",
   "tags": ["scope:app", "type:web-dashboard"],
   "targets": {
-    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/apps/titan-production-manager", "main": "apps/titan-production-manager/src/index.ts", "tsConfig": "apps/titan-production-manager/tsconfig.json" } },
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/apps/titan-production-manager", "main": "apps/titan-production-manager/src/index.ts", "tsConfig": "apps/titan-production-manager/tsconfig.json" }, "dependsOn": ["titankernel:build", "titancolor:build", "titan-engine-bridge:build"] },
     "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "apps/titan-production-manager/jest.config.ts" } },
     "lint": { "executor": "@nx/eslint:lint" }
   }

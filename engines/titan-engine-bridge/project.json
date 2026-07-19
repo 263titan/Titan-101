@@ -10,7 +10,20 @@
       "options": {
         "command": "napi build --release --platform",
         "cwd": "engines/titan-engine-bridge"
-      }
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml",
+        "{projectRoot}/build.rs",
+        "{projectRoot}/package.json",
+        "sharedGlobals"
+      ],
+      "outputs": [
+        "{projectRoot}/index.node",
+        "{projectRoot}/index.js",
+        "{projectRoot}/index.d.ts"
+      ],
+      "cache": true
     }
   }
 }

@@ -5,8 +5,45 @@
   "projectType": "library",
   "tags": ["scope:engine", "type:rust"],
   "targets": {
-    "build": { "executor": "nx:run-commands", "options": { "command": "cargo build --release", "cwd": "engines/titangeometry" } },
-    "test": { "executor": "nx:run-commands", "options": { "command": "cargo test", "cwd": "engines/titangeometry" } },
-    "lint": { "executor": "nx:run-commands", "options": { "command": "cargo clippy -- -D warnings", "cwd": "engines/titangeometry" } }
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo build --release -p titangeometry",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml",
+        "sharedGlobals"
+      ],
+      "outputs": [
+        "{workspaceRoot}/target/release/libtitangeometry.*"
+      ],
+      "cache": true
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo test -p titangeometry",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml"
+      ],
+      "cache": true
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo clippy -p titangeometry -- -D warnings",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml"
+      ],
+      "cache": true
+    }
   }
 }

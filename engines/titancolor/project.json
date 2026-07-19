@@ -5,8 +5,45 @@
   "projectType": "library",
   "tags": ["scope:engine", "type:rust"],
   "targets": {
-    "build": { "executor": "nx:run-commands", "options": { "command": "cargo build --release", "cwd": "engines/titancolor" } },
-    "test": { "executor": "nx:run-commands", "options": { "command": "cargo test", "cwd": "engines/titancolor" } },
-    "lint": { "executor": "nx:run-commands", "options": { "command": "cargo clippy -- -D warnings", "cwd": "engines/titancolor" } }
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo build --release -p titancolor",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml",
+        "sharedGlobals"
+      ],
+      "outputs": [
+        "{workspaceRoot}/target/release/libtitancolor.*"
+      ],
+      "cache": true
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo test -p titancolor",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml"
+      ],
+      "cache": true
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo clippy -p titancolor -- -D warnings",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml"
+      ],
+      "cache": true
+    }
   }
 }
