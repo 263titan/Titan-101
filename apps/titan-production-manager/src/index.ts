@@ -91,11 +91,7 @@ function daysAgo(days: number): string {
   return d.toISOString();
 }
 
-function _hoursAgo(hours: number): string {
-  const d = new Date();
-  d.setHours(d.getHours() - hours);
-  return d.toISOString();
-}
+
 
 function minutesAgo(minutes: number): string {
   const d = new Date();

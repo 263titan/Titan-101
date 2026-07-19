@@ -23,7 +23,7 @@ export function SyncView() {
     syncIntervalMs: 30_000,
     autoSync: true,
   });
-  const [isConfigLoaded, setIsConfigLoaded] = useState(false);
+
 
   useEffect(() => {
     async function loadConfig() {
@@ -34,7 +34,7 @@ export function SyncView() {
       } catch (e) {
         console.error('Failed to load sync config:', e);
       }
-      setIsConfigLoaded(true);
+
     }
     loadConfig();
   }, []);

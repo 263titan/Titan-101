@@ -188,6 +188,7 @@ export function generateMockDevices(count: number): Device[] {
         supportsPrint: def.type === 'printer' || def.type === 'print-and-cut',
       },
       createdAt: pastDate(randomBetween(30, 365)),
+      updatedAt: nowTs,
     };
   });
 }

@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "../../dist/libs/framework",
-    "rootDir": "src",
+    "declarationDir": "../../dist/libs/framework",
     "baseUrl": ".",
     "paths": {
       "@titan/common": ["../common/src/index.ts"],

@@ -43,7 +43,7 @@ interface PipelineTelemetryState {
   clearEvents: () => void;
 }
 
-export const usePipelineTelemetry = create<PipelineTelemetryState>((set, get) => ({
+export const usePipelineTelemetry = create<PipelineTelemetryState>((set, _get) => ({
   events: [],
   stats: {
     totalJobsProcessed: 0,

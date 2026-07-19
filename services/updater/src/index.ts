@@ -9,7 +9,7 @@ import { createLogger, TITAN_VERSION, UPDATE_CHANNELS } from '@titan/common';
 import type { UpdateChannel } from '@titan/common';
 
 const log = createLogger('updater');
-const app = express();
+const app: import('express').Express = express();
 const PORT = parseInt(process.env['UPDATE_PORT'] ?? '50080', 10);
 
 app.use(cors());

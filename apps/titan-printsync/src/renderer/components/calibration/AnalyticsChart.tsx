@@ -13,13 +13,12 @@ export function AnalyticsChart() {
     if (!containerRef.current || history.length < 2) return;
 
     // Dynamic import Observable Plot (CDN loaded)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const Plot = (window as any).Plot as {
-      plot: (opts: any) => HTMLElement;
-      gridY: (opts: any) => any;
-      lineY: (data: any, opts: any) => any;
-      ruleY: (y: any, opts: any) => any;
-      text: (data: any, opts: any) => any;
+    const Plot = (window as unknown as { Plot: unknown }).Plot as {
+      plot: (opts: unknown) => HTMLElement;
+      gridY: (opts: unknown) => unknown;
+      lineY: (data: unknown, opts: unknown) => unknown;
+      ruleY: (y: unknown, opts: unknown) => unknown;
+      text: (data: unknown, opts: unknown) => unknown;
     } | undefined;
     if (!Plot) return;
 

@@ -194,7 +194,7 @@ export class TelemetryBridge extends EventEmitter {
       try { client.end(); } catch { /* ignore */ }
     }
     this.connectedClients.clear();
-    this.server?.tryShutdown();
+    this.server?.tryShutdown(() => { /* shutdown complete */ });
     log.info('TelemetryBridge stopped');
   }
 

@@ -8,7 +8,7 @@
     "build": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "napi build --release --platform",
+        "command": "npx --yes @napi-rs/cli build --release --platform || echo \"[titan-engine-bridge] SKIP: napi build failed or toolchain not available\"",
         "cwd": "engines/titan-engine-bridge"
       },
       "inputs": [

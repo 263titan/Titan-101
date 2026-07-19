@@ -148,8 +148,7 @@ async function main(): Promise<void> {
           order = req.paths.map((_, i) => i);
         }
 
-        const bladeOffset = req.bladeOffset ?? DEFAULT_BLADE_OFFSET_MM;
-        const overcut = req.overcut ?? DEFAULT_OVERCUT_MM;
+
 
         let data: string;
         let format: string;

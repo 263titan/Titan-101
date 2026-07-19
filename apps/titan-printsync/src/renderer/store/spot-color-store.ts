@@ -4,7 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { create } from 'zustand';
-import type { SpotColor, SpotChannel, SpotColorType, SpotChannelType } from '../../shared/types.js';
+import type { SpotColor, SpotChannel, SpotChannelType } from '../../shared/types.js';
 
 // ── Built-in Pantone CMYK library (representative subset) ────────────────────
 

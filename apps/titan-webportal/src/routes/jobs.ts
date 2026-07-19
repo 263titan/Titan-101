@@ -1,5 +1,6 @@
 import express from 'express';
 import type { Job, JobStatus, PaginatedResponse } from '@titan/common';
+import type { Router } from 'express';
 
 const router = express.Router();
 
@@ -16,7 +17,7 @@ function paginate<T>(items: T[], page: number, pageSize: number): PaginatedRespo
   };
 }
 
-export function createJobsRouter(getJobs: () => Job[]) {
+export function createJobsRouter(getJobs: () => Job[]): Router {
   router.get('/', (req, res) => {
     const page = Math.max(1, parseInt(req.query['page'] as string, 10) || 1);
     const pageSize = Math.min(100, Math.max(1, parseInt(req.query['pageSize'] as string, 10) || 20));

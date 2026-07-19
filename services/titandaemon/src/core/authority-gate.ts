@@ -5,9 +5,15 @@
 // Blocks corrupted vectors from reaching the Rust/C++ engines.
 // ─────────────────────────────────────────────────────────────────────────────
 import crypto from 'crypto';
-import { createLogger, now } from '@titan/common';
 
-const _log = createLogger('titandaemon:authority-gate');
+
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function now(): string {
+  return new Date().toISOString();
+}
+
+
 
 // ── Types ────────────────────────────────────────────────────────────────────
 

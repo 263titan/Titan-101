@@ -238,15 +238,22 @@ export class TitanDocument extends EventEmitter {
   }
 
   static fromJSON(json: string): TitanDocument {
-    const data = JSON.parse(json);
-    const doc = new Document(data.settings);
-    doc.metadata = data.metadata;
-    doc.layers = data.layers;
-    doc.paths = data.paths;
-    doc.images = (data.images ?? []).map((i: Record<string, unknown>) => ({
+    const data = JSON.parse(json) as {
+      settings?: Partial<DocumentSettings>;
+      metadata?: DocumentMetadata;
+      layers?: DocumentLayer[];
+      paths?: GfxPath[];
+      images?: Record<string, unknown>[];
+    };
+    const doc = new TitanDocument(data.settings);
+    if (data.metadata) doc.metadata = data.metadata;
+    if (data.layers) doc.layers = data.layers;
+    if (data.paths) doc.paths = data.paths;
+    const imgs = (data.images ?? []).map((i) => ({
       ...i,
       pixels: new Uint8ClampedArray(i['pixels'] as number[]),
-    }));
+    })) as GfxImage[];
+    imgs.forEach(img => doc.addImage(img));
     return doc;
   }
 

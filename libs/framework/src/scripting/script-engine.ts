@@ -4,7 +4,7 @@
 // and e-commerce storefront integrations.
 // ─────────────────────────────────────────────────────────────────────────────
 import { EventEmitter } from 'events';
-import { createContext, type Context, type Script } from 'vm';
+import { createContext, type Context, Script as VmScript } from 'vm';
 import { randomUUID } from 'crypto';
 import { createLogger } from '@titan/common';
 import type { TitanDocument } from '../document/titan-document.js';
@@ -80,9 +80,9 @@ export class ScriptEngine extends EventEmitter {
     // Create a sandboxed context
     this.sandbox = createContext({
       console: {
-        log: (...args: unknown[]) => log.info('script:log', args),
-        error: (...args: unknown[]) => log.error('script:error', args),
-        warn: (...args: unknown[]) => log.warn('script:warn', args),
+        log: (...args: unknown[]) => { log.info('script:log', { args }); },
+        error: (...args: unknown[]) => { log.error('script:error', new Error(String(args[0]))); },
+        warn: (...args: unknown[]) => { log.warn('script:warn', { args }); },
       },
       setTimeout,
       setInterval,
@@ -103,8 +103,6 @@ export class ScriptEngine extends EventEmitter {
       parseInt,
       parseFloat,
       isNaN,
-      encodeURI,
-      decodeURI,
       encodeURI,
       decodeURI,
       Error,
@@ -227,7 +225,8 @@ export class ScriptEngine extends EventEmitter {
 
       // Compile and run
       const wrappedCode = `(async function() { ${script.code} })()`;
-      const vmScript = new (this._getScriptClass())(wrappedCode, { filename: `${script.name}.js` });
+      const VmScriptClass = this._getScriptClass();
+      const vmScript = new VmScriptClass(wrappedCode, { filename: `${script.name}.js` });
 
       const context = createContext(execContext, {
         name: `titan-script-${script.id}`,
@@ -267,18 +266,8 @@ export class ScriptEngine extends EventEmitter {
     }
   }
 
-  private _getScriptClass(): typeof Script {
-    // Dynamic import to avoid hard dependency
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      return require('vm').Script;
-    } catch {
-      // Fallback for environments without vm
-      return class MockScript {
-        constructor(_code: string, _opts?: unknown) {}
-        runInContext(_ctx: unknown, _opts?: unknown) { return undefined; }
-      } as unknown as typeof Script;
-    }
+  private _getScriptClass(): typeof VmScript {
+    return VmScript;
   }
 }
 

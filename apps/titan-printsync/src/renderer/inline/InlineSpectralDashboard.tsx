@@ -47,7 +47,7 @@ type InlineBridge = {
   };
 };
 
-const SPECTRAL_WAVELENGTHS = Array.from({ length: 31 }, (_, i) => 400 + i * 10);
+
 
 const SENSOR_BADGES: Record<string, { label: string; color: string; bg: string }> = {
   RGB: { label: 'RGB', color: 'text-cyan-400', bg: 'bg-cyan-500/10 border-cyan-500/20' },

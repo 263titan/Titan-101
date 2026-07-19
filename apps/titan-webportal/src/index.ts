@@ -44,7 +44,7 @@ app.get('*', (_req, res) => {
   res.sendFile(path.join(publicDir, 'index.html'));
 });
 
-const server = app.listen(PORT, () => {
+app.listen(PORT, () => {
   log.info('Titan Web Portal started', { port: PORT, url: `http://localhost:${PORT}` });
 });
 

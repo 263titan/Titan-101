@@ -1,5 +1,5 @@
 import type { FontSyncBridgeApi } from '../preload/index';
-import type { FontInfo, FontReference, MissingFontReport, SubstituteMatch } from '@titan/common';
+import type { FontInfo, MissingFontReport, SubstituteMatch } from '@titan/common';
 
 declare global {
   interface Window {

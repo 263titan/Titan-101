@@ -225,13 +225,13 @@ export class FrameworkPluginManager extends EventEmitter {
   }
 
   listPlugins(): PluginMeta[] {
-    return [...this.plugins.values()].map(({ onActivate: _, onDeactivate: __, ...meta }) => meta);
+    return [...this.plugins.values()].map(({ onActivate, onDeactivate, ...meta }) => meta);
   }
 
   getPlugin(id: string): PluginMeta | undefined {
     const p = this.plugins.get(id);
     if (!p) return undefined;
-    const { onActivate: _onActivate, onDeactivate: _onDeactivate, ...meta } = p;
+    const { onActivate, onDeactivate, ...meta } = p;
     return meta;
   }
 

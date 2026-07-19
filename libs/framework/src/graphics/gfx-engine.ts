@@ -74,6 +74,7 @@ export interface GfxImage {
   opacity: number;
   tag: PathTag;
   layer: string;
+  visible?: boolean;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

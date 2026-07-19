@@ -1,9 +1,10 @@
 import express from 'express';
 import type { Job, Device } from '@titan/common';
+import type { Router } from 'express';
 
 const router = express.Router();
 
-export function createReportsRouter(getJobs: () => Job[], getDevices: () => Device[]) {
+export function createReportsRouter(getJobs: () => Job[], getDevices: () => Device[]): Router {
   router.get('/production', (req, res) => {
     const dateFrom = req.query['dateFrom'] as string | undefined;
     const dateTo = req.query['dateTo'] as string | undefined;

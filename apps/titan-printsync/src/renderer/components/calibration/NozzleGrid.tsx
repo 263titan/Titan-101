@@ -17,7 +17,7 @@ export function NozzleGrid() {
   const clogRow = useCalibrationStore((s) => s.clogRow);
   const randomizeNozzles = useCalibrationStore((s) => s.randomizeNozzles);
 
-  const healthyCount = nozzles.filter((n) => n.status === 'healthy').length;
+
   const clogCount = nozzles.filter((n) => n.status === 'clogged').length;
   const deflCount = nozzles.filter((n) => n.status === 'deflected').length;
 

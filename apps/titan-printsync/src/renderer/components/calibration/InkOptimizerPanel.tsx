@@ -9,7 +9,7 @@ const CHANNEL_LABELS = ['C', 'M', 'Y', 'K', 'O', 'G', 'V'];
 const CHANNEL_COLORS = ['#06b6d4', '#ec4899', '#eab308', '#64748b', '#f97316', '#22c55e', '#8b5cf6'];
 
 export function InkOptimizerPanel() {
-  const targetLab = useCalibrationStore((s) => s.targetLab);
+
   const setTargetLab = useCalibrationStore((s) => s.setTargetLab);
   const selectedSubstrate = useCalibrationStore((s) => s.selectedSubstrate);
   const setSelectedSubstrate = useCalibrationStore((s) => s.setSelectedSubstrate);
@@ -32,7 +32,7 @@ export function InkOptimizerPanel() {
       if (api?.colorvision?.estimateSpectral) {
         // Use the real gRPC backend
         const lab = { l: inputL, a: inputA, b: inputB };
-        const result = await api.colorvision.estimateSpectral(lab, null, selectedSubstrate);
+        await api.colorvision.estimateSpectral(lab, null, selectedSubstrate);
 
         // Simulate optimization result from spectral estimate
         const recipe = {

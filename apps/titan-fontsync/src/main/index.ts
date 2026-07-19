@@ -110,10 +110,7 @@ async function saveLibrary(state: FontSyncState): Promise<void> {
 // ── Font hashing ─────────────────────────────────────────────────────────────
 import crypto from 'crypto';
 
-async function hashFile(filePath: string): Promise<string> {
-  const data = await fs.readFile(filePath);
-  return crypto.createHash('sha256').update(data).digest('hex');
-}
+
 
 // ── Sync config persistence ──────────────────────────────────────────────────
 const SYNC_CONFIG_PATH = path.join(app.getPath('userData'), 'sync-config.json');
@@ -239,7 +236,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('font:list-active', async () => {
     try {
-      const result = await grpcCall<{}, { fonts: ActivationRecord[] }>('ListFonts', {});
+      const result = await grpcCall<Record<string, never>, { fonts: ActivationRecord[] }>('ListFonts', {});
       return { fonts: result.fonts };
     } catch (e) {
       return { fonts: [], error: e instanceof Error ? e.message : String(e) };
@@ -418,7 +415,7 @@ function registerIpcHandlers(): void {
     try {
       const result = await grpcCall<{ filePath: string }, FontMetadata>('GetFontInfo', { filePath });
       return result;
-    } catch (e) {
+    } catch {
       return null;
     }
   });

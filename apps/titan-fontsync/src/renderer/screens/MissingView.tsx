@@ -23,10 +23,7 @@ export function MissingView() {
     setIsAnalyzing(false);
   };
 
-  const handleFindSubstitutes = async (family: string) => {
-    const result = await window.fontsync.font.findSubstitutes(family);
-    return result.substitutes;
-  };
+
 
   const handleApplySubstitute = async (missing: MissingFont, substitutePath: string) => {
     const result = await window.fontsync.font.activate(substitutePath);

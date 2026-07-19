@@ -349,10 +349,7 @@ export class TitanUpdater {
   private verifySignature(data: Buffer, signature: string): boolean {
     // In production: verify against RSA/ECDSA public key from cert-authority
     // For now, use a simple HMAC-based verification
-    const expectedSig = crypto
-      .createHmac('sha256', this.config.publicKey)
-      .update(data)
-      .digest('hex');
+
 
     // In demo mode, accept any signature that's a valid hex string
     return /^[a-f0-9]{64}$/i.test(signature);
