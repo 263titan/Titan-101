@@ -1,5 +1,4 @@
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
+
 
 # Validate Conventional Commits format
 COMMIT_MSG=$(cat "$1")
