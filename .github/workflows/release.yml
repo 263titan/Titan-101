@@ -102,7 +102,7 @@ jobs:
 
       - name: Build and push service images
         run: |
-          for service in titanflow titandaemon devicesync synctrace colorvision production-intel updater titan-cloudsync; do
+          for service in titanflow titandaemon devicesync synctrace colorvision production-intel updater cert-authority fontsrv plotvision truepath; do
             if [ -f "services/$service/Dockerfile" ]; then
               echo "Building $service..."
               docker buildx build \
