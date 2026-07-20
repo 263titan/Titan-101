@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+// @ts-expect-error react-native types not available
 import {
   View,
   Text,
@@ -128,7 +129,7 @@ export function ProductionReportScreen() {
       <FlatList
         data={grouped}
         renderItem={renderDateGroup}
-        keyExtractor={(item) => item.date}
+        keyExtractor={(item: { date: string; jobs: Job[] }) => item.date}
         contentContainerStyle={styles.listContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={

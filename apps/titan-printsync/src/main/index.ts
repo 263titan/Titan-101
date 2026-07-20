@@ -521,7 +521,7 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle('spectro:startSession', async (_e, config: { deviceId: string; substrate: string; inkSet: string; measurementMode: string }) => {
-    const session = spectroService.startCalibrationSession(config);
+    const session = spectroService.startCalibrationSession({ ...config, measurementMode: config.measurementMode as 'M0' | 'M1' | 'M2' });
     return { session };
   });
 
@@ -736,19 +736,19 @@ function registerIpcHandlers(): void {
     const spectral: number[] = [];
     for (let i = 0; i < SPECTRAL_CHANNELS; i++) {
       const tot = OBSERVER_X[i]! + OBSERVER_Y[i]! + OBSERVER_Z[i]!;
-      spectral.push(tot > 1e-10 ? (xyz[0] * OBSERVER_X[i]! + xyz[1] * OBSERVER_Y[i]! + xyz[2] * OBSERVER_Z[i]!) / tot : substrateReflectance);
+      spectral.push(tot > 1e-10 ? (xyz[0]! * OBSERVER_X[i]! + xyz[1]! * OBSERVER_Y[i]! + xyz[2]! * OBSERVER_Z[i]!) / tot : substrateReflectance);
     }
     for (let iter = 0; iter < 20; iter++) {
       let rx = 0, ry = 0, rz = 0, ys = 0;
       for (let i = 0; i < SPECTRAL_CHANNELS; i++) { rx += spectral[i]! * D65[i]! * OBSERVER_X[i]!; ry += spectral[i]! * D65[i]! * OBSERVER_Y[i]!; rz += spectral[i]! * D65[i]! * OBSERVER_Z[i]!; ys += D65[i]! * OBSERVER_Y[i]!; }
       if (ys > 1e-10) { rx /= ys; ry /= ys; rz /= ys; }
-      const err = [xyz[0] - rx, xyz[1] - ry, xyz[2] - rz];
-      if (Math.sqrt(err[0] ** 2 + err[1] ** 2 + err[2] ** 2) < 1e-6) break;
-      for (let i = 0; i < SPECTRAL_CHANNELS; i++) { spectral[i] = Math.max(0, Math.min(1, spectral[i]! + 0.3 * (err[0] * OBSERVER_X[i]! + err[1] * OBSERVER_Y[i]! + err[2] * OBSERVER_Z[i]!))); }
+      const err = [xyz[0]! - rx, xyz[1]! - ry, xyz[2]! - rz];
+      if (Math.sqrt(err[0]! ** 2 + err[1]! ** 2 + err[2]! ** 2) < 1e-6) break;
+      for (let i = 0; i < SPECTRAL_CHANNELS; i++) { spectral[i] = Math.max(0, Math.min(1, spectral[i]! + 0.3 * (err[0]! * OBSERVER_X[i]! + err[1]! * OBSERVER_Y[i]! + err[2]! * OBSERVER_Z[i]!))); }
     }
 
     // Lab
-    const fx = f(xyz[0] / 0.9642), fy = f(xyz[1]), fz = f(xyz[2] / 0.8251);
+    const fx = f(xyz[0]! / 0.9642), fy = f(xyz[1]!), fz = f(xyz[2]! / 0.8251);
     const lab = { l: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
     const de = Math.sqrt((lab.l - 95) ** 2 + (lab.a + 0.5) ** 2 + (lab.b - 1) ** 2);
 
@@ -818,6 +818,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('nesting:calculate', async (_e, { jobsJson, rollWidth, spacing }: { jobsJson: string; rollWidth: number; spacing: number }) => {
     // Use Rust engine if available, else compute in-process
     try {
+      // @ts-expect-error — native N-API module, not in node_modules
       const engineBridge = await import('titan-engine-bridge');
       if (engineBridge.calculate_nesting) {
         return engineBridge.calculate_nesting(jobsJson, rollWidth, spacing);
@@ -849,6 +850,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('nesting:calculate-with-rotation', async (_e, { jobsJson, rollWidth, spacing }: { jobsJson: string; rollWidth: number; spacing: number }) => {
     try {
+      // @ts-expect-error — native N-API module, not in node_modules
       const engineBridge = await import('titan-engine-bridge');
       if (engineBridge.calculate_nesting_with_rotation) {
         return engineBridge.calculate_nesting_with_rotation(jobsJson, rollWidth, spacing);
@@ -861,6 +863,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('spooler:list-printers', async () => {
     // Try native WinSpool if available
     try {
+      // @ts-expect-error — native module, not in node_modules
       const devicesync = await import('devicesync');
       if (devicesync.listAvailablePrinters) {
         return devicesync.listAvailablePrinters();
@@ -876,6 +879,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('spooler:spool', async (_e, { printerName, data, jobName }: { printerName: string; data: number[]; jobName: string }) => {
     try {
+      // @ts-expect-error — native module, not in node_modules
       const devicesync = await import('devicesync');
       if (devicesync.spoolDirectToPrinter) {
         return new Promise<{ success: boolean; bytesWritten: number }>((resolve) => {
@@ -892,6 +896,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('spooler:stats', async () => {
     try {
+      // @ts-expect-error — native module, not in node_modules
       const devicesync = await import('devicesync');
       if (devicesync.getSpoolerStats) {
         return devicesync.getSpoolerStats();
@@ -953,6 +958,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('import:parse-pdf', async (_e, { filePath }: { filePath: string }) => {
     try {
+      // @ts-expect-error — native N-API module, not in node_modules
       const engineBridge = await import('titan-engine-bridge');
       if (engineBridge.parse_pdf_structure) {
         const data = await fs.readFile(filePath);
@@ -982,7 +988,7 @@ function registerIpcHandlers(): void {
 
   // ── TitanDaemon Bridge (Orchestrator Monitoring) ─────────────────────
   setupDaemonBridge({
-    windowRef: mainWindow,
+    windowRef: mainWindow!,
     onSubmitFile: async (filePath) => {
       return { id: `local-${Date.now()}` };
     },

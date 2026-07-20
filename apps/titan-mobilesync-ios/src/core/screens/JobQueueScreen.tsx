@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+// @ts-expect-error react-native types not available
 import {
   View,
   Text,
@@ -165,15 +166,15 @@ export function JobQueueScreen({ navigation }: JobQueueScreenProps) {
       <FlatList
         horizontal
         data={STATUS_FILTERS}
-        renderItem={({ item }) => renderFilterChip(item)}
-        keyExtractor={(item) => item}
+        renderItem={({ item }: { item: JobStatus | 'all' }) => renderFilterChip(item)}
+        keyExtractor={(item: JobStatus | 'all') => item}
         style={styles.filterBar}
         showsHorizontalScrollIndicator={false}
       />
       <FlatList
         data={jobs}
         renderItem={renderJob}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item: Job) => item.id}
         contentContainerStyle={styles.listContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={

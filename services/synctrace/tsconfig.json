@@ -1,8 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "../../dist/services/synctrace",
-    "baseUrl": "."
+    "outDir": "../../dist/services/synctrace"
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"]

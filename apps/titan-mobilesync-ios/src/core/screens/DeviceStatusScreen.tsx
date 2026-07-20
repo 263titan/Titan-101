@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+// @ts-expect-error react-native types not available
 import {
   View,
   Text,
@@ -121,7 +122,7 @@ export function DeviceStatusScreen() {
       <FlatList
         data={devices}
         renderItem={renderDevice}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item: Device) => item.id}
         contentContainerStyle={styles.listContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={

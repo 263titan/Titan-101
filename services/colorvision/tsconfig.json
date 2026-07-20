@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "../../dist/services/colorvision", "baseUrl": "." },
+  "compilerOptions": { "outDir": "../../dist/services/colorvision" },
   "include": ["src/**/*.ts"], "exclude": ["node_modules","dist"]
 }

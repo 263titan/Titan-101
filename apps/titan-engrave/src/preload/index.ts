@@ -26,4 +26,3 @@ const api: TitanEngraveBridge = {
 };
 
 contextBridge.exposeInMainWorld('titanEngrave', api);
-export type { TitanEngraveBridge };

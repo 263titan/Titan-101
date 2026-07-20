@@ -26,4 +26,3 @@ const api: TitanDtfBridge = {
 };
 
 contextBridge.exposeInMainWorld('titanDtf', api);
-export type { TitanDtfBridge };

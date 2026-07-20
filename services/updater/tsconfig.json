@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "../../dist/services/updater", "baseUrl": "." },
+  "compilerOptions": { "outDir": "../../dist/services/updater" },
   "include": ["src/**/*.ts"], "exclude": ["node_modules","dist","src/**/*.test.ts"]
 }

@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+// @ts-expect-error react-native types not available
 import {
   View,
   Text,
@@ -156,7 +157,7 @@ export function JobDetailScreen({ route }: Props) {
           <FlatList
             data={job.assets}
             renderItem={renderAsset}
-            keyExtractor={(item) => item.id}
+            keyExtractor={(item: JobAsset) => item.id}
             scrollEnabled={false}
           />
         </View>

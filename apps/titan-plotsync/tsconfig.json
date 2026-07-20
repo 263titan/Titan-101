@@ -1,6 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "../../dist/apps/titan-plotsync", "baseUrl": ".", "jsx": "react-jsx" },
+  "compilerOptions": { "outDir": "../../dist/apps/titan-plotsync", "jsx": "react-jsx" },
   "include": ["src/**/*.ts", "src/**/*.tsx"],
   "exclude": ["node_modules", "dist"]
 }

@@ -546,7 +546,7 @@ mod tests {
             }
         }
 
-        let frame = crate::hal::FramePayload {
+        let frame = FramePayload {
             width: 10,
             height: 10,
             pixels: &pixels,

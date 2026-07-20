@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "../../dist/services/titandaemon", "baseUrl": "." },
+  "compilerOptions": { "outDir": "../../dist/services/titandaemon" },
   "include": ["src/**/*.ts"], "exclude": ["node_modules","dist"]
 }

@@ -26,4 +26,3 @@ const api: TitanWorkflowBridge = {
 };
 
 contextBridge.exposeInMainWorld('titanWorkflow', api);
-export type { TitanWorkflowBridge };

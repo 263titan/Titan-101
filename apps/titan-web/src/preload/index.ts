@@ -26,4 +26,3 @@ const api: TitanWebBridge = {
 };
 
 contextBridge.exposeInMainWorld('titanWeb', api);
-export type { TitanWebBridge };

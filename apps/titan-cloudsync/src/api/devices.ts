@@ -1,24 +1,22 @@
-import express from 'express';
+import express, { type Request, type Response } from 'express';
 import { createLogger } from '@titan/common';
 import type { Device } from '@titan/common';
 import { authMiddleware } from '../auth/middleware.js';
 
-import type { Router } from 'express';
-
 const log = createLogger('cloudsync:devices');
-const router: Router = express.Router();
+const router = express.Router();
 
 const devices = new Map<string, Device>();
 
 router.use(authMiddleware);
 
-router.get('/api/v1/devices', (_req, res) => {
+router.get('/api/v1/devices', (_req: Request, res: Response) => {
   const items = Array.from(devices.values());
   log.debug('Listed devices', { count: items.length });
   res.json({ items, total: items.length });
 });
 
-router.get('/api/v1/devices/:id/status', (req, res) => {
+router.get('/api/v1/devices/:id/status', (req: Request, res: Response) => {
   const device = devices.get(req.params['id']);
   if (!device) {
     res.status(404).json({ code: 'NOT_FOUND', message: `Device '${req.params['id']}' not found` });

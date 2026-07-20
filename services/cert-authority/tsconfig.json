@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "../../dist/services/cert-authority", "baseUrl": "." },
+  "compilerOptions": { "outDir": "../../dist/services/cert-authority" },
   "include": ["src/**/*.ts"], "exclude": ["node_modules","dist"]
 }

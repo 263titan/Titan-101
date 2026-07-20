@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { type Request, type Response } from 'express';
 import cors from 'cors';
 import { createLogger } from '@titan/common';
 import { config } from './config/index.js';
@@ -18,7 +18,7 @@ async function main(): Promise<void> {
   app.use(devicesRouter);
   app.use(webhooksRouter);
 
-  app.get('/health', (_req, res) => {
+  app.get('/health', (_req: Request, res: Response) => {
     res.json({ status: 'ok', service: 'titan-cloudsync', timestamp: new Date().toISOString() });
   });
 

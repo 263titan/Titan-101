@@ -279,7 +279,7 @@ export class SyncTraceServer {
   }
 
   /** Run periodic log retention cleanup */
-  scheduleRetention(intervalMs = 3_600_000): NodeJS.Timer {
+  scheduleRetention(intervalMs = 3_600_000): NodeJS.Timeout {
     return setInterval(() => {
       const { deleted } = this.store.runRetention();
       if (deleted > 0) log.info('Retention pass complete', { deleted });

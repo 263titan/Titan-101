@@ -106,7 +106,7 @@ export const RenderAnalyticsPanel: React.FC = () => {
     }
   }, [jobId, api]);
 
-  const statusCfg = STATUS_CONFIG[telemetry?.status ?? 'idle'] ?? STATUS_CONFIG.idle;
+  const statusCfg = (STATUS_CONFIG[telemetry?.status ?? 'idle'] ?? STATUS_CONFIG.idle)!;
 
   return (
     <div className="bg-[#0a0b12] border border-slate-800/60 rounded-2xl p-5 shadow-2xl font-mono text-slate-200 w-full">

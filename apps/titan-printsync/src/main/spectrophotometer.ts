@@ -46,7 +46,7 @@ export interface CalibrationSession {
   inkSet: string;
   measurementMode: 'M0' | 'M1' | 'M2';
   patchCount: number;
-  targetPatches: Array<{ l: number; a: number; b: number; density: number }>;
+  targetPatches: Array<{ l: number; a: number; b: number; density: number; channel: string }>;
   measurements: SpectralMeasurement[];
   linearizationLuts: Record<string, number[]>;  // channel → 256-entry LUT
   deltaEResult?: {
@@ -320,6 +320,7 @@ export class SpectrophotometerService extends EventEmitter {
         a: p.expectedLab.a,
         b: p.expectedLab.b,
         density: p.expectedDensity,
+        channel: p.channel,
       })),
       measurements: [],
       linearizationLuts: {},

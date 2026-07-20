@@ -1,17 +1,16 @@
-import express from 'express';
+import express, { type Request, type Response } from 'express';
 import { createLogger, generateId, now } from '@titan/common';
 import type { Job, JobStatus, JobType, JobPriority, PaginatedResponse } from '@titan/common';
 import { authMiddleware, type AuthRequest } from '../auth/middleware.js';
-import type { Router } from 'express';
 
 const log = createLogger('cloudsync:jobs');
-const router: Router = express.Router();
+const router = express.Router();
 
 const jobs = new Map<string, Job>();
 
 router.use(authMiddleware);
 
-router.get('/api/v1/jobs', (req, res) => {
+router.get('/api/v1/jobs', (req: Request, res: Response) => {
   const page = Math.max(1, Number.parseInt(req.query['page'] as string, 10) || 1);
   const pageSize = Math.min(100, Math.max(1, Number.parseInt(req.query['pageSize'] as string, 10) || 20));
   const statusFilter = req.query['status'] as JobStatus | undefined;
@@ -37,7 +36,7 @@ router.get('/api/v1/jobs', (req, res) => {
   res.json(response);
 });
 
-router.get('/api/v1/jobs/:id', (req, res) => {
+router.get('/api/v1/jobs/:id', (req: Request, res: Response) => {
   const job = jobs.get(req.params['id']);
   if (!job) {
     res.status(404).json({ code: 'NOT_FOUND', message: `Job '${req.params['id']}' not found` });
@@ -46,7 +45,7 @@ router.get('/api/v1/jobs/:id', (req, res) => {
   res.json(job);
 });
 
-router.post('/api/v1/jobs', (req: AuthRequest, res) => {
+router.post('/api/v1/jobs', (req: AuthRequest, res: Response) => {
   const { title, type, priority, metadata } = req.body as {
     title?: string;
     type?: JobType;
@@ -78,7 +77,7 @@ router.post('/api/v1/jobs', (req: AuthRequest, res) => {
   res.status(201).json(job);
 });
 
-router.delete('/api/v1/jobs/:id', (req, res) => {
+router.delete('/api/v1/jobs/:id', (req: Request, res: Response) => {
   const job = jobs.get(req.params['id']);
   if (!job) {
     res.status(404).json({ code: 'NOT_FOUND', message: `Job '${req.params['id']}' not found` });

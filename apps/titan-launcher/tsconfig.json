@@ -2,7 +2,6 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "../../dist/apps/titan-launcher",
-    "baseUrl": ".",
     "jsx": "react-jsx",
     "lib": ["ES2022","DOM","DOM.Iterable"]
   },

@@ -157,7 +157,6 @@ export class StreamingPDFParser extends EventEmitter {
   async *parseStreaming(): AsyncGenerator<VectorPrimitive> {
     const stream = createReadStream(this.filePath, {
       highWaterMark: PAGE_SIZE,
-      encoding: null,
     });
 
     let remainder = Buffer.alloc(0);
@@ -218,14 +217,14 @@ export class StreamingPDFParser extends EventEmitter {
     const headerMatch = text.match(/^(\d+)\s+(\d+)\s+obj/);
     if (!headerMatch) return null;
 
-    const objNum = parseInt(headerMatch[1], 10);
-    const genNum = parseInt(headerMatch[2], 10);
+    const objNum = parseInt(headerMatch[1]!, 10);
+    const genNum = parseInt(headerMatch[2]!, 10);
     const body = text.substring(headerMatch[0].length).trim();
 
     // Determine object type from dictionary
     let type = 'unknown';
     const typeMatch = body.match(/\/Type\s*\/(\w+)/);
-    if (typeMatch) type = typeMatch[1];
+    if (typeMatch) type = typeMatch[1]!;
 
     const data: Record<string, unknown> = {};
 
@@ -285,10 +284,10 @@ export class StreamingPDFParser extends EventEmitter {
     const nums = value.match(/[\d.]+/g);
     if (!nums || nums.length < 4) return null;
     return {
-      x: parseFloat(nums[0]),
-      y: parseFloat(nums[1]),
-      width: parseFloat(nums[2]),
-      height: parseFloat(nums[3]),
+      x: parseFloat(nums[0]!),
+      y: parseFloat(nums[1]!),
+      width: parseFloat(nums[2]!),
+      height: parseFloat(nums[3]!),
     };
   }
 

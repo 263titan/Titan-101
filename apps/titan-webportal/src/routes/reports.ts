@@ -1,11 +1,11 @@
 import express from 'express';
 import type { Job, Device } from '@titan/common';
-import type { Router } from 'express';
+import type { Request, Response, Router } from 'express';
 
 const router = express.Router();
 
 export function createReportsRouter(getJobs: () => Job[], getDevices: () => Device[]): Router {
-  router.get('/production', (req, res) => {
+  router.get('/production', (req: Request, res: Response) => {
     const dateFrom = req.query['dateFrom'] as string | undefined;
     const dateTo = req.query['dateTo'] as string | undefined;
 
@@ -58,7 +58,7 @@ export function createReportsRouter(getJobs: () => Job[], getDevices: () => Devi
     });
   });
 
-  router.get('/efficiency', (req, res) => {
+  router.get('/efficiency', (req: Request, res: Response) => {
     const dateFrom = req.query['dateFrom'] as string | undefined;
     const dateTo = req.query['dateTo'] as string | undefined;
 

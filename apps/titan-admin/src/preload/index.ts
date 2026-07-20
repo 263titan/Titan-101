@@ -26,4 +26,3 @@ const api: TitanAdminBridge = {
 };
 
 contextBridge.exposeInMainWorld('titanAdmin', api);
-export type { TitanAdminBridge };

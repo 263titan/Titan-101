@@ -36,11 +36,11 @@ function euclideanDist(a: { x: number; y: number }, b: { x: number; y: number })
 }
 
 function pathStart(path: CutPoint[]): { x: number; y: number } {
-  return path.length > 0 ? path[0] : { x: 0, y: 0 };
+  return path.length > 0 ? path[0]! : { x: 0, y: 0 };
 }
 
 function pathEnd(path: CutPoint[]): { x: number; y: number } {
-  return path.length > 0 ? path[path.length - 1] : { x: 0, y: 0 };
+  return path.length > 0 ? path[path.length - 1]! : { x: 0, y: 0 };
 }
 
 /** Nearest-neighbor heuristic with directional inversion check */
@@ -57,7 +57,7 @@ function nearestNeighborSort(paths: CutPoint[][]): CutPoint[][] {
     let flipPath = false;
 
     for (let i = 0; i < unvisited.length; i++) {
-      const path = unvisited[i];
+      const path = unvisited[i]!;
       if (path.length === 0) continue;
 
       const startDist = euclideanDist(currentPos, pathStart(path));
@@ -75,7 +75,7 @@ function nearestNeighborSort(paths: CutPoint[][]): CutPoint[][] {
       }
     }
 
-    let target = unvisited.splice(bestIdx, 1)[0];
+    let target = unvisited.splice(bestIdx, 1)[0]!;
     if (flipPath) target = [...target].reverse();
     sorted.push(target);
 
@@ -101,13 +101,13 @@ function twoOptImprove(
 
     for (let i = 0; i < paths.length - 1; i++) {
       for (let j = i + 2; j < paths.length; j++) {
-        const aEnd = pathEnd(paths[i]);
-        const bStart = pathStart(paths[i + 1]);
-        const cEnd = pathEnd(paths[j]);
-        const dStart = j + 1 < paths.length ? pathStart(paths[j + 1]) : null;
+        const aEnd = pathEnd(paths[i]!);
+        const bStart = pathStart(paths[i + 1]!);
+        const cEnd = pathEnd(paths[j]!);
+        const dStart = j + 1 < paths.length ? pathStart(paths[j + 1]!) : null;
 
         const currentCost = euclideanDist(aEnd, bStart) + (dStart ? euclideanDist(cEnd, dStart) : 0);
-        const newCost = euclideanDist(aEnd, pathStart(paths[j])) + euclideanDist(pathEnd(paths[i + 1]), dStart ?? pathEnd(paths[j]));
+        const newCost = euclideanDist(aEnd, pathStart(paths[j]!)) + euclideanDist(pathEnd(paths[i + 1]!), dStart ?? pathEnd(paths[j]!));
 
         if (newCost < currentCost - 0.001) {
           const reversed = paths.slice(i + 1, j + 1).reverse();
@@ -132,7 +132,7 @@ function applyBladeOffset(
     path.map((pt, i) => {
       if (pt.command !== 'CUT_TO' || i === 0) return { ...pt };
 
-      const prev = path[i - 1];
+      const prev = path[i - 1]!;
       const dx = pt.x - prev.x;
       const dy = pt.y - prev.y;
       const len = Math.sqrt(dx * dx + dy * dy);
@@ -164,10 +164,10 @@ function injectBladeActions(
     let lastAngle = 0;
 
     for (let i = 0; i < path.length; i++) {
-      const pt = path[i];
+      const pt = path[i]!;
 
       if (i > 0 && pt.command === 'CUT_TO') {
-        const prev = path[i - 1];
+        const prev = path[i - 1]!;
         const dx = pt.x - prev.x;
         const dy = pt.y - prev.y;
         if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) {

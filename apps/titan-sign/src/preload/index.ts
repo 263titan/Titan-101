@@ -26,4 +26,3 @@ const api: TitanSignBridge = {
 };
 
 contextBridge.exposeInMainWorld('titanSign', api);
-export type { TitanSignBridge };

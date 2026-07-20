@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { type Request, type Response } from 'express';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -40,7 +40,7 @@ app.use('/api/v1/jobs', createJobsRouter(getJobs));
 app.use('/api/v1/devices', createDevicesRouter(getDevices));
 app.use('/api/v1/reports', createReportsRouter(getJobs, getDevices));
 
-app.get('*', (_req, res) => {
+app.get('*', (_req: Request, res: Response) => {
   res.sendFile(path.join(publicDir, 'index.html'));
 });
 

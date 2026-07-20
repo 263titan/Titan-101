@@ -1,10 +1,9 @@
-import express from 'express';
+import express, { type Request, type Response } from 'express';
 import { createLogger, generateId } from '@titan/common';
 import { authMiddleware } from '../auth/middleware.js';
-import type { Router } from 'express';
 
 const log = createLogger('cloudsync:webhooks');
-const router: Router = express.Router();
+const router = express.Router();
 
 export interface Webhook {
   id: string;
@@ -17,13 +16,13 @@ const webhooks = new Map<string, Webhook>();
 
 router.use(authMiddleware);
 
-router.get('/api/v1/webhooks', (_req, res) => {
+router.get('/api/v1/webhooks', (_req: Request, res: Response) => {
   const items = Array.from(webhooks.values());
   log.debug('Listed webhooks', { count: items.length });
   res.json({ items, total: items.length });
 });
 
-router.post('/api/v1/webhooks', (req, res) => {
+router.post('/api/v1/webhooks', (req: Request, res: Response) => {
   const { url, events } = req.body as { url?: string; events?: string[] };
 
   if (!url || !events || events.length === 0) {
@@ -44,7 +43,7 @@ router.post('/api/v1/webhooks', (req, res) => {
   res.status(201).json(webhook);
 });
 
-router.delete('/api/v1/webhooks/:id', (req, res) => {
+router.delete('/api/v1/webhooks/:id', (req: Request, res: Response) => {
   if (!webhooks.has(req.params['id'])) {
     res.status(404).json({ code: 'NOT_FOUND', message: `Webhook '${req.params['id']}' not found` });
     return;

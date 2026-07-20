@@ -6,3 +6,29 @@ packages:
   - 'libs/*'
   - 'sdk/*'
   - 'tests/*'
+
+nodeLinker: hoisted
+strictPeerDependencies: false
+autoInstallPeers: true
+networkConcurrency: 4
+fetchTimeout: 120000
+fetchRetries: 5
+fetchRetryMintimeout: 30000
+minimumReleaseAge: 0
+blockExoticSubdeps: false
+
+overrides:
+  esbuild: "0.28.1"
+  adm-zip: "0.6.0"
+  fast-xml-parser: "5.10.1"
+  uuid: "14.0.1"
+
+onlyBuiltDependencies:
+  - '@github/keytar'
+  - better-sqlite3
+  - bufferutil
+  - electron-winstaller
+  - esbuild
+  - nx
+  - protobufjs
+  - unrs-resolver

@@ -5,8 +5,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import express, {
-  type Request,
-  type Response,
   type NextFunction,
 } from 'express';
 import cors from 'cors';
@@ -75,11 +73,11 @@ function broadcastWSEvent(event: string, data: unknown): void {
 
 // ── Response helpers ──────────────────────────────────────────────────────────
 
-function respondSuccess<T>(res: Response, data: T, status = 200): void {
+function respondSuccess<T>(res: any, data: T, status = 200): void {
   res.status(status).json({ success: true, data });
 }
 
-function respondError(res: Response, message: string, status = 400): void {
+function respondError(res: any, message: string, status = 400): void {
   res.status(status).json({ success: false, error: message });
 }
 
@@ -582,7 +580,7 @@ function createApp(): express.Express {
   app.use(express.json());
 
   // ── Health ──────────────────────────────────────────────────────────────
-  app.get('/health', (_req: Request, res: Response) => {
+  app.get('/health', (_req: any, res: any) => {
     respondSuccess(res, {
       status: 'ok',
       service: 'titan-production-manager',
@@ -593,7 +591,7 @@ function createApp(): express.Express {
   });
 
   // ── Dashboard summary ──────────────────────────────────────────────────
-  app.get('/api/dashboard', (_req: Request, res: Response) => {
+  app.get('/api/dashboard', (_req: any, res: any) => {
     const today = new Date().toISOString().split('T')[0]!;
     let jobsToday = 0;
     let revenueTodayCents = 0;
@@ -661,7 +659,7 @@ function createApp(): express.Express {
   // ── Jobs ────────────────────────────────────────────────────────────────
 
   // GET /api/jobs/stats (must be before /:id)
-  app.get('/api/jobs/stats', (_req: Request, res: Response) => {
+  app.get('/api/jobs/stats', (_req: any, res: any) => {
     const stats = {
       total: jobs.size,
       byStatus: {} as Record<JobStatus, number>,
@@ -712,7 +710,7 @@ function createApp(): express.Express {
   });
 
   // GET /api/jobs
-  app.get('/api/jobs', (req: Request, res: Response) => {
+  app.get('/api/jobs', (req: any, res: any) => {
     const {
       status,
       type,
@@ -777,7 +775,7 @@ function createApp(): express.Express {
   });
 
   // GET /api/jobs/:id
-  app.get('/api/jobs/:id', (req: Request, res: Response) => {
+  app.get('/api/jobs/:id', (req: any, res: any) => {
     const job = jobs.get(req.params['id'] as string);
     if (!job) {
       respondError(res, 'Job not found', 404);
@@ -787,7 +785,7 @@ function createApp(): express.Express {
   });
 
   // POST /api/jobs
-  app.post('/api/jobs', (req: Request, res: Response) => {
+  app.post('/api/jobs', (req: any, res: any) => {
     const { title, type, priority, metadata, assets } = req.body as Partial<Job>;
     if (!title || !type || !priority) {
       respondError(res, 'title, type, and priority are required');
@@ -830,7 +828,7 @@ function createApp(): express.Express {
   });
 
   // PATCH /api/jobs/:id
-  app.patch('/api/jobs/:id', (req: Request, res: Response) => {
+  app.patch('/api/jobs/:id', (req: any, res: any) => {
     const job = jobs.get(req.params['id'] as string);
     if (!job) {
       respondError(res, 'Job not found', 404);
@@ -892,7 +890,7 @@ function createApp(): express.Express {
   });
 
   // DELETE /api/jobs/:id
-  app.delete('/api/jobs/:id', (req: Request, res: Response) => {
+  app.delete('/api/jobs/:id', (req: any, res: any) => {
     const job = jobs.get(req.params['id'] as string);
     if (!job) {
       respondError(res, 'Job not found', 404);
@@ -914,7 +912,7 @@ function createApp(): express.Express {
   });
 
   // POST /api/jobs/:id/retry
-  app.post('/api/jobs/:id/retry', (req: Request, res: Response) => {
+  app.post('/api/jobs/:id/retry', (req: any, res: any) => {
     const job = jobs.get(req.params['id'] as string);
     if (!job) {
       respondError(res, 'Job not found', 404);
@@ -941,7 +939,7 @@ function createApp(): express.Express {
   });
 
   // POST /api/jobs/bulk
-  app.post('/api/jobs/bulk', (req: Request, res: Response) => {
+  app.post('/api/jobs/bulk', (req: any, res: any) => {
     const jobDefs = req.body as Array<{ title: string; type: JobType; priority: JobPriority; metadata?: Record<string, string> }>;
 
     if (!Array.isArray(jobDefs) || jobDefs.length === 0) {
@@ -984,11 +982,11 @@ function createApp(): express.Express {
 
   // ── Devices ──────────────────────────────────────────────────────────────
 
-  app.get('/api/devices', (_req: Request, res: Response) => {
+  app.get('/api/devices', (_req: any, res: any) => {
     respondSuccess(res, Array.from(devices.values()));
   });
 
-  app.get('/api/devices/:id', (req: Request, res: Response) => {
+  app.get('/api/devices/:id', (req: any, res: any) => {
     const device = devices.get(req.params['id'] as string);
     if (!device) {
       respondError(res, 'Device not found', 404);
@@ -1015,7 +1013,7 @@ function createApp(): express.Express {
     });
   });
 
-  app.patch('/api/devices/:id', (req: Request, res: Response) => {
+  app.patch('/api/devices/:id', (req: any, res: any) => {
     const device = devices.get(req.params['id'] as string);
     if (!device) {
       respondError(res, 'Device not found', 404);
@@ -1039,7 +1037,7 @@ function createApp(): express.Express {
 
   // ── Scheduling ──────────────────────────────────────────────────────────
 
-  app.get('/api/schedule', (_req: Request, res: Response) => {
+  app.get('/api/schedule', (_req: any, res: any) => {
     const queue = Array.from(jobs.values())
       .filter((j) => j.status === 'queued' || j.status === 'preflight' || j.status === 'ripping')
       .sort((a, b) => {
@@ -1064,7 +1062,7 @@ function createApp(): express.Express {
     });
   });
 
-  app.post('/api/schedule/optimize', (_req: Request, res: Response) => {
+  app.post('/api/schedule/optimize', (_req: any, res: any) => {
     const queue = Array.from(jobs.values())
       .filter((j) => j.status === 'queued')
       .sort((a, b) => {
@@ -1091,7 +1089,7 @@ function createApp(): express.Express {
     });
   });
 
-  app.patch('/api/schedule/reorder', (req: Request, res: Response) => {
+  app.patch('/api/schedule/reorder', (req: any, res: any) => {
     const { jobIds } = req.body as { jobIds?: string[] };
     if (!Array.isArray(jobIds) || jobIds.length === 0) {
       respondError(res, 'jobIds array is required');
@@ -1113,7 +1111,7 @@ function createApp(): express.Express {
 
   // ── Reports ─────────────────────────────────────────────────────────────
 
-  app.get('/api/reports/throughput', (_req: Request, res: Response) => {
+  app.get('/api/reports/throughput', (_req: any, res: any) => {
     const nowTime = new Date();
     const hourly: { hour: string; count: number }[] = [];
 
@@ -1153,7 +1151,7 @@ function createApp(): express.Express {
     });
   });
 
-  app.get('/api/reports/costs', (_req: Request, res: Response) => {
+  app.get('/api/reports/costs', (_req: any, res: any) => {
     let totalMaterial = 0;
     let totalInk = 0;
     let totalLabour = 0;
@@ -1189,7 +1187,7 @@ function createApp(): express.Express {
     });
   });
 
-  app.get('/api/reports/efficiency', (_req: Request, res: Response) => {
+  app.get('/api/reports/efficiency', (_req: any, res: any) => {
     let totalJobs = 0;
     let completedFirstPass = 0;
     let failedJobs = 0;
@@ -1230,7 +1228,7 @@ function createApp(): express.Express {
     });
   });
 
-  app.get('/api/reports/summary', (_req: Request, res: Response) => {
+  app.get('/api/reports/summary', (_req: any, res: any) => {
     const today = new Date().toISOString().split('T')[0]!;
     let jobsToday = 0;
     let completedToday = 0;
@@ -1288,7 +1286,7 @@ function createApp(): express.Express {
 
   // ── Inventory: Substrates ──────────────────────────────────────────────
 
-  app.get('/api/inventory/substrates', (_req: Request, res: Response) => {
+  app.get('/api/inventory/substrates', (_req: any, res: any) => {
     const result = Array.from(substrates.values()).map((sub) => ({
       ...sub,
       stockLevelMeters: randomBetween(15, 300),
@@ -1298,7 +1296,7 @@ function createApp(): express.Express {
     respondSuccess(res, result);
   });
 
-  app.post('/api/inventory/substrates', (req: Request, res: Response) => {
+  app.post('/api/inventory/substrates', (req: any, res: any) => {
     const body = req.body as Partial<Substrate>;
     if (!body.name || !body.type || !body.widthMm || !body.costPerSqMeterCents) {
       respondError(res, 'name, type, widthMm, and costPerSqMeterCents are required');
@@ -1324,7 +1322,7 @@ function createApp(): express.Express {
 
   // ── Inventory: Ink levels ──────────────────────────────────────────────
 
-  app.get('/api/inventory/inks', (_req: Request, res: Response) => {
+  app.get('/api/inventory/inks', (_req: any, res: any) => {
     const inkData: Array<{
       deviceId: string;
       deviceName: string;
@@ -1347,7 +1345,7 @@ function createApp(): express.Express {
     respondSuccess(res, inkData);
   });
 
-  app.get('/api/inventory/alerts', (_req: Request, res: Response) => {
+  app.get('/api/inventory/alerts', (_req: any, res: any) => {
     const alerts: Array<{
       type: string;
       severity: string;
@@ -1406,7 +1404,7 @@ function createApp(): express.Express {
 
   // ── Production flow visualization ──────────────────────────────────────
 
-  app.get('/api/production-flow', (_req: Request, res: Response) => {
+  app.get('/api/production-flow', (_req: any, res: any) => {
     const nowTime = new Date();
     const timeSeries: Array<{
       timestamp: string;
@@ -1450,7 +1448,7 @@ function createApp(): express.Express {
 
   // ── Job history ────────────────────────────────────────────────────────
 
-  app.get('/api/jobs/:id/history', (req: Request, res: Response) => {
+  app.get('/api/jobs/:id/history', (req: any, res: any) => {
     const jobId = req.params['id'] as string;
     if (!jobs.has(jobId)) {
       respondError(res, 'Job not found', 404);
@@ -1462,13 +1460,13 @@ function createApp(): express.Express {
 
   // ── 404 catch-all ──────────────────────────────────────────────────────
 
-  app.use((_req: Request, res: Response) => {
+  app.use((_req: any, res: any) => {
     respondError(res, 'Not found', 404);
   });
 
   // ── Error handler ──────────────────────────────────────────────────────
 
-  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: Error, _req: any, res: any, _next: NextFunction) => {
     log.error('Unhandled request error', err);
     respondError(res, 'Internal server error', 500);
   });

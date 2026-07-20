@@ -136,16 +136,16 @@ async function loadNativeBridge() {
       transform_color_in_place: (buffer: Buffer, _intent: string, _bpc: boolean) => {
         // Pure-JS CMYK transform fallback (simplified)
         for (let i = 0; i < buffer.length - 3; i += 4) {
-          buffer[i] = Math.min(255, Math.max(0, buffer[i] * 0.98)) | 0;
-          buffer[i + 1] = Math.min(255, Math.max(0, buffer[i + 1] * 1.02)) | 0;
-          buffer[i + 2] = Math.min(255, Math.max(0, buffer[i + 2] * 0.95)) | 0;
+          buffer[i] = Math.min(255, Math.max(0, buffer[i]! * 0.98)) | 0;
+          buffer[i + 1] = Math.min(255, Math.max(0, buffer[i + 1]! * 1.02)) | 0;
+          buffer[i + 2] = Math.min(255, Math.max(0, buffer[i + 2]! * 0.95)) | 0;
           // K channel preserved
         }
       },
       screen_buffer_in_place: (buffer: Buffer, _w: number, _h: number, _ch: number, method: string, _freq: number, _ac: number, _am: number, _ay: number, _ak: number) => {
         if (method === 'threshold') {
           for (let i = 0; i < buffer.length; i++) {
-            buffer[i] = buffer[i] > 127 ? 255 : 0;
+            buffer[i] = buffer[i]! > 127 ? 255 : 0;
           }
         }
       },
@@ -252,7 +252,7 @@ async function stageColor(buffer: Buffer, job: RipJobConfig, bridge: typeof nati
     if (lut && lut.length === 256) {
       // Apply LUT to this channel in-place (pure-JS, zero-copy)
       for (let i = ch; i < buffer.length; i += job.channels) {
-        buffer[i] = Math.round(lut[buffer[i]!] * 255);
+        buffer[i] = Math.round(lut[buffer[i]!]! * 255);
       }
     }
   }
@@ -281,7 +281,7 @@ async function stageScreen(buffer: Buffer, job: RipJobConfig, bridge: typeof nat
     const channelMap = ['c', 'm', 'y', 'k'];
     for (let ch = 0; ch < Math.min(4, job.channels); ch++) {
       const channelName = channelMap[ch]!;
-      const correction = inline.dotGainCorrections[ch];
+      const correction = inline.dotGainCorrections[ch]!;
       // Adjust pixel values to compensate for measured dot gain error
       for (let i = ch; i < buffer.length; i += job.channels) {
         const corrected = buffer[i]! * correction;

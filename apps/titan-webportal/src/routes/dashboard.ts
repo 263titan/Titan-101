@@ -1,11 +1,11 @@
 import express from 'express';
 import type { Job, Device } from '@titan/common';
-import type { Router } from 'express';
+import type { Request, Response, Router } from 'express';
 
 const router = express.Router();
 
 export function createDashboardRouter(getJobs: () => Job[], getDevices: () => Device[]): Router {
-  router.get('/dashboard', (_req, res) => {
+  router.get('/dashboard', (_req: Request, res: Response) => {
     const jobs = getJobs();
     const devices = getDevices();
     const todayStart = new Date();

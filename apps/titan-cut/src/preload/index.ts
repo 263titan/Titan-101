@@ -26,4 +26,3 @@ const api: TitanCutBridge = {
 };
 
 contextBridge.exposeInMainWorld('titanCut', api);
-export type { TitanCutBridge };

@@ -49,7 +49,14 @@ interface QueueState {
   }>) => Promise<string>;
 }
 
-const api = () => (window as { titanPrintsync?: { pipeline?: { start: (c: object) => Promise<{ jobId: string }>; cancel: (id: string) => Promise<{ success: boolean }> } } }).titanPrintsync;
+import type { RipProgress, RipResult } from '../../preload/index.js';
+
+const api = () => (window as { titanPrintsync?: { pipeline?: {
+  start: (c: object) => Promise<{ jobId: string }>;
+  cancel: (id: string) => Promise<{ success: boolean }>;
+  onProgress: (cb: (progress: RipProgress) => void) => () => void;
+  onComplete: (cb: (result: RipResult) => void) => () => void;
+} } }).titanPrintsync;
 
 export const useQueueStore = create<QueueState>((set, get) => ({
   jobs: [],
@@ -119,7 +126,7 @@ export const useQueueStore = create<QueueState>((set, get) => ({
       };
 
       get().updateJob(jobId, {
-        status: stageToStatus[progress.stage] ?? 'ripping',
+        status: stageToStatus[progress.stage] ?? ('ripping' as JobStatus),
         progress: progress.progress,
       });
     });

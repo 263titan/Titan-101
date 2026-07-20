@@ -1,8 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "../../dist/apps/titan-cloudsync",
-    "baseUrl": "."
+    "outDir": "../../dist/apps/titan-cloudsync"
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"]

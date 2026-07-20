@@ -10,6 +10,9 @@ export interface AuthPayload {
 
 export interface AuthRequest extends Request {
   user?: AuthPayload;
+  headers: Request['headers'];
+  body: unknown;
+  query: Request['query'];
 }
 
 export function authMiddleware(req: AuthRequest, res: Response, next: NextFunction): void {
