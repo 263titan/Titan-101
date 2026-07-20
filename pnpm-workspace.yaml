@@ -24,11 +24,14 @@ overrides:
   uuid: "14.0.1"
 
 onlyBuiltDependencies:
-  - '@github/keytar'
-  - better-sqlite3
-  - bufferutil
-  - electron-winstaller
-  - esbuild
-  - nx
-  - protobufjs
-  - unrs-resolver
+  - "*"
+
+allowBuilds:
+  '@github/keytar': true
+  better-sqlite3: true
+  bufferutil: true
+  electron-winstaller: true
+  esbuild: true
+  nx: true
+  protobufjs: true
+  unrs-resolver: true
