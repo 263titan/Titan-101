@@ -35,3 +35,4 @@ allowBuilds:
   nx: true
   protobufjs: true
   unrs-resolver: true
+  electron: true

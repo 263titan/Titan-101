@@ -10,6 +10,11 @@ export default defineConfig({
       },
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/main/index.ts') },
+        external: ['titan-engine-bridge'],
+        output: {
+          format: 'cjs',
+          entryFileNames: '[name].js',
+        },
       },
     },
   },
@@ -17,6 +22,10 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/preload/index.ts') },
+        output: {
+          format: 'cjs',
+          entryFileNames: '[name].js',
+        },
       },
     },
   },

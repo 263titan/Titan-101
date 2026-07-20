@@ -21,15 +21,16 @@
     "isolatedModules": true,
     "esModuleInterop": true,
     "verbatimModuleSyntax": true,
+    "baseUrl": ".",
     "paths": {
-      "@titan/common": ["libs/common/src/index.ts"],
-      "@titan/common/*": ["libs/common/src/*"],
-      "@titan/database": ["libs/database/src/index.ts"],
-      "@titan/database/*": ["libs/database/src/*"],
-      "@titan/networking": ["libs/networking/src/index.ts"],
-      "@titan/networking/*": ["libs/networking/src/*"],
-      "@titan/ui": ["libs/ui/src/index.ts"],
-      "@titan/ui/*": ["libs/ui/src/*"]
+      "@titan/common": ["./libs/common/src/index.ts"],
+      "@titan/common/*": ["./libs/common/src/*"],
+      "@titan/database": ["./libs/database/src/index.ts"],
+      "@titan/database/*": ["./libs/database/src/*"],
+      "@titan/networking": ["./libs/networking/src/index.ts"],
+      "@titan/networking/*": ["./libs/networking/src/*"],
+      "@titan/ui": ["./libs/ui/src/index.ts"],
+      "@titan/ui/*": ["./libs/ui/src/*"]
     }
   },
   "exclude": ["node_modules", "tmp"]

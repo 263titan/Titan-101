@@ -11,6 +11,10 @@ export default defineConfig({
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/main/index.ts') },
         external: ['ws', 'bufferutil', 'utf-8-validate'],
+        output: {
+          format: 'cjs',
+          entryFileNames: '[name].js',
+        },
       },
     },
   },
@@ -21,6 +25,10 @@ export default defineConfig({
       },
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/preload/index.ts') },
+        output: {
+          format: 'cjs',
+          entryFileNames: '[name].js',
+        },
       },
     },
   },
