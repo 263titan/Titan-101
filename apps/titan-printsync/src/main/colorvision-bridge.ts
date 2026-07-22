@@ -2,7 +2,7 @@
 // ColorVision Bridge — connects Electron IPC to native Rust gRPC color engine
 // Replaces hand-rolled CIE76 with proper CIEDE2000 from titancolor.
 // ─────────────────────────────────────────────────────────────────────────────
-import { ColorVisionClient, StandardIlluminant, StandardObserver, type ProtoLabColor } from '@titan/networking';
+import { ColorVisionClient, StandardIlluminant, StandardObserver } from '@titan/networking';
 import { SERVICE_PORTS } from '@titan/common';
 import { createLogger } from '@titan/common';
 

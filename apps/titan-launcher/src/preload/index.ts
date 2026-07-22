@@ -37,6 +37,8 @@ export interface TitanBridgeApi {
     launch(id: string):    Promise<{ success: boolean; pid?: number; alreadyRunning?: boolean; error?: string }>;
     close(id: string):     Promise<{ success: boolean; error?: string }>;
     status(id: string):    Promise<{ running: boolean; pid?: number }>;
+    onExited(handler: (data: { appId: string; code: number | null }) => void): () => void;
+    onLaunchError(handler: (data: { appId: string; error: string }) => void): () => void;
   };
 }
 
@@ -78,6 +80,8 @@ const titanApi: TitanBridgeApi = {
     launch: (id) => ipcRenderer.invoke('app:launch', id) as Promise<{ success: boolean; pid?: number; alreadyRunning?: boolean; error?: string }>,
     close:  (id) => ipcRenderer.invoke('app:close', id)  as Promise<{ success: boolean; error?: string }>,
     status: (id) => ipcRenderer.invoke('app:status', id) as Promise<{ running: boolean; pid?: number }>,
+    onExited:        (h) => onEvent<{ appId: string; code: number | null }>('app:exited', h),
+    onLaunchError:   (h) => onEvent<{ appId: string; error: string }>('app:launch-error', h),
   },
 };
 

@@ -29,7 +29,7 @@ const NAV_LABELS: Record<NavItem, string> = {
 };
 
 const PRODUCT_CONFIG: Record<string, { color: string; badge: string }> = {
-  'titan-plotsync':          { color: '#1f8a6d', badge: 'Ready' },
+  'titan-plotsync':          { color: '#00AD80', badge: 'Ready' },
   'titan-printsync':         { color: '#d1892b', badge: 'Ready' },
   'titan-fontsync':          { color: '#8b5cf6', badge: 'Ready' },
   'titan-production-manager': { color: '#3586a7', badge: 'Ready' },
@@ -593,7 +593,7 @@ function NotificationStack({ notifications, onDismiss }: {
   if (notifications.length === 0) return null;
 
   const typeConfig: Record<string, { icon: React.ReactNode; color: string; border: string }> = {
-    success: { icon: <CheckCircle2 size={13} />, color: '#1f8a6d', border: 'rgba(31,138,109,0.3)' },
+    success: { icon: <CheckCircle2 size={13} />, color: '#00AD80', border: 'rgba(0,173,128,0.3)' },
     error:   { icon: <XCircle size={13} />, color: '#e44f2f', border: 'rgba(228,79,47,0.3)' },
     warning: { icon: <AlertTriangle size={13} />, color: '#d1892b', border: 'rgba(209,137,43,0.3)' },
     info:    { icon: <Info size={13} />, color: '#3586a7', border: 'rgba(53,134,167,0.3)' },

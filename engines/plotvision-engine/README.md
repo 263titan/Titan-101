@@ -18,7 +18,7 @@ PlotVision Engine processes camera frames to detect registration marks and print
 
 ## Tech Stack
 
-- **Language:** Rust 1.75+ with `opencv-rust` bindings
+- **Language:** Rust 1.97+ with `opencv-rust` bindings
 - **Vision:** OpenCV 4.9
 - **ML Runtime:** ONNX Runtime (bundled)
 - **Depends on:** `titangeometry`

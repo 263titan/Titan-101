@@ -256,19 +256,17 @@ fn clip_intersect(subject: &Polygon, clip: &Polygon) -> Vec<Polygon> {
             let prev_inside = is_inside_edge(previous, edge_start, edge_end);
 
             if curr_inside {
-                if !prev_inside {
-                    if let Some(inter) =
+                if !prev_inside
+                    && let Some(inter) =
                         line_line_intersect(previous, current, edge_start, edge_end)
                     {
                         output.push(inter);
                     }
-                }
                 output.push(current);
-            } else if prev_inside {
-                if let Some(inter) = line_line_intersect(previous, current, edge_start, edge_end) {
+            } else if prev_inside
+                && let Some(inter) = line_line_intersect(previous, current, edge_start, edge_end) {
                     output.push(inter);
                 }
-            }
         }
     }
 

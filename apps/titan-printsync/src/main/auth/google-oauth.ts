@@ -7,12 +7,9 @@ import { BrowserWindow, ipcMain, safeStorage } from 'electron';
 import path from 'path';
 import fs from 'fs/promises';
 import { existsSync } from 'fs';
-import { fileURLToPath } from 'url';
 import { createLogger } from '@titan/common';
 
 const log = createLogger('google-oauth');
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // ── Config ───────────────────────────────────────────────────────────────────
 // Register these in Google Cloud Console:

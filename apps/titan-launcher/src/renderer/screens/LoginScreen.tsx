@@ -104,7 +104,7 @@ export function LoginScreen() {
                     <button
                       onClick={() => void handleLogin()}
                       className="group relative w-full h-10 rounded-xl font-semibold text-[13px] text-white overflow-hidden transition-all duration-300 hover:shadow-[0_0_30px_rgba(31,138,109,0.25)] cursor-pointer"
-                      style={{ background: 'linear-gradient(135deg, #1f8a6d 0%, #177a5f 100%)' }}
+                      style={{ background: 'linear-gradient(135deg, #00AD80 0%, #075E54 100%)' }}
                     >
                       <span className="relative z-10 flex items-center justify-center gap-2">
                         Sign in with Titan Account
@@ -180,7 +180,7 @@ export function LoginScreen() {
                     <button
                       onClick={() => { setStep('idle'); setErrorMsg(''); }}
                       className="w-full h-9 rounded-xl font-medium text-[12px] text-white cursor-pointer"
-                      style={{ background: 'linear-gradient(135deg, #1f8a6d 0%, #177a5f 100%)' }}
+                      style={{ background: 'linear-gradient(135deg, #00AD80 0%, #075E54 100%)' }}
                     >
                       Try Again
                     </button>

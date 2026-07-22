@@ -116,7 +116,7 @@ const KNOWN_INLINE_CAMERAS: InlineCameraDevice[] = [
 ];
 
 // ── Known Industry Spectrophotometer Hardware IDs ──────────────────────────
-
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const KNOWN_SPECTROS: Array<{ vendorId: number; productId: number; name: string; model: string; manufacturer: string }> = [
   // X-Rite i1Pro 3 Family
   { vendorId: 0x078b, productId: 0x0030, name: 'X-Rite i1Pro 3', model: 'i1Pro 3', manufacturer: 'X-Rite' },

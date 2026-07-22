@@ -30,8 +30,7 @@ export function AICopilot() {
   const phase = useCalibrationStore((s) => s.phase);
 
   const getAccessToken = useCallback(async (): Promise<string> => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const api = (window as any).titanPrintsync?.auth?.google;
+    const api = window.titanPrintsync?.auth?.google;
     if (api?.getToken) {
       const result = await api.getToken();
       if (result.success) return result.accessToken;

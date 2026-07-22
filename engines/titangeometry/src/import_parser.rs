@@ -137,11 +137,10 @@ pub fn parse_pdf_structure(data: &[u8]) -> ImportManifest {
         // Detect text operators in content streams
         if find_pattern(window, b"/Type /Font").is_some() {
             total_text += 1;
-            if let Some(name) = extract_font_name(window) {
-                if !fonts.contains(&name) {
+            if let Some(name) = extract_font_name(window)
+                && !fonts.contains(&name) {
                     fonts.push(name);
                 }
-            }
         }
 
         // Detect transparency group
@@ -182,11 +181,10 @@ pub fn parse_pdf_structure(data: &[u8]) -> ImportManifest {
         if let Some(pos) = find_pattern(window, b"/ColorSpace") {
             let region_end = (pos + 100).min(window.len());
             let region = &window[pos..region_end];
-            if let Some(cs) = extract_color_space_name(region) {
-                if !color_spaces.contains(&cs) {
+            if let Some(cs) = extract_color_space_name(region)
+                && !color_spaces.contains(&cs) {
                     color_spaces.push(cs);
                 }
-            }
         }
 
         i += CHUNK_SIZE / 2; // 50% overlap to catch patterns at boundaries

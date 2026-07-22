@@ -15,8 +15,7 @@ export function SpectralGamutView() {
   const computeGamut = useCallback(async () => {
     setGamutComputing(true);
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const api = (window as any).titanPrintsync;
+      const api = window.titanPrintsync;
       if (!api?.colorvision?.estimateSpectral) {
         // Generate synthetic gamut for demo
         const points = generateSyntheticGamut();

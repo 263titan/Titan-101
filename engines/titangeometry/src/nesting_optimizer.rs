@@ -83,12 +83,11 @@ impl BinPacker {
         }
 
         // Try rotated if allowed
-        if w != h {
-            if let Some(pos) = self.find_best_fit(h, w) {
+        if w != h
+            && let Some(pos) = self.find_best_fit(h, w) {
                 self.split_free_rects(pos.0, pos.1, h, w);
                 return Some((pos.0, pos.1, true));
             }
-        }
 
         None
     }

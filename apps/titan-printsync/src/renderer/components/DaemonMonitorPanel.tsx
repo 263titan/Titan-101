@@ -1,11 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
-
-interface DaemonEvent {
-  id: number;
-  status: 'SUCCESS' | 'FAULT' | 'SUBMITTED' | 'STAGE';
-  message: string;
-  timestamp: string;
-}
+import { useEffect, useState, useCallback } from 'react';
 
 interface DaemonStats {
   activeJobs: number;
@@ -17,15 +10,11 @@ interface DaemonStats {
   memoryUtilizationPercent: number;
 }
 
-declare global {
-  interface Window {
-    titanBridge?: {
-      onDaemonTelemetry?: (callback: (data: { status: string; payload: Record<string, unknown> }) => void) => () => void;
-      onDaemonStageUpdate?: (callback: (data: { jobId: string; stage: string; file: string }) => void) => () => void;
-      submitToDaemon?: (filePath: string) => Promise<{ success: boolean; id?: string; error?: string }>;
-      getDaemonStats?: () => Promise<DaemonStats>;
-    };
-  }
+interface DaemonEvent {
+  id: number;
+  status: 'SUCCESS' | 'FAULT' | 'SUBMITTED' | 'STAGE';
+  message: string;
+  timestamp: string;
 }
 
 const formatBytes = (bytes: number): string => {
@@ -35,187 +24,228 @@ const formatBytes = (bytes: number): string => {
   return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
 };
 
-const stageToLabel = (stage: string): string => {
-  const labels: Record<string, string> = {
-    queued: 'QUEUED',
-    ingesting: 'INGESTING',
-    'authority-import': 'IMPORT GATE',
-    'authority-geometry': 'GEOMETRY GATE',
-    'memory-alloc': 'MEMORY',
-    'engine-dispatch': 'DISPATCH',
-    'engine-processing': 'PROCESSING',
-    'result-pipeline': 'PIPELINE',
-    completed: 'COMPLETED',
-    failed: 'FAILED',
-    quarantined: 'QUARANTINED',
-  };
-  return labels[stage] ?? stage.toUpperCase();
+const STAGE_LABELS: Record<string, string> = {
+  queued: 'QUEUED',
+  ingesting: 'INGESTING',
+  'authority-import': 'IMPORT GATE',
+  'authority-geometry': 'GEOMETRY GATE',
+  'memory-alloc': 'MEMORY',
+  'engine-dispatch': 'DISPATCH',
+  'engine-processing': 'PROCESSING',
+  'result-pipeline': 'PIPELINE',
+  completed: 'COMPLETED',
+  failed: 'FAILED',
+  quarantined: 'QUARANTINED',
 };
 
-export const DaemonMonitorPanel: React.FC = () => {
-  const [events, setEvents] = useState<DaemonEvent[]>([]);
+export function DaemonMonitorPanel() {
   const [stats, setStats] = useState<DaemonStats | null>(null);
+  const [events, setEvents] = useState<DaemonEvent[]>([]);
   const [connected, setConnected] = useState(false);
-  const [eventIdCounter, setEventIdCounter] = useState(0);
+  const [eventId, setEventId] = useState(0);
 
   const addEvent = useCallback((status: DaemonEvent['status'], message: string) => {
-    setEventIdCounter(prev => {
-      const newId = prev + 1;
-      setEvents(prevEvents => [
-        { id: newId, status, message, timestamp: new Date().toLocaleTimeString() },
+    setEventId((prev) => {
+      const id = prev + 1;
+      setEvents((prevEvents) => [
+        { id, status, message, timestamp: new Date().toLocaleTimeString() },
         ...prevEvents,
       ].slice(0, 25));
-      return newId;
+      return id;
     });
   }, []);
 
   useEffect(() => {
-    const bridge = window.titanBridge;
-    if (!bridge?.onDaemonTelemetry) return;
-
+    const api = window.titanPrintsync?.daemon;
+    if (!api) return;
     setConnected(true);
 
-    const unsubTelemetry = bridge.onDaemonTelemetry((data) => {
+    const unsubTelemetry = api.onTelemetryUpdate((data) => {
       const file = (data.payload.file as string)?.split('\\').pop()?.split('/').pop() ?? 'unknown';
-      if (data.status === 'SUCCESS' || data.status === 'COMPLETED') {
-        addEvent('SUCCESS', `Ingested: ${file} — ${(data.payload.vectorsCount as number ?? 0)} vectors validated`);
-      } else if (data.status === 'FAULT' || data.status === 'FAILED') {
-        addEvent('FAULT', `Pipeline fault: ${data.payload.error ?? 'unknown error'}`);
-      } else if (data.status === 'QUARANTINED') {
-        addEvent('FAULT', `Quarantined: ${file} — ${data.payload.reason ?? 'authority gate'}`);
-      } else {
+      if (data.status === 'SUCCESS' || data.status === 'COMPLETED')
+        addEvent('SUCCESS', `Ingested: ${file}`);
+      else if (data.status === 'FAULT' || data.status === 'FAILED')
+        addEvent('FAULT', `Pipeline fault: ${data.payload.error ?? 'unknown'}`);
+      else if (data.status === 'QUARANTINED')
+        addEvent('FAULT', `Quarantined: ${file}`);
+      else
         addEvent('SUBMITTED', `${file} — ${data.status}`);
-      }
     });
 
-    const unsubStage = bridge.onDaemonStageUpdate?.((data) => {
+    const unsubStage = api.onStageUpdate((data) => {
       const file = data.file.split('\\').pop()?.split('/').pop() ?? data.file;
-      addEvent('STAGE', `${stageToLabel(data.stage)} — ${file}`);
-    }) ?? (() => {});
+      const label = STAGE_LABELS[data.stage] ?? data.stage.toUpperCase();
+      addEvent('STAGE', `${label} — ${file}`);
+    });
+
+    api.getStats().then(setStats).catch(() => {});
+
+    const interval = setInterval(() => {
+      api.getStats().then(setStats).catch(() => {});
+    }, 5000);
 
     return () => {
       unsubTelemetry();
       unsubStage();
+      clearInterval(interval);
     };
   }, [addEvent]);
 
-  useEffect(() => {
-    const interval = setInterval(async () => {
-      try {
-        const s = await window.titanBridge?.getDaemonStats?.();
-        if (s) setStats(s);
-      } catch { /* bridge not available */ }
-    }, 5000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const dispatchTest = async () => {
-    const result = await window.titanBridge?.submitToDaemon?.('C:\\Production\\Jobs\\HighDensity_Mural.pdf');
-    if (result?.success) {
-      addEvent('SUBMITTED', `Test payload dispatched — id: ${result.id}`);
-    } else {
-      addEvent('FAULT', `Dispatch failed: ${result?.error ?? 'bridge unavailable'}`);
+  const handleDispatch = async () => {
+    const api = window.titanPrintsync?.daemon;
+    if (!api) { addEvent('FAULT', 'Daemon bridge unavailable'); return; }
+    try {
+      const result = await api.submitFile('C:\\Production\\Jobs\\HighDensity_Mural.pdf');
+      const r = result as unknown as { success: boolean; id?: string; error?: string };
+      if (r.success) addEvent('SUBMITTED', `Test payload dispatched — id: ${r.id}`);
+      else addEvent('FAULT', `Dispatch failed: ${r.error ?? 'unknown'}`);
+    } catch {
+      addEvent('FAULT', 'Dispatch failed: bridge error');
     }
   };
 
-  const memPercent = stats?.memoryUtilizationPercent ?? 0;
-  const memColor = memPercent > 90 ? 'text-rose-400' : memPercent > 75 ? 'text-amber-400' : 'text-emerald-400';
+  const memPct = stats?.memoryUtilizationPercent ?? 0;
+  const memColor = memPct > 90 ? '#fc8181' : memPct > 75 ? '#d69e2e' : 'var(--ps-emerald-light)';
+
+  const s = {
+    panel: {
+      background: 'rgba(8,12,15,0.6)',
+      border: '1px solid var(--ps-border)',
+      borderRadius: 'var(--ps-radius)',
+      fontSize: 11,
+      fontFamily: 'var(--ps-mono)',
+      overflow: 'hidden',
+    },
+    header: {
+      display: 'flex', justifyContent: 'space-between' as const, alignItems: 'center' as const,
+      padding: '8px 10px',
+      borderBottom: '1px solid var(--ps-border)',
+    },
+    dot: (on: boolean) => ({
+      width: 8, height: 8, borderRadius: '50%',
+      background: on ? 'var(--ps-emerald)' : 'var(--ps-text-dim)',
+      boxShadow: on ? '0 0 8px var(--ps-emerald-glow)' : 'none',
+    }),
+    statGrid: {
+      display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1px',
+      background: 'var(--ps-border)', borderBottom: '1px solid var(--ps-border)',
+    },
+    statCell: {
+      background: 'var(--ps-bg)',
+      padding: '6px 8px',
+      textAlign: 'center' as const,
+    },
+    memBar: {
+      padding: '8px 10px',
+      borderBottom: '1px solid var(--ps-border)',
+    },
+    memTrack: {
+      width: '100%', height: 6,
+      background: 'rgba(38,52,58,0.4)',
+      borderRadius: 3, overflow: 'hidden', marginTop: 4,
+    },
+    memFill: (pct: number) => ({
+      height: '100%',
+      borderRadius: 3,
+      background: `linear-gradient(90deg, var(--ps-emerald), ${memColor})`,
+      width: `${Math.min(pct, 100)}%`,
+      transition: 'width 0.5s',
+    }),
+    btn: {
+      width: '100%',
+      padding: '6px 10px',
+      background: 'var(--ps-bg-input)',
+      border: '1px solid var(--ps-border)',
+      color: 'var(--ps-text-muted)',
+      fontSize: 10,
+      fontWeight: 700,
+      fontFamily: 'var(--ps-mono)',
+      borderRadius: 'var(--ps-radius-sm)',
+      cursor: 'pointer',
+      letterSpacing: '0.04em',
+    },
+    eventFeed: {
+      maxHeight: 120, overflowY: 'auto' as const,
+      padding: '6px 10px',
+    },
+    eventText: (status: string) => ({
+      display: 'flex', gap: 6, fontSize: 10, lineHeight: '1.5',
+      padding: '2px 0',
+      color: status === 'FAULT' ? '#fc8181'
+        : status === 'SUCCESS' ? 'var(--ps-emerald-light)'
+        : status === 'STAGE' ? 'var(--ps-text-muted)'
+        : 'var(--ps-text-dim)',
+    }),
+  };
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-xl font-mono text-xs shadow-2xl">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+    <div style={s.panel}>
+      <div style={s.header}>
         <div>
-          <span className="font-bold text-slate-300 uppercase tracking-wide block text-[11px]">
-            TitanDaemon Orchestration
-          </span>
-          <span className="text-[10px] text-slate-500">
-            services/titandaemon • Core Process
-          </span>
+          <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--ps-text-dim)', letterSpacing: '0.04em' }}>DAEMON</div>
+          <div style={{ fontSize: 9, color: 'var(--ps-text-dim)', marginTop: 1 }}>titan-daemon</div>
         </div>
-        <div className="flex items-center gap-1.5">
-          <div className={`w-2 h-2 rounded-full ${connected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`} />
-          <span className={`text-[10px] ${connected ? 'text-emerald-400' : 'text-slate-500'}`}>
-            {connected ? 'CONNECTED' : 'OFFLINE'}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={s.dot(connected)} />
+          <span style={{ fontSize: 9, fontWeight: 600, color: connected ? 'var(--ps-emerald-light)' : 'var(--ps-text-dim)' }}>
+            {connected ? 'LIVE' : 'OFFLINE'}
           </span>
         </div>
       </div>
 
-      {/* Stats Bar */}
       {stats && (
-        <div className="grid grid-cols-3 gap-px bg-slate-800/40 border-b border-slate-800">
-          <div className="bg-slate-900 px-3 py-2 text-center">
-            <div className="text-[10px] text-slate-500 uppercase">Active</div>
-            <div className="text-sm font-bold text-cyan-400">{stats.activeJobs}</div>
-          </div>
-          <div className="bg-slate-900 px-3 py-2 text-center">
-            <div className="text-[10px] text-slate-500 uppercase">Processed</div>
-            <div className="text-sm font-bold text-emerald-400">{stats.totalProcessed}</div>
-          </div>
-          <div className="bg-slate-900 px-3 py-2 text-center">
-            <div className="text-[10px] text-slate-500 uppercase">Failed</div>
-            <div className={`text-sm font-bold ${stats.totalFailed > 0 ? 'text-rose-400' : 'text-slate-500'}`}>
-              {stats.totalFailed}
+        <>
+          <div style={s.statGrid}>
+            <div style={s.statCell}>
+              <div style={{ fontSize: 9, color: 'var(--ps-text-dim)' }}>Active</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ps-emerald-light)' }}>{stats.activeJobs}</div>
+            </div>
+            <div style={s.statCell}>
+              <div style={{ fontSize: 9, color: 'var(--ps-text-dim)' }}>Done</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ps-emerald-light)' }}>{stats.totalProcessed}</div>
+            </div>
+            <div style={s.statCell}>
+              <div style={{ fontSize: 9, color: 'var(--ps-text-dim)' }}>Failed</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: stats.totalFailed > 0 ? '#fc8181' : 'var(--ps-text-dim)' }}>
+                {stats.totalFailed}
+              </div>
             </div>
           </div>
-        </div>
+
+          <div style={s.memBar}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9 }}>
+              <span style={{ color: 'var(--ps-text-dim)' }}>Memory</span>
+              <span style={{ color: memColor, fontWeight: 600 }}>
+                {formatBytes(stats.allocatedMemoryBytes)} / {formatBytes(stats.maxMemoryBytes)}
+              </span>
+            </div>
+            <div style={s.memTrack}>
+              <div style={s.memFill(memPct)} />
+            </div>
+          </div>
+        </>
       )}
 
-      {/* Memory Bar */}
-      {stats && (
-        <div className="px-4 py-2 border-b border-slate-800">
-          <div className="flex justify-between items-center mb-1">
-            <span className="text-[10px] text-slate-500 uppercase">Memory Allocation</span>
-            <span className={`text-[10px] font-bold ${memColor}`}>
-              {formatBytes(stats.allocatedMemoryBytes)} / {formatBytes(stats.maxMemoryBytes)}
-            </span>
-          </div>
-          <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${
-                memPercent > 90 ? 'bg-rose-400' : memPercent > 75 ? 'bg-amber-400' : 'bg-cyan-500'
-              }`}
-              style={{ width: `${Math.min(memPercent, 100)}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Dispatch Button */}
-      <div className="px-4 py-3 border-b border-slate-800">
-        <button
-          onClick={dispatchTest}
-          className="w-full bg-slate-950 border border-slate-800 hover:border-cyan-500/40
-            text-slate-300 font-bold py-2 rounded text-[11px] transition-all
-            tracking-wide active:scale-[0.98]"
-        >
-          DISPATCH PAYLOAD THROUGH AUTHORITIES
+      <div style={{ padding: '6px 10px', borderBottom: '1px solid var(--ps-border)' }}>
+        <button onClick={handleDispatch} style={s.btn} type="button">
+          DISPATCH TEST PAYLOAD
         </button>
       </div>
 
-      {/* Event Feed */}
-      <div className="h-40 overflow-y-auto px-4 py-2 space-y-1">
+      <div style={s.eventFeed}>
         {events.length === 0 ? (
-          <div className="text-slate-600 italic text-[10px] py-4 text-center">
-            Orchestrator core background thread idling...
+          <div style={{ color: 'var(--ps-text-dim)', fontStyle: 'italic', textAlign: 'center', padding: '12px 0', fontSize: 10 }}>
+            Waiting for daemon events...
           </div>
         ) : (
-          events.map((evt) => (
-            <div
-              key={evt.id}
-              className={`flex items-start gap-2 text-[10px] leading-tight ${
-                evt.status === 'FAULT' ? 'text-rose-400'
-                  : evt.status === 'SUCCESS' ? 'text-emerald-400'
-                    : evt.status === 'STAGE' ? 'text-cyan-400'
-                      : 'text-slate-400'
-              }`}
-            >
-              <span className="text-slate-600 shrink-0 tabular-nums">{evt.timestamp}</span>
-              <span>{evt.message}</span>
+          events.map((ev) => (
+            <div key={ev.id} style={s.eventText(ev.status)}>
+              <span style={{ color: 'var(--ps-text-dim)', flexShrink: 0 }}>{ev.timestamp}</span>
+              <span>{ev.message}</span>
             </div>
           ))
         )}
       </div>
     </div>
   );
-};
+}

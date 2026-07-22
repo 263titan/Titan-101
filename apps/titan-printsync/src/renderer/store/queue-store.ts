@@ -32,11 +32,6 @@ interface QueueState {
   removeJob: (id: string) => void;
   selectJob: (id: string | null) => void;
   cancelJob: (id: string) => void;
-  /**
-   * Submit a file to the zero-copy RIP pipeline.
-   * Reads the file via the preload bridge and sends it through the
-   * preflight → decode → color transform → halftone screening → spool pipeline.
-   */
   submitToPipeline: (filePath: string, options?: Partial<{
     width: number;
     height: number;
@@ -51,12 +46,7 @@ interface QueueState {
 
 import type { RipProgress, RipResult } from '../../preload/index.js';
 
-const api = () => (window as { titanPrintsync?: { pipeline?: {
-  start: (c: object) => Promise<{ jobId: string }>;
-  cancel: (id: string) => Promise<{ success: boolean }>;
-  onProgress: (cb: (progress: RipProgress) => void) => () => void;
-  onComplete: (cb: (result: RipResult) => void) => () => void;
-} } }).titanPrintsync;
+const api = () => window.titanPrintsync;
 
 export const useQueueStore = create<QueueState>((set, get) => ({
   jobs: [],
@@ -89,7 +79,6 @@ export const useQueueStore = create<QueueState>((set, get) => ({
     const filename = filePath.split(/[\\/]/).pop() ?? filePath;
     const jobId = `job-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-    // Add job to queue
     const job: PrintJob = {
       id: jobId,
       filename,
@@ -102,17 +91,14 @@ export const useQueueStore = create<QueueState>((set, get) => ({
     };
     get().addJob(job);
 
-    // Launch pipeline
     const result = await bridge.pipeline.start({
       filePath,
       ...options,
     });
 
-    // Track the pipeline job ID for cancellation
     get().updateJob(jobId, { pipelineJobId: result.jobId });
 
-    // Subscribe to progress updates
-    const unsubProgress = bridge.pipeline.onProgress((progress) => {
+    const unsubProgress = bridge.pipeline.onProgress((progress: RipProgress) => {
       if (progress.jobId !== result.jobId) return;
 
       const stageToStatus: Record<string, JobStatus> = {
@@ -126,13 +112,12 @@ export const useQueueStore = create<QueueState>((set, get) => ({
       };
 
       get().updateJob(jobId, {
-        status: stageToStatus[progress.stage] ?? ('ripping' as JobStatus),
+        status: stageToStatus[progress.stage] ?? 'printing',
         progress: progress.progress,
       });
     });
 
-    // Subscribe to completion
-    const unsubComplete = bridge.pipeline.onComplete((completion) => {
+    const unsubComplete = bridge.pipeline.onComplete((completion: RipResult) => {
       if (completion.jobId !== result.jobId) return;
 
       unsubProgress();

@@ -29,11 +29,13 @@
     "@nx/eslint": "^23.1.0",
     "@nx/eslint-plugin": "^23.1.0",
     "@nx/jest": "^23.1.0",
+    "@nx/js": "^23.1.0",
     "@nx/node": "^23.1.0",
     "@nx/react": "^23.1.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.1.1",
     "@typescript-eslint/parser": "^8.64.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "concurrently": "^10.0.3",
     "eslint": "^10.7.0",
     "eslint-config-prettier": "^10.1.8",
@@ -44,7 +46,7 @@
     "ts-jest": "^29.4.11",
     "tsx": "^4.19.0",
     "ts-proto": "^2.12.0",
-    "typescript": "^7.0.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.64.0"
   }
 }

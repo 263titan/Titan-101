@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 
 interface ArcProfile {
   radiusMm: number;
@@ -46,103 +46,103 @@ export function TruePathPanel() {
     }
   }, [arcProfile]);
 
+  const s = {
+    label: { fontSize: 10, color: 'var(--ps-text-muted)', fontFamily: 'var(--ps-mono)' },
+    input: {
+      width: '100%',
+      background: 'var(--ps-bg-input)',
+      border: '1px solid var(--ps-border)',
+      borderRadius: 'var(--ps-radius-sm)',
+      padding: '4px 8px',
+      fontSize: 11,
+      color: 'var(--ps-text)',
+      fontFamily: 'var(--ps-mono)',
+      outline: 'none',
+    },
+    btn: (disabled: boolean) => ({
+      width: '100%',
+      padding: '6px 12px',
+      background: disabled ? 'var(--ps-bg-input)' : 'var(--ps-emerald)',
+      border: 'none',
+      color: disabled ? 'var(--ps-text-dim)' : '#070b0d',
+      fontSize: 11,
+      fontWeight: 600,
+      fontFamily: 'var(--ps-font)',
+      borderRadius: 'var(--ps-radius-sm)',
+      cursor: disabled ? 'not-allowed' : 'pointer',
+      opacity: disabled ? 0.5 : 1,
+    }),
+    resultCard: {
+      background: 'rgba(8,12,15,0.6)',
+      border: '1px solid var(--ps-border)',
+      borderRadius: 'var(--ps-radius)',
+      padding: 8,
+    },
+    resultRow: { display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: 10, fontFamily: 'var(--ps-mono)' },
+  };
+
   return (
-    <div className="space-y-3">
-      <div className="text-[10px] uppercase font-bold tracking-wider text-slate-500">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--ps-text-dim)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
         TruePath Cut Optimization
       </div>
 
-      {/* Arc Profile Settings */}
-      <div className="space-y-2">
-        <label className="flex flex-col gap-1">
-          <span className="text-[10px] text-slate-400 font-mono">
-            Arc Radius (mm)
-          </span>
-          <input
-            type="number"
-            min="0.1"
-            max="5.0"
-            step="0.1"
-            value={arcProfile.radiusMm}
-            onChange={(e) =>
-              setArcProfile((p) => ({
-                ...p,
-                radiusMm: parseFloat(e.target.value) || 1.0,
-              }))
-            }
-            className="w-full bg-slate-800/80 border border-slate-700/50 rounded px-2 py-1 text-xs text-slate-200 font-mono focus:border-cyan-600 focus:outline-none"
-          />
-        </label>
-
-        <label className="flex flex-col gap-1">
-          <span className="text-[10px] text-slate-400 font-mono">
-            Angle Threshold (deg)
-          </span>
-          <input
-            type="number"
-            min="5"
-            max="120"
-            step="5"
-            value={arcProfile.angleThresholdDeg}
-            onChange={(e) =>
-              setArcProfile((p) => ({
-                ...p,
-                angleThresholdDeg: parseFloat(e.target.value) || 30.0,
-              }))
-            }
-            className="w-full bg-slate-800/80 border border-slate-700/50 rounded px-2 py-1 text-xs text-slate-200 font-mono focus:border-cyan-600 focus:outline-none"
-          />
-        </label>
+      <div>
+        <label style={s.label}>Arc Radius (mm)</label>
+        <input
+          type="number" min="0.1" max="5.0" step="0.1"
+          value={arcProfile.radiusMm}
+          onChange={(e) => setArcProfile((p) => ({ ...p, radiusMm: parseFloat(e.target.value) || 1.0 }))}
+          style={s.input}
+        />
       </div>
 
-      {/* Optimize Button */}
-      <button
-        onClick={handleOptimize}
-        disabled={isOptimizing}
-        className="w-full bg-cyan-700 hover:bg-cyan-600 disabled:bg-slate-700 disabled:text-slate-500 text-white text-xs font-semibold py-1.5 rounded transition-colors"
-      >
+      <div>
+        <label style={s.label}>Angle Threshold (deg)</label>
+        <input
+          type="number" min="5" max="120" step="5"
+          value={arcProfile.angleThresholdDeg}
+          onChange={(e) => setArcProfile((p) => ({ ...p, angleThresholdDeg: parseFloat(e.target.value) || 30.0 }))}
+          style={s.input}
+        />
+      </div>
+
+      <button onClick={handleOptimize} disabled={isOptimizing} style={s.btn(isOptimizing)} type="button">
         {isOptimizing ? 'Optimizing...' : 'Optimize Cut Paths'}
       </button>
 
-      {/* Error */}
       {error && (
-        <div className="text-[10px] text-red-400 bg-red-950/40 border border-red-800/40 rounded p-2 font-mono">
+        <div style={{ fontSize: 10, fontFamily: 'var(--ps-mono)', color: '#fc8181', background: 'rgba(229,62,62,0.08)', border: '1px solid rgba(229,62,62,0.2)', borderRadius: 'var(--ps-radius-sm)', padding: '4px 8px' }}>
           {error}
         </div>
       )}
 
-      {/* Summary */}
       {summary && (
-        <div className="space-y-1 bg-slate-800/40 border border-slate-700/30 rounded p-2">
-          <div className="text-[10px] uppercase font-bold tracking-wider text-slate-500">
-            Optimization Results
+        <div style={s.resultCard}>
+          <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--ps-text-dim)', letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: 4 }}>
+            Results
           </div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] font-mono">
-            <span className="text-slate-400">Distance</span>
-            <span className="text-slate-200 text-right">
-              {summary.distanceMm.toFixed(1)} mm
-            </span>
-            <span className="text-slate-400">Duration</span>
-            <span className="text-slate-200 text-right">
-              {summary.durationSec.toFixed(2)}s
-            </span>
-            <span className="text-slate-400">Nodes</span>
-            <span className="text-slate-200 text-right">{summary.nodesCount}</span>
-            <span className="text-slate-400">Paths</span>
-            <span className="text-slate-200 text-right">{summary.pathCount}</span>
-            <span className="text-slate-400">Travel Reduction</span>
-            <span className="text-emerald-400 text-right">
-              {summary.travelReductionPercent.toFixed(1)}%
-            </span>
+          <div style={s.resultRow}>
+            <span style={{ color: 'var(--ps-text-label)' }}>Distance</span>
+            <span style={{ color: 'var(--ps-text)' }}>{summary.distanceMm.toFixed(1)} mm</span>
+          </div>
+          <div style={s.resultRow}>
+            <span style={{ color: 'var(--ps-text-label)' }}>Duration</span>
+            <span style={{ color: 'var(--ps-text)' }}>{summary.durationSec.toFixed(2)}s</span>
+          </div>
+          <div style={s.resultRow}>
+            <span style={{ color: 'var(--ps-text-label)' }}>Paths</span>
+            <span style={{ color: 'var(--ps-text)' }}>{summary.pathCount}</span>
+          </div>
+          <div style={s.resultRow}>
+            <span style={{ color: 'var(--ps-text-label)' }}>Reduction</span>
+            <span style={{ color: 'var(--ps-emerald-light)' }}>{summary.travelReductionPercent.toFixed(1)}%</span>
           </div>
         </div>
       )}
 
-      {/* Tangential Arc Legend */}
-      <div className="text-[10px] text-slate-500 border-t border-slate-800/60 pt-2">
-        Tangential arcs interpolate smooth curves at sharp corners (&gt;
-        {arcProfile.angleThresholdDeg}&deg;) with R={arcProfile.radiusMm}mm to
-        eliminate blade tearing on canvas wraps.
+      <div style={{ fontSize: 9, color: 'var(--ps-text-dim)', borderTop: '1px solid var(--ps-border)', paddingTop: 6 }}>
+        Smooths sharp corners (&gt;{arcProfile.angleThresholdDeg}°) with R={arcProfile.radiusMm}mm arcs.
       </div>
     </div>
   );

@@ -3,7 +3,6 @@
 // Links titancolor (Rust) ↔ titanrippen (screening) via shared buffer pointers.
 // No intermediate files, no disk I/O between stages.
 // ─────────────────────────────────────────────────────────────────────────────
-import { Worker, isMainThread, parentPort, workerData } from 'worker_threads';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs/promises';
@@ -149,7 +148,7 @@ async function loadNativeBridge() {
           }
         }
       },
-      preflight_validate: (data: Buffer, filename: string) => ({
+      preflight_validate: (data: Buffer, _filename: string) => ({
         valid: data.length > 0 && data[0] === 0x25 && data[1] === 0x50 && data[2] === 0x44,
         errors: data.length === 0 ? ['File is empty'] : [],
         warnings: data.length > 10_000_000 ? ['Large file'] : [],
@@ -278,9 +277,7 @@ async function stageScreen(buffer: Buffer, job: RipJobConfig, bridge: typeof nat
   // Step 4a: Apply inline dot gain corrections (from camera-based feedback)
   const inline = activeInlineCorrection;
   if (inline) {
-    const channelMap = ['c', 'm', 'y', 'k'];
     for (let ch = 0; ch < Math.min(4, job.channels); ch++) {
-      const channelName = channelMap[ch]!;
       const correction = inline.dotGainCorrections[ch]!;
       // Adjust pixel values to compensate for measured dot gain error
       for (let i = ch; i < buffer.length; i += job.channels) {
@@ -309,7 +306,7 @@ async function stageScreen(buffer: Buffer, job: RipJobConfig, bridge: typeof nat
  * Sends the screened buffer to the printer/controller.
  * In production, this streams via titankernel's device I/O.
  */
-async function stageSpool(buffer: Buffer, job: RipJobConfig): Promise<number> {
+async function stageSpool(buffer: Buffer, _job: RipJobConfig): Promise<number> {
   // In production: stream buffer via titankernel to device
   // For now, simulate spooling
   return buffer.length;

@@ -1,0 +1,13 @@
+[package]
+name = "titan-imagedecode"
+version.workspace = true
+edition.workspace = true
+description = "Memory-mapped lazy image decoding for grand-format artwork ingestion"
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["tiff", "jpeg", "png", "bmp", "webp"] }
+tiff = "0.11"
+memmap2 = "0.9"
+anyhow = "1.0"
+serde.workspace = true
+thiserror = "2"

@@ -160,7 +160,7 @@ export class StreamingPDFParser extends EventEmitter {
     });
 
     let remainder = Buffer.alloc(0);
-    let primitiveId = 0;
+    const primitiveId = 0;
 
     for await (const chunk of stream) {
       if (this.abortController.signal.aborted) break;

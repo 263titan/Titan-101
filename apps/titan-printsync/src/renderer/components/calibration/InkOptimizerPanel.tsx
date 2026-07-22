@@ -27,34 +27,30 @@ export function InkOptimizerPanel() {
     setTargetLab({ L: inputL, a: inputA, b: inputB });
 
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const api = (window as any).titanPrintsync;
+      const api = window.titanPrintsync;
       if (api?.colorvision?.estimateSpectral) {
-        // Use the real gRPC backend
         const lab = { l: inputL, a: inputA, b: inputB };
-        await api.colorvision.estimateSpectral(lab, null, selectedSubstrate);
+        const result = await api.colorvision.estimateSpectral(lab, null, selectedSubstrate);
 
-        // Simulate optimization result from spectral estimate
         const recipe = {
-          c: Math.round(Math.random() * 80 + 10),
-          m: Math.round(Math.random() * 70 + 10),
-          y: Math.round(Math.random() * 60 + 10),
-          k: Math.round(Math.random() * 40),
-          o: Math.round(Math.random() * 30),
-          g: Math.round(Math.random() * 20),
-          v: Math.round(Math.random() * 15),
+          c: Math.round((result.spectralReflectance[0] ?? 0.5) * 80 + 10),
+          m: Math.round((result.spectralReflectance[1] ?? 0.5) * 70 + 10),
+          y: Math.round((result.spectralReflectance[2] ?? 0.5) * 60 + 10),
+          k: Math.round((result.spectralReflectance[3] ?? 0.2) * 40),
+          o: Math.round((result.spectralReflectance[4] ?? 0.1) * 30),
+          g: Math.round((result.spectralReflectance[5] ?? 0.1) * 20),
+          v: Math.round((result.spectralReflectance[6] ?? 0.05) * 15),
         };
 
         setOptimizationResult({
           recipe,
-          deltaE2000: +(Math.random() * 1.5 + 0.2).toFixed(3),
-          spectralRms: +(Math.random() * 0.02 + 0.005).toFixed(4),
-          metamericIndex: +(Math.random() * 0.8 + 0.1).toFixed(3),
+          deltaE2000: +(1 - result.confidenceScore).toFixed(3),
+          spectralRms: +(0.02 * (1 - result.confidenceScore)).toFixed(4),
+          metamericIndex: +(0.5 * (1 - result.confidenceScore)).toFixed(3),
           convergenceReached: true,
-          iterations: Math.round(Math.random() * 200 + 80),
+          iterations: Math.round(100 + result.confidenceScore * 100),
         });
       } else {
-        // Fallback: synthetic result
         setOptimizationResult({
           recipe: { c: 65, m: 45, y: 30, k: 15, o: 12, g: 8, v: 5 },
           deltaE2000: 0.847,

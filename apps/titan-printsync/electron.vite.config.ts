@@ -1,6 +1,7 @@
 import { resolve } from 'path';
 import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   main: {
@@ -10,7 +11,7 @@ export default defineConfig({
       },
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/main/index.ts') },
-        external: ['titan-engine-bridge', 'devicesync'],
+        external: ['titan-engine-bridge', 'devicesync', 'electron'],
         output: {
           format: 'cjs',
           entryFileNames: '[name].js',
@@ -22,6 +23,7 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/preload/index.ts') },
+        external: ['electron'],
         output: {
           format: 'cjs',
           entryFileNames: '[name].js',
@@ -30,7 +32,7 @@ export default defineConfig({
     },
   },
   renderer: {
-    plugins: [react()],
+    plugins: [react(), tailwindcss()],
     build: {
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/renderer/index.html') },

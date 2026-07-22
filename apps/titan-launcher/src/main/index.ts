@@ -18,6 +18,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Dev mode: bypass auth only when explicitly enabled via TITAN_DEV_MODE=1
 const DEV_MODE = process.env['TITAN_DEV_MODE'] === '1';
+const DEV_SERVER = !!process.env['ELECTRON_RENDERER_URL'];
+// Suppress unsafe-eval security warning in dev Vite mode
+if (DEV_SERVER && !process.env['ELECTRON_DISABLE_SECURITY_WARNINGS']) {
+  process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true';
+}
 
 // ── Child app process tracking ────────────────────────────────────────────────
 const APPS_ROOT = path.resolve(__dirname, '..', '..', '..');
@@ -99,9 +104,9 @@ async function createWindow(): Promise<BrowserWindow> {
 
   // Enforce CSP (relaxed in dev for Vite HMR + inline scripts)
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    const csp = DEV_MODE
-      ? "default-src 'self' http://localhost:*; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' http://localhost:* https://auth.titan-suite.com https://api.titan-suite.com wss://api.titan-suite.com"
-      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://auth.titan-suite.com https://api.titan-suite.com wss://api.titan-suite.com";
+    const csp = (DEV_MODE || DEV_SERVER)
+      ? "default-src 'self' http://localhost:*; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' http://localhost:* https://auth.titan-suite.com https://api.titan-suite.com wss://api.titan-suite.com"
+      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://auth.titan-suite.com https://api.titan-suite.com wss://api.titan-suite.com";
     callback({
       responseHeaders: {
         ...details.responseHeaders,
@@ -113,6 +118,15 @@ async function createWindow(): Promise<BrowserWindow> {
   win.once('ready-to-show', () => {
     win.show();
     log.info('Launcher window shown', { version: TITAN_VERSION });
+  });
+
+  // Capture renderer console errors for debugging
+  win.webContents.on('console-message', (event: Electron.Event<Electron.WebContentsConsoleMessageEventParams>) => {
+    const lvl = ['verbose', 'info', 'warning', 'error'][event.level] ?? 'unknown';
+    log.info(`[renderer:${lvl}] ${event.message} (${event.sourceId}:${event.line})`);
+  });
+  win.webContents.on('did-fail-load', (_event, errorCode, errorDescription) => {
+    log.error(`Renderer failed to load: ${errorDescription} (code: ${errorCode})`);
   });
 
   // Open external links in system browser

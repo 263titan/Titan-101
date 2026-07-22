@@ -13,9 +13,14 @@
 //!              Spectrophotometer      Printhead Health Map
 //! ```
 
+pub mod drivers;
 pub mod halftone;
+pub mod interlacer;
 pub mod pipeline;
+pub mod profile;
+pub mod router;
 pub mod simulator;
+pub mod spooler;
 
 /// Engine version
 pub const VERSION: &str = "0.1.0";

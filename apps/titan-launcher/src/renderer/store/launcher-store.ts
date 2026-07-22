@@ -184,3 +184,26 @@ export const useLauncherStore = create<LauncherStore>((set, get) => ({
       notifications: state.notifications.filter(n => n.id !== id),
     })),
 }));
+
+// ── IPC listeners (app lifecycle) ─────────────────────────────────────────────
+// Set up once so runningApps stays in sync with actual child process state.
+{
+  const unsubExit   = window.titan.app.onExited(({ appId }) => {
+    useLauncherStore.setState(state => {
+      const next = new Set(state.runningApps);
+      next.delete(appId);
+      return { runningApps: next };
+    });
+  });
+  const unsubError  = window.titan.app.onLaunchError(({ appId }) => {
+    useLauncherStore.setState(state => {
+      const next = new Set(state.runningApps);
+      next.delete(appId);
+      return { runningApps: next, launchingAppId: null };
+    });
+  });
+  // Cleanup on HMR / unmount (though renderer lifetime == window lifetime)
+  if (import.meta.hot) {
+    import.meta.hot.dispose(() => { unsubExit(); unsubError(); });
+  }
+}

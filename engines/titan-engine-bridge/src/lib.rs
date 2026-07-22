@@ -8,6 +8,7 @@ use napi_derive::napi;
 use plotvision_engine::core as pv_core;
 use plotvision_engine::{MarkType, Point2D, VisionProcessor as _};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
@@ -1879,5 +1880,654 @@ pub fn process_frame(
         },
         total_marks_resolved: result.total_marks_resolved,
         is_aligned: result.is_aligned,
+    })
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Artwork Decode — Memory-mapped lazy image ingestion
+// ═══════════════════════════════════════════════════════════════════════════════
+
+#[napi(object)]
+pub struct JsArtworkHeader {
+    pub width_px: u32,
+    pub height_px: u32,
+    pub physical_width_mm: f64,
+    pub physical_height_mm: f64,
+    pub dpi: f64,
+    pub channels: u32,
+}
+
+#[napi(object)]
+pub struct JsThumbnail {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Buffer,
+}
+
+#[napi(object)]
+pub struct JsTile {
+    pub tile_x: u32,
+    pub tile_y: u32,
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Buffer,
+}
+
+/// Probe artwork header — reads only metadata, zero pixel decode. <5ms for any file size.
+#[napi]
+pub fn probe_artwork(file_path: String) -> Result<JsArtworkHeader, napi::Error> {
+    let h = titan_imagedecode::probe_artwork(&file_path)
+        .map_err(|e| napi::Error::from_reason(e))?;
+    Ok(JsArtworkHeader {
+        width_px: h.width_px,
+        height_px: h.height_px,
+        physical_width_mm: h.physical_width_mm as f64,
+        physical_height_mm: h.physical_height_mm as f64,
+        dpi: h.dpi as f64,
+        channels: h.channels,
+    })
+}
+
+/// Decode a low-res thumbnail (max_dim pixels on longest edge).
+#[napi]
+pub fn decode_thumbnail(file_path: String, max_dim: u32) -> Result<JsThumbnail, napi::Error> {
+    let t = titan_imagedecode::decode_thumbnail(&file_path, max_dim)
+        .map_err(|e| napi::Error::from_reason(e))?;
+    Ok(JsThumbnail {
+        width: t.width,
+        height: t.height,
+        rgba: Buffer::from(t.rgba),
+    })
+}
+
+/// Decode a single tile at (tile_x, tile_y) in the tile grid.
+#[napi]
+pub fn decode_tile(
+    file_path: String,
+    tile_x: u32,
+    tile_y: u32,
+    tile_size: u32,
+    scale: f64,
+) -> Result<JsTile, napi::Error> {
+    let t = titan_imagedecode::decode_tile(&file_path, tile_x, tile_y, tile_size, scale as f32)
+        .map_err(|e| napi::Error::from_reason(e))?;
+    Ok(JsTile {
+        tile_x: t.tile_x,
+        tile_y: t.tile_y,
+        width: t.width,
+        height: t.height,
+        rgba: Buffer::from(t.rgba),
+    })
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Hoson/BYHX Spooler — Frame Protocol Bindings
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Encode a data frame carrying one scanline of dot raster for a single channel.
+///
+/// `raster_bits` is a packed bit array: each bit = 1 nozzle fire, MSB-first.
+/// Width must match the physical head width (e.g. 1080 nozzles = 135 bytes).
+///
+/// Returns the raw bytes (16-byte header + payload + 1-byte checksum).
+#[napi]
+pub fn byhx_encode_data_frame(
+    sequence: u32,
+    channel_id: u32,
+    resolution_dpi: u32,
+    pass_number: u32,
+    raster_bits: Vec<u8>,
+) -> Vec<u8> {
+    let frame = titan_rip::spooler::build_data_frame(
+        sequence as u16,
+        channel_id as u8,
+        titan_rip::spooler::ResolutionFlags::from_dpi(resolution_dpi),
+        pass_number as u16,
+        &raster_bits,
+    );
+    frame.encode_to_bytes()
+}
+
+/// Encode a CMYK band frame: 4-channel interleaved raster data.
+///
+/// `channel_rasters` is a flat buffer of [C_data, M_data, Y_data, K_data].
+/// `widths` is [C_width, M_width, Y_width, K_width] in bytes per channel.
+///
+/// Returns the raw frame bytes ready for TCP transmission.
+#[napi]
+pub fn byhx_encode_cmyk_band(
+    sequence: u32,
+    resolution_dpi: u32,
+    pass_number: u32,
+    channel_rasters: Vec<u8>,
+    widths: Vec<u32>,
+) -> Vec<u8> {
+    if widths.len() < 4 {
+        return vec![];
+    }
+    // Split channel_rasters into 4 slices based on widths
+    let w0 = widths[0] as usize;
+    let w1 = widths[1] as usize;
+    let w2 = widths[2] as usize;
+    let w3 = widths[3] as usize;
+    let total = w0 + w1 + w2 + w3;
+
+    if channel_rasters.len() < total {
+        return vec![];
+    }
+
+    let c = &channel_rasters[0..w0];
+    let m = &channel_rasters[w0..w0 + w1];
+    let y = &channel_rasters[w0 + w1..w0 + w1 + w2];
+    let k = &channel_rasters[w0 + w1 + w2..total];
+
+    let width_arr = [widths[0] as u16, widths[1] as u16, widths[2] as u16, widths[3] as u16];
+    let frame = titan_rip::spooler::build_cmyk_band_frame(
+        sequence as u16,
+        titan_rip::spooler::ResolutionFlags::from_dpi(resolution_dpi),
+        pass_number as u16,
+        [c, m, y, k],
+        width_arr,
+    );
+    frame.encode_to_bytes()
+}
+
+/// Encode a job-start frame.
+///
+/// Returns raw bytes (header + 8-byte payload + checksum).
+#[napi]
+pub fn byhx_encode_job_start(
+    sequence: u32,
+    resolution_dpi: u32,
+    total_passes: u32,
+    width_nozzles: u32,
+) -> Vec<u8> {
+    let frame = titan_rip::spooler::build_job_start_frame(
+        sequence as u16,
+        titan_rip::spooler::ResolutionFlags::from_dpi(resolution_dpi),
+        total_passes as u16,
+        width_nozzles as u16,
+    );
+    frame.encode_to_bytes()
+}
+
+/// Encode a job-end frame.
+///
+/// Returns raw bytes (header + checksum, no payload).
+#[napi]
+pub fn byhx_encode_job_end(sequence: u32) -> Vec<u8> {
+    let frame = titan_rip::spooler::build_job_end_frame(sequence as u16);
+    frame.encode_to_bytes()
+}
+
+/// Decode a printer status response payload.
+///
+/// Returns JSON with ink_levels, head_temp_c, media_position_mm, and flags.
+#[napi]
+pub fn byhx_parse_status(payload: Vec<u8>) -> serde_json::Value {
+    match titan_rip::spooler::PrinterStatus::from_payload(&payload) {
+        Some(status) => serde_json::json!({
+            "inkLevels": status.ink_levels,
+            "headTempC": (status.head_temp_c * 10.0).round() / 10.0,
+            "mediaPositionMm": (status.media_position_mm * 100.0).round() / 100.0,
+            "flags": {
+                "raw": status.flags.0,
+                "ready": status.flags.is_ready(),
+                "printing": status.flags.is_printing(),
+                "error": status.flags.has_error(),
+            },
+        }),
+        None => serde_json::json!({ "error": "Invalid status payload" }),
+    }
+}
+
+/// Decode a raw frame from a TCP receive buffer.
+///
+/// Returns (frame_json, bytes_consumed). If the buffer doesn't contain
+/// a complete frame, returns null and 0.
+#[napi]
+pub fn byhx_decode_frame(buffer: Vec<u8>) -> Option<serde_json::Value> {
+    let buf = &buffer;
+    match titan_rip::spooler::Frame::decode_from_bytes(buf) {
+        Some((frame, consumed)) => {
+            let cmd_name = match frame.header.command {
+                titan_rip::spooler::FrameCommand::Data => "data",
+                titan_rip::spooler::FrameCommand::StatusQuery => "statusQuery",
+                titan_rip::spooler::FrameCommand::StatusResponse => "statusResponse",
+                titan_rip::spooler::FrameCommand::JobStart => "jobStart",
+                titan_rip::spooler::FrameCommand::JobEnd => "jobEnd",
+                titan_rip::spooler::FrameCommand::JobAbort => "jobAbort",
+                titan_rip::spooler::FrameCommand::Purge => "purge",
+                titan_rip::spooler::FrameCommand::HeadStrike => "headStrike",
+            };
+            Some(serde_json::json!({
+                "command": cmd_name,
+                "sequence": frame.header.sequence,
+                "dataLength": frame.header.data_length,
+                "channelId": frame.header.channel_id,
+                "resolution": frame.header.resolution.0,
+                "passNumber": frame.header.pass_number,
+                "payloadLength": frame.payload.len(),
+                "consumed": consumed,
+            }))
+        }
+        None => None,
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Multi-Pass Interlacer — Wave-Feathering Anti-Banding
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Split a packed 2-bit variable-dot channel buffer into N distinct pass
+/// sub-buffers using sinusoidal/Gaussian feathering masks.
+///
+/// Every non-zero dot from the input appears in exactly one output buffer
+/// (conservation guarantee). Returns N buffers of the same packed layout.
+#[napi]
+pub fn interlace_split_channel(
+    packed_dots: Buffer,
+    width: u32,
+    height: u32,
+    pass_count: u32,
+    nozzle_count: u32,
+    feather_mode: String,
+    feather_percentage: f64,
+) -> Vec<Buffer> {
+    use titan_rip::interlacer::{FeatherProfile, InterlaceConfig, MultiPassInterlacer};
+
+    let profile = match feather_mode.as_str() {
+        "sinusoidal" => FeatherProfile::Sinusoidal,
+        "linear" => FeatherProfile::Linear,
+        "gaussian" => FeatherProfile::Gaussian,
+        _ => FeatherProfile::None,
+    };
+
+    let config = InterlaceConfig {
+        pass_count: pass_count as usize,
+        nozzle_count: nozzle_count as usize,
+        feather_profile: profile,
+        feather_percentage: feather_percentage as f32,
+    };
+
+    let interlacer = MultiPassInterlacer::new(config);
+    let pass_vecs = interlacer.split_channel_into_passes(&packed_dots, width as usize, height as usize);
+
+    pass_vecs.into_iter().map(Buffer::from).collect()
+}
+
+/// Split all 4 CMYK channels into per-pass sub-buffers.
+///
+/// Input: 4 packed 2-bit buffers in CMYK order `[C, M, Y, K]`.
+/// Output: JSON with `passBuffers` (N arrays of 4 channel buffers) and stats.
+#[napi]
+pub fn interlace_split_cmyk(
+    c_buffers: Buffer,
+    m_buffers: Buffer,
+    y_buffers: Buffer,
+    k_buffers: Buffer,
+    width: u32,
+    height: u32,
+    pass_count: u32,
+    nozzle_count: u32,
+    feather_mode: String,
+    feather_percentage: f64,
+) -> serde_json::Value {
+    use titan_rip::interlacer::{FeatherProfile, InterlaceConfig, MultiPassInterlacer};
+
+    let profile = match feather_mode.as_str() {
+        "sinusoidal" => FeatherProfile::Sinusoidal,
+        "linear" => FeatherProfile::Linear,
+        "gaussian" => FeatherProfile::Gaussian,
+        _ => FeatherProfile::None,
+    };
+
+    let config = InterlaceConfig {
+        pass_count: pass_count as usize,
+        nozzle_count: nozzle_count as usize,
+        feather_profile: profile,
+        feather_percentage: feather_percentage as f32,
+    };
+
+    let interlacer = MultiPassInterlacer::new(config);
+    let cmyk_input: Vec<Vec<u8>> = vec![
+        c_buffers.to_vec(),
+        m_buffers.to_vec(),
+        y_buffers.to_vec(),
+        k_buffers.to_vec(),
+    ];
+
+    let pass_groups = interlacer.split_cmyk_into_passes(&cmyk_input, width as usize, height as usize);
+
+    // Compute stats
+    let mut total_dots: u64 = 0;
+    let mut dots_per_pass = vec![0u64; pass_count as usize];
+
+    for y_idx in 0..height as usize {
+        let bytes_per_line = (width as usize + 3) / 4;
+        let line_start = y_idx * bytes_per_line;
+        for x_idx in 0..width as usize {
+            let byte_idx = line_start + (x_idx / 4);
+            let shift = 6 - ((x_idx % 4) * 2);
+            let code = (c_buffers[byte_idx] >> shift) & 0b11;
+            if code != 0b00 {
+                total_dots += 1;
+            }
+        }
+    }
+
+    // Count dots per pass across all channels
+    for (p, pass_group) in pass_groups.iter().enumerate() {
+        for ch_buf in pass_group {
+            for &byte in ch_buf.iter() {
+                let mut b = byte;
+                for _ in 0..4 {
+                    if (b & 0b11) != 0b00 {
+                        dots_per_pass[p] += 1;
+                    }
+                    b >>= 2;
+                }
+            }
+        }
+    }
+
+    let distributed: u64 = dots_per_pass.iter().sum();
+
+    let pass_buffers_json: Vec<Vec<Vec<u8>>> = pass_groups
+        .into_iter()
+        .map(|pass_group| pass_group)
+        .collect();
+
+    serde_json::json!({
+        "passBuffers": pass_buffers_json,
+        "stats": {
+            "totalDots": total_dots,
+            "dotsPerPass": dots_per_pass,
+            "conservationOk": distributed == total_dots,
+        }
+    })
+}
+
+/// Compute nozzle weight array for a given printhead configuration.
+/// Useful for UI visualization of feathering zones.
+#[napi]
+pub fn interlace_nozzle_weights(
+    pass_count: u32,
+    nozzle_count: u32,
+    feather_mode: String,
+    feather_percentage: f64,
+) -> Vec<f64> {
+    use titan_rip::interlacer::{FeatherProfile, InterlaceConfig, MultiPassInterlacer};
+
+    let profile = match feather_mode.as_str() {
+        "sinusoidal" => FeatherProfile::Sinusoidal,
+        "linear" => FeatherProfile::Linear,
+        "gaussian" => FeatherProfile::Gaussian,
+        _ => FeatherProfile::None,
+    };
+
+    let config = InterlaceConfig {
+        pass_count: pass_count as usize,
+        nozzle_count: nozzle_count as usize,
+        feather_profile: profile,
+        feather_percentage: feather_percentage as f32,
+    };
+
+    let interlacer = MultiPassInterlacer::new(config);
+    interlacer
+        .nozzle_weights()
+        .into_iter()
+        .map(|w| w as f64)
+        .collect()
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Titan Print Profile (.tpp) — ZIP Bundle Load/Save
+// ═══════════════════════════════════════════════════════════════════════════════
+
+use std::fs::File;
+use titan_rip::profile::tpp::TppBundle;
+
+/// Load a .tpp bundle file and return a JSON summary of its contents.
+///
+/// The .tpp file is a ZIP archive containing:
+/// - manifest.json (hardware/heater/channel metadata)
+/// - linearization.lut (packed 256-entry 1D LUTs per channel)
+/// - ink_limits.json (per-channel max % and total ink limit)
+/// - drop_weight_matrix.json (per-channel drop volumes in pL)
+/// - profile.icc (optional ICC v4 profile)
+///
+/// Returns a JSON Buffer with manifest, ink limits, drop weights,
+/// LUT channel names, and ICC presence flag.
+#[napi]
+pub fn tpp_load(file_path: String) -> Result<Buffer, napi::Error> {
+    let file = File::open(&file_path)
+        .map_err(|e| napi::Error::from_reason(format!("Failed to open .tpp file: {e}")))?;
+
+    let bundle = TppBundle::read_from_archive(file)
+        .map_err(|e| napi::Error::from_reason(e))?;
+
+    let json_summary = serde_json::json!({
+        "manifest": bundle.manifest,
+        "inkLimits": bundle.ink_limits,
+        "dropWeights": bundle.drop_weights,
+        "lutChannelNames": bundle.linearization_luts.keys().cloned().collect::<Vec<String>>(),
+        "lutData": bundle.linearization_luts,
+        "hasIccProfile": !bundle.icc_profile_bytes.is_empty(),
+        "iccProfileSize": bundle.icc_profile_bytes.len(),
+    });
+
+    Ok(Buffer::from(json_summary.to_string().as_bytes()))
+}
+
+/// Save a .tpp bundle to disk from component parts.
+///
+/// - `manifest_json`: Serialized TppManifest
+/// - `ink_limits_json`: Serialized InkLimitsConfig
+/// - `drop_weights_json`: Serialized HashMap<String, DropVolumeConfig>
+/// - `linearization_lut_buffer`: Concatenated 256-byte LUTs per active channel
+/// - `icc_profile_buffer`: Raw ICC v4 profile bytes (may be empty)
+///
+/// Returns true on success.
+#[napi]
+pub fn tpp_save(
+    file_path: String,
+    manifest_json: String,
+    ink_limits_json: String,
+    drop_weights_json: String,
+    linearization_lut_buffer: Buffer,
+    icc_profile_buffer: Buffer,
+) -> Result<bool, napi::Error> {
+    let manifest: titan_rip::profile::tpp::TppManifest = serde_json::from_str(&manifest_json)
+        .map_err(|e| napi::Error::from_reason(format!("Invalid manifest JSON: {e}")))?;
+    let ink_limits: titan_rip::profile::tpp::InkLimitsConfig = serde_json::from_str(&ink_limits_json)
+        .map_err(|e| napi::Error::from_reason(format!("Invalid ink limits JSON: {e}")))?;
+    let drop_weights: HashMap<String, titan_rip::profile::tpp::DropVolumeConfig> =
+        serde_json::from_str(&drop_weights_json)
+            .map_err(|e| napi::Error::from_reason(format!("Invalid drop weights JSON: {e}")))?;
+
+    let mut linearization_luts = HashMap::new();
+    let raw_luts = linearization_lut_buffer.as_ref();
+
+    for channel_name in &manifest.active_channels {
+        // Each channel gets a 256-byte LUT appended to the buffer
+        let idx = manifest
+            .active_channels
+            .iter()
+            .position(|c| c == channel_name)
+            .unwrap_or(0);
+        let start = idx * 256;
+        let end = start + 256;
+        if end <= raw_luts.len() {
+            linearization_luts.insert(channel_name.clone(), raw_luts[start..end].to_vec());
+        } else {
+            // Identity LUT fallback
+            linearization_luts.insert(channel_name.clone(), (0..=255).collect());
+        }
+    }
+
+    let bundle = TppBundle {
+        manifest,
+        ink_limits,
+        drop_weights,
+        linearization_luts,
+        icc_profile_bytes: icc_profile_buffer.to_vec(),
+    };
+
+    let file = File::create(&file_path)
+        .map_err(|e| napi::Error::from_reason(format!("Failed to create file: {e}")))?;
+
+    bundle
+        .write_to_archive(file)
+        .map_err(|e| napi::Error::from_reason(e))?;
+
+    Ok(true)
+}
+
+/// Read only the manifest from a .tpp file (lightweight probe).
+/// Useful for profile picker UIs that need metadata without loading LUTs.
+#[napi]
+pub fn tpp_probe(file_path: String) -> Result<Buffer, napi::Error> {
+    let file = File::open(&file_path)
+        .map_err(|e| napi::Error::from_reason(format!("Failed to open .tpp file: {e}")))?;
+
+    let bundle = TppBundle::read_from_archive(file)
+        .map_err(|e| napi::Error::from_reason(e))?;
+
+    let manifest_json = serde_json::to_string_pretty(&bundle.manifest)
+        .map_err(|e| napi::Error::from_reason(format!("Manifest serialization failed: {e}")))?;
+
+    Ok(Buffer::from(manifest_json.as_bytes()))
+}
+
+/// Create a new .tpp bundle with identity LUTs (no calibration).
+/// Useful as a starting template for new media profiles.
+#[napi]
+pub fn tpp_create_identity(
+    file_path: String,
+    media_name: String,
+    ink_type: String,
+    resolution_x: u32,
+    resolution_y: u32,
+    pass_mode: u32,
+    channel_names: Vec<String>,
+) -> Result<bool, napi::Error> {
+    let mut luts = HashMap::new();
+    for name in &channel_names {
+        luts.insert(name.clone(), (0..=255).collect::<Vec<u8>>());
+    }
+
+    let mut per_channel = HashMap::new();
+    for name in &channel_names {
+        per_channel.insert(name.clone(), 100u8);
+    }
+
+    let bundle = TppBundle {
+        manifest: titan_rip::profile::tpp::TppManifest {
+            version: "1.0".to_string(),
+            media_name,
+            ink_type,
+            target_resolution_x: resolution_x,
+            target_resolution_y: resolution_y,
+            pass_mode,
+            head_voltage_offsets: vec![0.0; channel_names.len()],
+            heater_temperatures: titan_rip::profile::tpp::HeaterTemperatures {
+                pre_heater_celsius: 35.0,
+                print_heater_celsius: 40.0,
+                post_heater_celsius: 55.0,
+            },
+            active_channels: channel_names,
+        },
+        ink_limits: titan_rip::profile::tpp::InkLimitsConfig {
+            per_channel_max_percent: per_channel,
+            total_ink_limit_percent: 300,
+        },
+        drop_weights: HashMap::new(),
+        linearization_luts: luts,
+        icc_profile_bytes: vec![],
+    };
+
+    let file = File::create(&file_path)
+        .map_err(|e| napi::Error::from_reason(format!("Failed to create file: {e}")))?;
+
+    bundle
+        .write_to_archive(file)
+        .map_err(|e| napi::Error::from_reason(e))?;
+
+    Ok(true)
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Dynamic Channel Router — Logical-to-Physical Raster Routing
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Route logical halftone channel buffers to physical printhead row buffers.
+///
+/// `logical_buffers_json`: JSON object mapping channel names to byte arrays.
+///   e.g. `{ "Cyan": [171, ...], "White1": [85, ...] }`
+///
+/// `heads_json`: JSON array of head configs.
+/// `rules_json`: JSON array of mapping rules.
+/// `width_pixels`, `height_scanlines`: Raster dimensions.
+///
+/// Returns an array of Buffers, one per physical nozzle row across all heads.
+#[napi]
+pub fn route_raster_channels(
+    logical_buffers_json: String,
+    heads_json: String,
+    rules_json: String,
+    width_pixels: u32,
+    height_scanlines: u32,
+) -> Result<Vec<Buffer>, napi::Error> {
+    let heads: Vec<titan_rip::router::HeadConfig> = serde_json::from_str(&heads_json)
+        .map_err(|e| napi::Error::from_reason(format!("Invalid heads JSON: {e}")))?;
+    let rules: Vec<titan_rip::router::ChannelMappingRule> = serde_json::from_str(&rules_json)
+        .map_err(|e| napi::Error::from_reason(format!("Invalid rules JSON: {e}")))?;
+
+    let router = titan_rip::router::ChannelRouter::new(heads, rules);
+
+    let owned: HashMap<String, Vec<u8>> =
+        serde_json::from_str(&logical_buffers_json)
+            .map_err(|e| napi::Error::from_reason(format!("Invalid logical buffers JSON: {e}")))?;
+
+    let mut logical_data_borrowed: Vec<(titan_rip::router::LogicalChannel, Vec<u8>)> = Vec::new();
+    for (name, buf) in owned {
+        let channel = titan_rip::router::LogicalChannel::from_name(&name);
+        logical_data_borrowed.push((channel, buf));
+    }
+
+    let logical_refs: HashMap<titan_rip::router::LogicalChannel, &[u8]> = logical_data_borrowed
+        .iter()
+        .map(|(k, v)| (k.clone(), v.as_slice()))
+        .collect();
+
+    let physical_buffers = router.route_channels(
+        &logical_refs,
+        width_pixels as usize,
+        height_scanlines as usize,
+    );
+
+    let mut output_buffers = Vec::new();
+    for head in physical_buffers {
+        for row in head.rows {
+            output_buffers.push(Buffer::from(row));
+        }
+    }
+
+    Ok(output_buffers)
+}
+
+/// Get a built-in machine profile by name ("dtf_2xi3200" or "uv_4xi3200").
+/// Returns JSON with `heads` and `rules` arrays.
+#[napi]
+pub fn get_machine_profile(profile_name: String) -> serde_json::Value {
+    let (heads, rules) = match profile_name.as_str() {
+        "uv_4xi3200" => titan_rip::router::uv_4xi3200_rules(),
+        _ => titan_rip::router::dtf_2xi3200_rules(),
+    };
+
+    serde_json::json!({
+        "heads": heads,
+        "rules": rules,
     })
 }

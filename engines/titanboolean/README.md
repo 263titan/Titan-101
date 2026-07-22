@@ -16,7 +16,7 @@ TitanBoolean implements Sutherland-Hodgman and Greiner-Hormann polygon clipping 
 
 ## Tech Stack
 
-- **Language:** Rust 1.75+
+- **Language:** Rust 1.97+
 - **Depends on:** `titangeometry`
 
 ## Building

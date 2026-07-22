@@ -18,7 +18,7 @@ TruePath Engine is the algorithmic core behind Titan's contour cutting quality. 
 
 ## Tech Stack
 
-- **Language:** Rust 1.75+
+- **Language:** Rust 1.97+
 - **Depends on:** `titangeometry`, `titanoffset`
 
 ## Building

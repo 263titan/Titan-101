@@ -684,3 +684,141 @@ export class NetworkSpooler implements HardwareSpooler {
     };
   }
 }
+
+/**
+ * BYHX/Hoson network spooler for ethernet-connected printhead controllers.
+ * Uses the 16-byte binary frame protocol: STX + command + sequence + payload + checksum.
+ * This is the standard protocol for Chinese large-format printers (Hoson, BYHX, etc.).
+ */
+export class ByhxNetworkSpooler implements HardwareSpooler {
+  private socket: import('net').Socket | null = null;
+  private host = '';
+  private port = 9100;
+  private bytesSpooled = 0;
+  private tilesSpooled = 0;
+  private startTime = 0;
+  private sequence = 0;
+  private resolutionDpi = 1200;
+
+  constructor(resolutionDpi: number = 1200) {
+    this.resolutionDpi = resolutionDpi;
+  }
+
+  async open(deviceId: string, protocol: 'tcp' | 'usb' | 'pcie'): Promise<void> {
+    if (protocol !== 'tcp') {
+      throw new Error(`ByhxNetworkSpooler: protocol ${protocol} not supported, use TCP`);
+    }
+    const parts = deviceId.split(':');
+    this.host = parts[0] ?? 'localhost';
+    this.port = parseInt(parts[1] ?? '9100', 10);
+
+    const net = await import('net');
+    this.socket = net.createConnection({ host: this.host, port: this.port });
+
+    await new Promise<void>((resolve, reject) => {
+      this.socket!.once('connect', resolve);
+      this.socket!.once('error', reject);
+    });
+
+    this.startTime = performance.now();
+    this.sequence = 0;
+    log.info('ByhxNetworkSpooler connected', { host: this.host, port: this.port });
+  }
+
+  /**
+   * Build a BYHX frame: 16-byte header + payload + 1-byte checksum.
+   */
+  private buildFrame(
+    command: number,
+    channelId: number,
+    passNumber: number,
+    payload: Buffer,
+  ): Buffer {
+    const header = Buffer.alloc(16);
+    header[0] = 0x02; // STX
+    header[1] = command;
+    header.writeUInt16LE(this.sequence & 0xFFFF, 2);
+    header.writeUInt32LE(payload.length, 4);
+    header[8] = channelId;
+    header[9] = this.resolutionDpi >= 1200 ? 0x02 : 0x01; // resolution flags
+    header.writeUInt16LE(passNumber, 10);
+    // header[12..16] reserved = 0
+
+    // Checksum: XOR of all header bytes XOR payload bytes
+    let checksum = 0;
+    for (let i = 0; i < 16; i++) checksum ^= header[i]!;
+    for (let i = 0; i < payload.length; i++) checksum ^= payload[i]!;
+
+    const frame = Buffer.alloc(16 + payload.length + 1);
+    header.copy(frame, 0);
+    payload.copy(frame, 16);
+    frame[16 + payload.length] = checksum;
+
+    this.sequence++;
+    return frame;
+  }
+
+  async writeTile(buffer: Buffer, tileIndex: number, totalTiles: number): Promise<void> {
+    if (!this.socket) throw new Error('Spooler not connected');
+
+    // Send job-start on first tile
+    if (tileIndex === 0) {
+      const jobStartPayload = Buffer.alloc(8);
+      jobStartPayload.writeUInt16LE(totalTiles, 0); // total passes
+      jobStartPayload.writeUInt16LE(1080, 2); // nozzle width
+      const startFrame = this.buildFrame(0x10, 0, 0, jobStartPayload); // 0x10 = JobStart
+      await this.writeRaw(startFrame);
+    }
+
+    // Encode tile data as a BYHX data frame
+    // The payload is the raw CMYK raster data for this tile
+    const dataFrame = this.buildFrame(0x01, 0, tileIndex, buffer); // 0x01 = Data
+    await this.writeRaw(dataFrame);
+
+    // Send job-end on last tile
+    if (tileIndex === totalTiles - 1) {
+      const endFrame = this.buildFrame(0x11, 0, 0, Buffer.alloc(0)); // 0x11 = JobEnd
+      await this.writeRaw(endFrame);
+    }
+  }
+
+  private writeRaw(data: Buffer): Promise<void> {
+    if (!this.socket) throw new Error('Spooler not connected');
+    return new Promise((resolve, reject) => {
+      this.socket!.write(data, (err) => {
+        if (err) reject(err);
+        else {
+          this.bytesSpooled += data.length;
+          this.tilesSpooled++;
+          resolve();
+        }
+      });
+    });
+  }
+
+  async flush(): Promise<void> {
+    // BYHX protocol doesn't have an explicit flush — data is written immediately
+    // Just wait for the socket to drain
+    if (!this.socket) return;
+    return new Promise((resolve) => {
+      this.socket!.once('drain', resolve);
+      this.socket!.end();
+    });
+  }
+
+  async close(): Promise<void> {
+    if (this.socket) {
+      this.socket.destroy();
+      this.socket = null;
+    }
+  }
+
+  stats() {
+    const elapsed = (performance.now() - this.startTime) / 1000;
+    return {
+      bytesSpooled: this.bytesSpooled,
+      tilesSpooled: this.tilesSpooled,
+      throughputMBps: elapsed > 0 ? this.bytesSpooled / (1024 * 1024) / elapsed : 0,
+    };
+  }
+}

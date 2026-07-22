@@ -1,308 +1,213 @@
-# Titan Suite: Production Intelligence Platform
+# Titan Production Suite
 
-## Overview
+> The next-generation, all-in-one production platform for large-format print, cut, and design workflows.
 
-Titan Suite is a next-generation, all-in-one production platform that unifies print and cutting workflows through adaptive intelligence, distributed hardware control, and real-time learning algorithms.
+Titan unifies print RIP, cutting, nesting, color management, and production scheduling into a single architecture. Production-critical code paths live in Rust; the desktop UI is Electron + React + TypeScript; services communicate over gRPC.
 
-Built from the ground up, Titan replaces legacy systems with a unified architecture that:
-- **Adapts** to hardware failures and environmental conditions
-- **Connects** all production hardware (printers, cutters, scanners, mobile devices)
-- **Learns** from every job to optimize future performance
-- **Scales** across enterprise workflows through microservices architecture
+---
 
-## Core Capabilities
-
-### **True-Shape Processing**
-- **NFP (No-Fit Polygon) Nesting**: Optimizes material usage beyond bounding boxes
-- **HAL (Hardware Abstraction Layer)**: Unified control over all connected devices
-- **Multi-Format Support**: Vector, raster, PDF, and imagery processing
-
-### **Adaptive Intelligence**
-- **Real-Time Hardware Monitoring**: Predictive maintenance with Weibull degradation curves
-- **Adaptive Halftone**: Automatic nozzle re-routing when failures occur
-- **S spectral Vision**: 36-band color analysis for print quality control
-- **Dynamic Calibration**: Auto-correction based on material properties
-
-### **Production Integration**
-- **Enterprise Workflows**: Job queuing, scheduling, and analytics dashboards
-- **Cloud Services**: Distributed processing and collaborative workflows
-- **Mobile Integration**: Smartphone-based inspection and real-time telemetry
-- **API-first**: JavaScript and C++ SDKs for custom integrations
-
-## Technical Architecture
+## Architecture
 
 ```
-Titan Suite Architecture
-┌─────────────────────────────────────────────────────────────┐
-│                      Applications                           │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐│
-│  │ titan-printsync │  │ titan-plotsync │  │ titan-production-manager ││
-│  │ titan-cloudsync  │  │ titan-fontsync  │  │ ... (19 more apps)         ││
-│  └─────────────┘  └─────────────┘  └─────────────────────┘│
-└─────────────────────────────────────────────────────────────┘
-                        │
-                        ├─────────────────────────────────────┤
-                        │                Microservices              │
-                        │  ┌─────────────┐  ┌─────────────┐     │
-                        │  │ titandaemon  │  │ production-intel │     │
-                        │  │ devicesync   │  │ colorvision    │     │
-                        │  │ titanflow    │  │ ... (7 more)   │     │
-                        │  └─────────────┘  └─────────────┘     │
-                        └─────────────────────────────────────┘
-                        │
-                        ├─────────────────────────────────────┤
-                        │                 Engines (Rust + C++)      │
-                        │  ┌─────────────┐  ┌─────────────┐     │
-                        │  │ titangeometry │  │ titanboolean  │     │
-                        │  │ titanoffset   │  │ titancolor    │     │
-                        │  │ truepath-engine│  │ plotvision-engine │ │
-                        │  │ nest-engine   │  │ titanrippen  │     │
-                        │  │ ... (6 more)  │  │ titankernel  │     │
-                        │  └─────────────┘  └─────────────┘     │
-                        └─────────────────────────────────────┘
-                        │
-                        ├─────────────────────────────────────┤
-                        │               Services (gRPC + REST)     │
-                        │
-                        └─────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│  Applications (Electron + React)                                     │
+│  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌────────────┐ │
+│  │ printsync     │ │ launcher     │ │ plotsync     │ │ sign / cut │ │
+│  │ (RIP & canvas)│ │ (hub)        │ │ (design)     │ │ / engrave  │ │
+│  └──────┬───────┘ └──────────────┘ └──────────────┘ └────────────┘ │
+├─────────┼───────────────────────────────────────────────────────────┤
+│  N-API Bridge (titan-engine-bridge)                                 │
+├─────────┼───────────────────────────────────────────────────────────┤
+│  Engines (Rust 2024)                                               │
+│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐             │
+│  │ titangeom │ │ titanbool│ │ titanoff │ │ titancolor│             │
+│  │ eometry   │ │ ean      │ │ set      │ │          │             │
+│  └──────────┘ └──────────┘ └──────────┘ └──────────┘             │
+│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐             │
+│  │ truepath │ │ plotvisio│ │ nest-eng │ │ titan-rip │             │
+│  │ -engine  │ │ n-engine │ │ ine      │ │           │             │
+│  └──────────┘ └──────────┘ └──────────┘ └──────────┘             │
+├─────────────────────────────────────────────────────────────────────┤
+│  Microservices (gRPC)                                               │
+│  titandaemon · colorvision · devicesync · plotvision · titanflow   │
+│  production-intel · synctrace · fontsrv · truepath · cert-authority│
+├─────────────────────────────────────────────────────────────────────┤
+│  Shared Libraries                                                   │
+│  networking · common · database · framework · ui · certification   │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
-## Production Performance
+## Engine Reference
 
-### **Print Throughput**
-- **Speed**: Up to 100 meters/minute sustained print rate
-- **Adaptive**: Auto-correction for nozzle failures (zero downtime)
-- **Quality**: 10nm color accuracy, 36-band spectral analysis
+| Crate | Tests | Purpose |
+|---|---|---|
+| **titangeometry** | 200 | 2D polygon ops, Minkowski sum, convex hull, bin-packing |
+| **titanboolean** | 107 | Polygon clipping (Weiler-Atherton, Sutherland-Hodgman) |
+| **titanoffset** | 33 | Path offset, miter, butt, round joins |
+| **titancolor** | 7 | ICC v4 profile I/O, spectral LUTs, substrate tables |
+| **truepath-engine** | 12 | TSP path optimization, blade/deceleration compensation |
+| **plotvision-engine** | 104 | Registration detection, Hough transforms, calibration |
+| **nest-engine** | 32 | NFP nesting, BLF placement, grain direction |
+| **titan-rip** | 98 | Variable-dot halftone, interlacer, BYHX protocol, channel router |
+| **titan-engine-bridge** | — | N-API bindings exposing all engines to Node.js |
+| **titan-imagedecode** | — | Multi-format image decoding (TIFF, PNG, JPEG, PSD) |
+| **colorvision-server** | — | Spectrophotometer gRPC service |
+| **titanrippen** | — | PDF rasterization (C++) |
 
-### **Processing Capabilities**
-- **Memory**: 64GB+ system memory for parallel processing
-- **CPU**: Multi-core optimization with hardware acceleration
-- **GPU**: WebGPU-accelerated neural halftoning and rendering
+**678 tests passing** across the workspace.
 
-### **Integration Standards**
-- **Hardware**: Native support for Graphtec, Summa, Roland, Mimaki, and custom devices
-- **Mobile**: WebRTC-based smartphone inspection and control
-- **Cloud**: Distributed processing with Kubernetes orchestration
-- **Security**: Zero-trust architecture with mTLS encryption
+## Titan PrintSync
 
-## Engine Capabilities
+The flagship application — a production-grade large-format print RIP.
 
-| Component | Technology | Performance | Key Features |
-|-----------|------------|------------|--------------|
-| **titangeometry** | Rust 2024 | 2D vector ops | Guillotine bin-packing, parallel sort |
-| **titanboolean** | Rust 2024 | Polygon clipping | Weiler-Atherton, Sutherland-Hodgman |
-| **titanoffset** | Rust 2024 | Path processing | Offset, miter, butt joins |
-| **titancolor** | Rust 2024 | Color science | CIEDE2000, spectral math, ICC v4 |
-| **truepath-engine** | Rust 2024 | Path optimization | TSP, blade compensation |
-| **plotvision-engine** | Rust 2024 | Computer vision | Hough transforms, symmetry, calibration |
-| **nest-engine** | Rust 2024 | Optimization | NFP, BLF, grain direction |
-| **titanrippen** | C++ | Raster processing | PDF, halftone, transparency |
+### Print Technology Workspaces
 
-**Total Performance**: Over 200 passing Rust unit tests, CI/CD automated with parallel execution.
+Each workspace provides tailored tools, layers, and canvas overlays:
+
+| Workspace | Color | Description |
+|---|---|---|
+| UV Flatbed | `#6C5CE7` | Bed overlays, spot varnish/gloss, white undercoat |
+| DTF | `#075E54` | Auto-mirror, white ink choke/spread, gang sheet packing |
+| Eco-Solvent | `#00B894` | Multi-panel banners, seam overlaps, grommet positioning |
+| Sublimation | `#E17055` | Profile color matching, auto-flip paper transfer |
+| Latex | `#0984E3` | High-heat curing overrides, double-sided alignment |
+| Aqueous | `#74B9FF` | Fine art dithering, precision paper roll cut-offs |
+| Hard Solvent | `#D63031` | Vehicle wraps, outdoor durability profiles |
+| DTG | `#A29BFE` | Platen bounds, garment masking, pretreat density |
+
+### Canvas System
+
+- **Infinite pan/zoom** with tile-based rendering (`InfinitePrintCanvas`)
+- **Dynamic ruler ticks** with `{1,2,5,10}×p` algorithm, meter labels at extreme zoom-out
+- **Artwork objects** with OBB hit-testing, 8-handle resize, drag, rotate, z-order
+- **Undo/redo** with 100-entry history stack
+- **Context menus** with viewport-clamped positioning
+- **Keyboard shortcuts**: `1` Select, `2` Pan, `Space` toggle, `Ctrl+D` duplicate, `Delete` remove, `Ctrl+Z/Y` undo/redo, `Ctrl+]`/`[` z-order, `Ctrl+R` rotate, `Shift+drag` constrained resize
+
+### RIP Pipeline
+
+```
+Artwork → GPU Viewport → 1D Linearization → 2-Bit Variable Halftoner
+  → Multi-Pass Interlacer → Channel Router → BYHX TCP Frame Encoder → Printhead
+```
+
+### UI Architecture
+
+- **Custom TitleBar** — 7 dropdown menus, window controls, workspace badge
+- **Hub Dashboard** — 5 tabs with left docker navigation
+- **3-column workspace shell** — Left toolbar, center canvas, right docker panels
+- **Right docker** — Tabbed panels (Properties, Layers, Color, RIP Inspector)
+- **Status bar** — Real-time pipeline and engine status
+
+## Monorepo Layout
+
+```
+TitanMonorepo/
+├── apps/                    # 22 Electron + Node.js applications
+│   ├── titan-printsync/     #   Primary RIP workstation
+│   ├── titan-launcher/      #   Hub / app launcher
+│   ├── titan-plotsync/      #   Design studio
+│   ├── titan-sign/          #   Sign production
+│   ├── titan-cut/           #   Cutter control
+│   └── ...                  #   17 more applications
+├── engines/                 # 13 Rust + C++ performance engines
+├── services/                # 11 gRPC microservices
+├── libs/                    # 6 shared TypeScript libraries
+├── proto/                   # Protobuf definitions
+├── scripts/                 # Build & deploy scripts
+├── tests/                   # Integration tests
+└── docs/                    # Architecture & API docs
+```
 
 ## Quick Start
 
-### **Prerequisites**
+### Prerequisites
+
 ```bash
-# Install Rust (1.85+)
-cargo --version
-cargo install rustup
+# Rust 2024 edition
 rustup install stable
 
-# Install Node.js (v20+)
-nvm use 20
-
-# Install pnpm (v10+)
-corepack enable pnpm
-pnpm --version
+# Node.js 20+
+corepack enable pnpm   # pnpm 10+
 ```
 
-### **Development Workflow**
+### Setup
+
 ```bash
-# Clone and setup
 git clone https://github.com/263titan/Titan-101.git
 cd Titan-101
 pnpm install
+```
 
-# Build production-ready packages
-pnpm run build:ci
+### Development
 
-# Test critical functionality  
-pnpm run test:ci
-
+```bash
 # Start PrintSync (RIP workstation)
 pnpm nx serve titan-printsync
 
-# Start PlotSync (design studio)
-pnpm nx serve titan-plotsync
+# Start the hub / launcher
+pnpm nx serve titan-launcher
 ```
 
-### **Advanced Operations**
-```bash
-# View workspace dependency graph
-pnpm run graph
+### Build
 
-# Run only affected packages (fast iterations)
-pnpm run build:affected
+```bash
+# Build all apps
+pnpm run build
+
+# Build all Rust engines
+cargo build --workspace --manifest-path engines/Cargo.toml
+
+# Build everything
+pnpm run build && cargo build --workspace --manifest-path engines/Cargo.toml
+```
+
+### Test
+
+```bash
+# Rust engine tests (678 tests)
+cargo test --workspace --manifest-path engines/Cargo.toml
+
+# Nx-affected app tests
 pnpm run test:affected
 
-# Integration and engine tests
+# Integration tests
 pnpm run test:integration
-pnpm run test:engines
 ```
 
-## Production Intelligence
+### Other Commands
 
-### **Predictive Maintenance**
-- **Monitoring**: Real-time printhead/blade telemetry
-- **Analysis**: Weibull degradation curves and ML prediction
-- **Alerting**: Proactive notifications before failures occur
-- **Optimization**: Dynamic scheduling based on health metrics
-
-### **Quality Control**
-- **Calibration**: Spectral analysis with 36-band color reading
-- **Inspection**: Automated registration mark detection
-- **Verification**: Real-time halftone pattern validation
-- **Reporting**: Comprehensive quality metrics and analysis
-
-## Deployment Options
-
-### **Local Installation**
-- **Desktop Applications**: Single-click installers (Windows, macOS, Linux)
-- **Containerization**: Docker images for cloud deployment
-- **Service Deployment**: Kubernetes orchestration for enterprise scale
-
-### **Enterprise Features**
-- **Multi-Tenant**: Isolated workspace for different customers
-- **RBAC**: Role-based access control with audit logging
-- **Backup/Recovery**: Automated disaster recovery procedures
-- **Monitoring**: Grafana integration for real-time system health
-
-## Integration APIs
-
-### **JavaScript SDK**
-```javascript
-import { TitanClient } from '@titan/sdk';
-
-const client = new TitanClient({
-  baseURL: 'https://api.titan-prod.com',
-  apiKey: 'your-api-key'
-});
-
-// Process print job
-const result = await client.printJobs.create({
-  material: 'vinyl',
-  configuration: {
-    mode: 'adaptive-halftone',
-    quality: 'high'
-  }
-});
+```bash
+pnpm run lint              # Lint all apps
+pnpm run typecheck         # Type-check all apps
+pnpm run graph             # View Nx dependency graph
+pnpm run build:affected    # Build only changed packages
 ```
-
-### **C++ SDK**
-```cpp
-#include <titan/sdk.h>
-
-TitanSDK sdk({
-  .host = "localhost",
-  .port = 8080
-});
-
-// Initialize engines
-sdk.initialize<titancolor::ICCEngine>();
-sdk.initialize<plotvision-engine::RegistrationEngine>();
-
-// Process geometry
-auto result = sdk.process<titangeometry::NFP>(
-  input_contours,
-  constraints
-);
-```
-
-## Performance Metrics
-
-| Metric | Target | Status |
-|--------|--------|--------|
-| **Print Speed** | 100 m/min | ✅ Optimizing |
-| **Color Accuracy** | 10nm | ✅ 36-band spectral |
-| **Hardware Uptime** | 99.9% | ✅ Predictive maintenance |
-| **Material Utilization** | 95%+ | ✅ NFP nesting |
 
 ## Technology Stack
 
-### **Core**
-- **Core Engines**: Rust 2024, Editioned APIs
-- **RIP Core**: C++ with CMake optimization
-- **GPU Acceleration**: WebGPU/WGPU for neural processing
-
-### **Platform**
-- **Mobile**: React Native (iOS/Android)
-- **Desktop**: Electron v43, React, TypeScript
-- **Backend**: Node.js, gRPC, TypeScript
-- **Database**: PostgreSQL, Redis clustering
-
-### **Integration**
-- **Hardware**: USB, Ethernet, WebRTC interfaces
-- **Cloud**: AWS, Azure, GCP compatible
-- **Security**: mTLS, JWT, RBAC
-- **Monitoring**: Prometheus, Grafana, Loki
-
-## Competitive Advantages
-
-### **Productivity**
-- **Zero Downtime**: Adaptive algorithms handle hardware failures
-- **Intelligent Scheduling**: ML-optimized job planning
-- **Real-Time Collaboration**: Multiple users synchronized
-
-### **Flexibility**
-- **Multi-Platform**: Cross-platform deployment
-- **Extensible**: Plugin architecture for custom features
-- **Future-Proof**: Modular design for AI enhancements
-
-### **Quality**
-- **Precision**: Sub-millimeter accuracy
-- **Consistency**: Automated quality control
-- **Reliability**: Predictive maintenance reducing downtime
+| Layer | Technology |
+|---|---|
+| Desktop UI | Electron 43, React 19, TypeScript 7 |
+| Styling | Tailwind CSS, custom dark theme |
+| Build | electron-vite, Nx 23, pnpm 10 |
+| Engines | Rust 2024 edition (12 crates) + C++ |
+| N-API | napi-rs v3 (Node ↔ Rust bridge) |
+| Services | Node.js, gRPC, TypeScript |
+| Protobuf | ts-proto code generation |
+| CI/CD | GitHub Actions |
+| Pre-commit | Husky, Prettier |
 
 ## Contributing
 
-### **Development Guidelines**
-- **Code Quality**: All code must pass linting and type checking
-- **Testing**: Minimum 80% test coverage with comprehensive test suites
-- **Performance**: Zero-cost abstractions, bare-metal optimization
-- **Security**: Regular dependency audits, security reviews
-
-### **Build Process**
 ```bash
 # Pre-commit checks (auto-run via Husky)
 pnpm run lint:affected
 pnpm run typecheck:affected
-pnpm run test:affected
-
-# Contribution workflow
-pnpm install
-pnpm run build:ci
-pnpm run test:ci
-pnpm run lint:ci
-pnpm run typecheck:ci
 ```
 
-## Community & Support
-
-### **Documentation**
-- **Architecture**: docs/architecture/README.md
-- **API Reference**: docs/api/README.md
-- **Developer Guides**: docs/developer/
-
-### **Support Channels**
-- **GitHub Issues**: Detailed bug reports and feature requests
-- **Community**: Discussions for technical questions
-- **Enterprise**: Dedicated support for production deployments
+All new code must pass linting, type-checking, and Rust clippy before committing.
 
 ## License
 
 See [`LICENSE`](LICENSE) for details.
-
----
-
-*Built for the future of production intelligence. Connect, adapt, and excel.*

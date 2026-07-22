@@ -11,16 +11,18 @@ import fs from 'fs/promises';
 import { existsSync, mkdirSync } from 'fs';
 import { fileURLToPath } from 'url';
 import crypto from 'crypto';
-import { executeRipPipeline, type RipJobConfig, type RipProgress, setLinearizationLut, getLinearizationLuts, setInlineCorrection, getInlineCorrection } from './pipeline.js';
-import { RenderPipeline, type RenderPipelineConfig, type PipelineTelemetry } from './renderPipeline.js';
-import { SpectrophotometerService, type CommunityProfile } from './spectrophotometer.js';
-import { getColorHardwareDetector, type CommunityProfileRecord } from './colorDetector.js';
-import { HotFolderManager, type HotFolderConfig, type IngestedFile } from './hotFolderManager.js';
+import { createLogger } from '@titan/common';
+import { executeRipPipeline, type RipJobConfig, type RipProgress, setLinearizationLut, getLinearizationLuts, getInlineCorrection } from './pipeline.js';
+
+const log = createLogger('printsync:main');
+import { SpectrophotometerService } from './spectrophotometer.js';
+import { getColorHardwareDetector } from './colorDetector.js';
+import { HotFolderManager, type IngestedFile } from './hotFolderManager.js';
 import { setupTruePathIPCHandlers } from './cutPipeline.js';
 import { setupInterpolationHandlers } from './interpolationPipeline.js';
 import { setupProductionIntelHandlers } from './intelPipeline.js';
 import { setupDaemonBridge } from './daemonBridge.js';
-import { computeDeltaE, spectralToLab, estimateSpectral, checkMetamerism, healthCheck, type LabTriple } from './colorvision-bridge.js';
+import { spectralToLab, estimateSpectral, type LabTriple } from './colorvision-bridge.js';
 import { setupGoogleOAuthHandlers } from './auth/google-oauth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -116,6 +118,7 @@ async function saveState(state: PersistedState): Promise<void> {
 
 // ── ICC Profile parser (reads ICC header metadata) ───────────────────────────
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function parseIccHeader(filePath: string): Promise<Record<string, unknown>> {
   try {
     const buf = await fs.readFile(filePath);
@@ -166,19 +169,44 @@ function createWindow(): void {
   });
 
   // Enforce Content Security Policy
+  const DEV_SERVER = !!process.env['ELECTRON_RENDERER_URL'];
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    const csp = DEV_SERVER
+      ? "default-src 'self' http://localhost:*; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' http://localhost:* https://api.titan-suite.com wss://api.titan-suite.com"
+      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.titan-suite.com wss://api.titan-suite.com";
     callback({
       responseHeaders: {
         ...details.responseHeaders,
-        'Content-Security-Policy': [
-          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.titan-suite.com wss://api.titan-suite.com",
-        ],
+        'Content-Security-Policy': [csp],
       },
     });
   });
 
-  mainWindow.once('ready-to-show', () => mainWindow?.show());
-  mainWindow.on('closed', () => { mainWindow = null; });
+  // Capture renderer errors for debugging
+  mainWindow.webContents.on('console-message', (event: Electron.Event<Electron.WebContentsConsoleMessageEventParams>) => {
+    const msg = event.message;
+    const lvl = ['verbose', 'info', 'warning', 'error'][event.level] ?? 'unknown';
+    console.log(`[printsync:renderer:${lvl}] ${msg} (${event.sourceId}:${event.line})`);
+  });
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription) => {
+    console.error(`[printsync] Renderer failed to load: ${errorDescription} (code: ${errorCode})`);
+  });
+
+  if (DEV_SERVER && !process.env['ELECTRON_DISABLE_SECURITY_WARNINGS']) {
+    process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true';
+  }
+
+  mainWindow.once('ready-to-show', () => {
+    log.info('Window ready-to-show — showing');
+    mainWindow?.show();
+  });
+  mainWindow.on('close', () => {
+    log.info('Window close event fired');
+  });
+  mainWindow.on('closed', () => {
+    log.info('Window closed — nulling reference');
+    mainWindow = null;
+  });
 
   if (process.env['ELECTRON_RENDERER_URL']) {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
@@ -192,8 +220,6 @@ function createWindow(): void {
 function registerIpcHandlers(): void {
   // ── App ────────────────────────────────────────────────────────────────
   ipcMain.handle('app:version', () => ({ version: '0.1.0', name: 'Titan PrintSync' }));
-  ipcMain.handle('app:platform', () => process.platform);
-
   // ── Window ─────────────────────────────────────────────────────────────
   ipcMain.handle('window:minimize', () => mainWindow?.minimize());
   ipcMain.handle('window:maximize', () => {
@@ -202,96 +228,7 @@ function registerIpcHandlers(): void {
   });
   ipcMain.handle('window:close', () => mainWindow?.close());
 
-  // ── Dialogs ────────────────────────────────────────────────────────────
-  ipcMain.handle('dialog:open', async (_e, options: Electron.OpenDialogOptions) => {
-    if (!mainWindow) return { canceled: true, filePaths: [] };
-    return dialog.showOpenDialog(mainWindow, options);
-  });
-
-  ipcMain.handle('dialog:save', async (_e, options: Electron.SaveDialogOptions) => {
-    if (!mainWindow) return { canceled: true, filePath: '' };
-    return dialog.showSaveDialog(mainWindow, options);
-  });
-
   // ── ICC Profiles ───────────────────────────────────────────────────────
-  ipcMain.handle('profile:import', async () => {
-    if (!mainWindow) return { profiles: [] };
-    const result = await dialog.showOpenDialog(mainWindow, {
-      title: 'Import ICC Profile',
-      filters: [
-        { name: 'ICC Profiles', extensions: ['icc', 'icm'] },
-        { name: 'All Files', extensions: ['*'] },
-      ],
-      properties: ['openFile', 'multiSelections'],
-    });
-    if (result.canceled) return { profiles: [] };
-
-    const state = await loadState();
-    const imported: Array<Record<string, unknown>> = [];
-
-    for (const filePath of result.filePaths) {
-      const filename = path.basename(filePath);
-      const destPath = path.join(PROFILES_DIR, filename);
-      await fs.copyFile(filePath, destPath);
-
-      const meta = await parseIccHeader(destPath) as Record<string, string>;
-      const profileId = `profile-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
-      const profile = {
-        profileId,
-        name: filename.replace(/\.(icc|icm)$/i, ''),
-        filePath: destPath,
-        profileClass: String(meta.profileClass ?? 'output'),
-        pcs: String(meta.pcs ?? 'Lab '),
-        manufacturer: String(meta.manufacturer ?? '').trim() || 'Unknown',
-        model: String(meta.model ?? '').trim() || 'Unknown',
-        description: filename.replace(/\.(icc|icm)$/i, ''),
-        colorSpace: 'CMYK',
-        pcsSpace: String(meta.pcs ?? 'Lab '),
-        renderingIntent: Number(meta.renderingIntent ?? 0),
-        gamutVolume: 0,
-        importedAt: new Date().toISOString(),
-        isDefault: false,
-        tags: [],
-      };
-      state.profiles.push(profile);
-      imported.push(profile);
-    }
-
-    await saveState(state);
-    return { profiles: imported };
-  });
-
-  ipcMain.handle('profile:list', async () => {
-    const state = await loadState();
-    return { profiles: state.profiles };
-  });
-
-  ipcMain.handle('profile:delete', async (_e, profileId: string) => {
-    const state = await loadState();
-    const profile = state.profiles.find((p) => p.profileId === profileId);
-    if (profile) {
-      // Validate filePath is within PROFILES_DIR before deleting
-      const resolved = path.resolve(profile.filePath);
-      if (resolved.startsWith(path.resolve(PROFILES_DIR))) {
-        try { await fs.unlink(resolved); } catch { /* file may not exist */ }
-      }
-    }
-    state.profiles = state.profiles.filter((p) => p.profileId !== profileId);
-    await saveState(state);
-    return { success: true };
-  });
-
-  ipcMain.handle('profile:set-default', async (_e, { profileId, purpose }: { profileId: string; purpose: string }) => {
-    const state = await loadState();
-    if (purpose === 'source') {
-      for (const p of state.profiles) p.isDefault = false;
-      const prof = state.profiles.find((p) => p.profileId === profileId);
-      if (prof) prof.isDefault = true;
-    }
-    await saveState(state);
-    return { success: true };
-  });
-
   // ── Profile Assignments ──────────────────────────────────────────────────
   ipcMain.handle('profile:assign', async (_e, assignment: ProfileAssignmentEntry) => {
     const state = await loadState();
@@ -301,11 +238,6 @@ function registerIpcHandlers(): void {
     state.assignments.push(assignment);
     await saveState(state);
     return { success: true };
-  });
-
-  ipcMain.handle('profile:getAssignments', async () => {
-    const state = await loadState();
-    return { assignments: state.assignments };
   });
 
   ipcMain.handle('profile:removeAssignment', async (_e, id: string) => {
@@ -323,11 +255,6 @@ function registerIpcHandlers(): void {
     return { success: true, link };
   });
 
-  ipcMain.handle('profile:getDevicelinks', async () => {
-    const state = await loadState();
-    return { deviceLinks: state.deviceLinks };
-  });
-
   ipcMain.handle('profile:removeDevicelink', async (_e, linkId: string) => {
     const state = await loadState();
     state.deviceLinks = state.deviceLinks.filter((l) => l.linkId !== linkId);
@@ -336,11 +263,6 @@ function registerIpcHandlers(): void {
   });
 
   // ── Spot Channels ────────────────────────────────────────────────────────
-  ipcMain.handle('spotchannel:getAll', async () => {
-    const state = await loadState();
-    return { channels: state.channels };
-  });
-
   ipcMain.handle('spotchannel:save', async (_e, channels: SpotChannelEntry[]) => {
     const state = await loadState();
     state.channels = channels;
@@ -407,19 +329,6 @@ function registerIpcHandlers(): void {
   ipcMain.handle('hotfolder:list', async () => {
     const state = await loadState();
     return { folders: state.hotFolders };
-  });
-
-  // ── Compliance ─────────────────────────────────────────────────────────
-  ipcMain.handle('compliance:export', async (_e, sessionData: unknown) => {
-    if (!mainWindow) return { success: false };
-    const result = await dialog.showSaveDialog(mainWindow, {
-      title: 'Export Compliance Report',
-      defaultPath: `compliance-report-${new Date().toISOString().slice(0, 10)}.json`,
-      filters: [{ name: 'JSON', extensions: ['json'] }],
-    });
-    if (result.canceled || !result.filePath) return { success: false };
-    await fs.writeFile(result.filePath, JSON.stringify(sessionData, null, 2));
-    return { success: true, path: result.filePath };
   });
 
   // ── Zero-Copy RIP Pipeline ──────────────────────────────────────────────
@@ -490,13 +399,6 @@ function registerIpcHandlers(): void {
     return { success: false, message: 'Job not found' };
   });
 
-  ipcMain.handle('rip:status', async () => {
-    return {
-      activeJobs: Array.from(activeJobs.keys()),
-      count: activeJobs.size,
-    };
-  });
-
   // ── Spectrophotometer Integration ──────────────────────────────────────
 
   // Forward spectrophotometer events to renderer
@@ -537,10 +439,6 @@ function registerIpcHandlers(): void {
   ipcMain.handle('spectro:quickCheck', async (_e, targets: Array<{ l: number; a: number; b: number }>, mode: string) => {
     const result = await spectroService.quickCheck(targets, mode as 'M0' | 'M1' | 'M2');
     return result;
-  });
-
-  ipcMain.handle('spectro:getSession', async () => {
-    return { session: spectroService.getActiveSession() };
   });
 
   ipcMain.handle('spectro:getIT8Target', async () => {
@@ -606,71 +504,115 @@ function registerIpcHandlers(): void {
     return { success: true };
   });
 
-  // ── Color Hardware Detection & VirtualSpectro™ ────────────────────────
-
-  ipcMain.handle('color:check-hardware-status', async () => {
+  // ── Titan Print Profile (.tpp) Bundle I/O ──────────────────────────────
+  ipcMain.handle('tpp:load', async (_e, filePath: string) => {
     try {
-      const status = await colorDetector.evaluateHardwareStatus();
-      return status;
-    } catch (err) {
-      return {
-        mode: 'VIRTUAL_SPECTRO',
-        source: 'VirtualSpectro™ AI Engine',
-        confidenceScore: 0.82,
-        lastChecked: Date.now(),
-        error: (err as Error).message,
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const engineBridge = await import(bridgePath) as {
+        tpp_load: (fp: string) => Buffer;
       };
+      const raw = engineBridge.tpp_load(filePath);
+      const jsonStr = Buffer.isBuffer(raw) ? raw.toString('utf8') : new TextDecoder().decode(raw);
+      return { success: true, profile: JSON.parse(jsonStr) };
+    } catch (err) {
+      return { success: false, error: (err as Error).message };
     }
   });
 
-  ipcMain.handle('color:get-engine-mode', async () => {
-    return { mode: spectroService.getEngineMode() };
-  });
-
-  ipcMain.handle('color:set-engine-mode', async (_e, { mode }: { mode: 'PHYSICAL_HARDWARE' | 'VIRTUAL_SPECTRO' }) => {
-    spectroService.setEngineMode(mode);
-    return { success: true };
-  });
-
-  ipcMain.handle('color:compute-virtual', async (_e, config: {
-    printerModel: string;
-    inkType: string;
-    substrateType: string;
-    headMileageMeters: number;
+  ipcMain.handle('tpp:save', async (_e, opts: {
+    filePath: string;
+    manifestJson: string;
+    inkLimitsJson: string;
+    dropWeightsJson: string;
+    linearizationLutBuffer: number[];
+    iccProfileBuffer: number[];
   }) => {
-    const result = spectroService.computeVirtualLinearization(config);
-    // Auto-inject the computed LUTs into the pipeline
-    setLinearizationLut('c', result.luts.c);
-    setLinearizationLut('m', result.luts.m);
-    setLinearizationLut('y', result.luts.y);
-    setLinearizationLut('k', result.luts.k);
-    return { result };
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const engineBridge = await import(bridgePath) as {
+        tpp_save: (fp: string, mj: string, ilj: string, dwj: string, lut: Buffer, icc: Buffer) => boolean;
+      };
+      const lutBuf = Buffer.from(opts.linearizationLutBuffer);
+      const iccBuf = Buffer.from(opts.iccProfileBuffer);
+      engineBridge.tpp_save(opts.filePath, opts.manifestJson, opts.inkLimitsJson, opts.dropWeightsJson, lutBuf, iccBuf);
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: (err as Error).message };
+    }
   });
 
-  ipcMain.handle('color:apply-virtual-calibration', async (_e, config: {
-    printerModel: string;
+  ipcMain.handle('tpp:probe', async (_e, filePath: string) => {
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const engineBridge = await import(bridgePath) as {
+        tpp_probe: (fp: string) => Buffer;
+      };
+      const raw = engineBridge.tpp_probe(filePath);
+      const jsonStr = Buffer.isBuffer(raw) ? raw.toString('utf8') : new TextDecoder().decode(raw);
+      return { success: true, manifest: JSON.parse(jsonStr) };
+    } catch (err) {
+      return { success: false, error: (err as Error).message };
+    }
+  });
+
+  ipcMain.handle('tpp:create-identity', async (_e, opts: {
+    filePath: string;
+    mediaName: string;
     inkType: string;
-    substrateType: string;
-    headMileageMeters: number;
+    resolutionX: number;
+    resolutionY: number;
+    passMode: number;
+    channelNames: string[];
   }) => {
-    const session = spectroService.applyVirtualCalibration(config);
-    // Inject LUTs from virtual calibration
-    setLinearizationLut('c', session.linearizationLuts['c'] ?? []);
-    setLinearizationLut('m', session.linearizationLuts['m'] ?? []);
-    setLinearizationLut('y', session.linearizationLuts['y'] ?? []);
-    setLinearizationLut('k', session.linearizationLuts['k'] ?? []);
-    return { session };
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const engineBridge = await import(bridgePath) as {
+        tpp_create_identity: (fp: string, mn: string, it: string, rx: number, ry: number, pm: number, ch: string[]) => boolean;
+      };
+      engineBridge.tpp_create_identity(opts.filePath, opts.mediaName, opts.inkType, opts.resolutionX, opts.resolutionY, opts.passMode, opts.channelNames);
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: (err as Error).message };
+    }
   });
 
-  ipcMain.handle('color:community-profiles', async () => {
-    return { profiles: colorDetector.getCommunityProfiles() };
+  // ── Dynamic Channel Router ─────────────────────────────────────────────
+  ipcMain.handle('route:channels', async (_e, opts: {
+    logicalBuffers: Record<string, number[]>;
+    heads: Array<{ head_index: number; model_name: string; total_rows: number; nozzles_per_row: number }>;
+    rules: Array<{ source: Record<string, unknown>; target: { head_index: number; row_index: number }; enabled: boolean; invert_bits: boolean }>;
+    widthPixels: number;
+    heightScanlines: number;
+  }) => {
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const engineBridge = await import(bridgePath) as {
+        route_raster_channels: (lb: string, h: string, r: string, w: number, ht: number) => Buffer[];
+      };
+      const rowBuffers = engineBridge.route_raster_channels(
+        JSON.stringify(opts.logicalBuffers),
+        JSON.stringify(opts.heads),
+        JSON.stringify(opts.rules),
+        opts.widthPixels,
+        opts.heightScanlines,
+      );
+      const rowBuffersArr = rowBuffers.map((b) => Array.from(Buffer.isBuffer(b) ? b : new Uint8Array(b)));
+      return { success: true, rowBuffers: rowBuffersArr, rowCount: rowBuffersArr.length };
+    } catch (err) {
+      return { success: false, error: (err as Error).message, rowBuffers: [], rowCount: 0 };
+    }
   });
 
-  ipcMain.handle('color:set-community-profiles', async (_e, { profiles }: { profiles: CommunityProfileRecord[] }) => {
-    colorDetector.setCommunityProfiles(profiles);
-    // Also sync to the spectrophotometer service
-    spectroService.setCommunityProfiles(profiles as CommunityProfile[]);
-    return { success: true, count: profiles.length };
+  ipcMain.handle('route:get-profile', async (_e, profileName: string) => {
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const engineBridge = await import(bridgePath) as {
+        get_machine_profile: (name: string) => { heads: Array<Record<string, unknown>>; rules: Array<Record<string, unknown>> };
+      };
+      return engineBridge.get_machine_profile(profileName);
+    } catch {
+      return { heads: [], rules: [] };
+    }
   });
 
   // ── Inline Camera & Spectral Analysis ─────────────────────────────────
@@ -679,93 +621,15 @@ function registerIpcHandlers(): void {
     return { cameras: colorDetector.getInlineCameras() };
   });
 
-  ipcMain.handle('inline:activate-camera', async (_e, { deviceId }: { deviceId: string }) => {
-    const camera = colorDetector.activateInlineCamera(deviceId);
-    return { camera };
-  });
-
-  ipcMain.handle('inline:deactivate-camera', async () => {
-    colorDetector.deactivateInlineCamera();
-    return { success: true };
-  });
-
   ipcMain.handle('inline:get-active-camera', async () => {
     return { camera: colorDetector.getActiveInlineCamera() };
-  });
-
-  ipcMain.handle('inline:apply-corrections', async (_e, corrections: {
-    densityCorrections: [number, number, number, number];
-    dotGainCorrections: [number, number, number, number];
-  }) => {
-    setInlineCorrection(corrections);
-    return { success: true };
   });
 
   ipcMain.handle('inline:get-corrections', async () => {
     return { correction: getInlineCorrection() };
   });
 
-  ipcMain.handle('inline:infer-spectral', async (_e, { rgbPixels, substrateReflectance, inkDensityTarget, illuminant }: {
-    rgbPixels: number[];
-    substrateReflectance: number;
-    inkDensityTarget: number;
-    illuminant: string;
-  }) => {
-    // Compute spectral inference in main process (Rust engine fallback)
-    const SPECTRAL_CHANNELS = 31;
-    const OBSERVER_X = [0.0143, 0.0233, 0.0435, 0.0776, 0.1344, 0.2148, 0.3282, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320, 0.0170, 0.0082, 0.0041, 0.0021, 0.0010, 0.0005, 0.0003];
-    const OBSERVER_Y = [0.0004, 0.0012, 0.0040, 0.0116, 0.0230, 0.0380, 0.0600, 0.0910, 0.1390, 0.2080, 0.3230, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320, 0.0170, 0.0082, 0.0041];
-    const OBSERVER_Z = [0.0679, 0.1102, 0.2074, 0.3713, 0.6456, 1.0390, 1.3856, 1.6229, 1.7471, 1.7826, 1.7721, 1.7441, 1.6692, 1.5281, 1.2876, 1.0419, 0.8130, 0.6162, 0.4652, 0.3533, 0.2720, 0.2123, 0.1582, 0.1117, 0.0782, 0.0573, 0.0422, 0.0298, 0.0203, 0.0134, 0.0087];
-    const D65 = [0.8275, 0.8712, 0.9149, 0.9250, 0.9340, 0.9710, 1.0040, 1.0140, 1.0070, 0.9970, 0.9920, 0.9850, 0.9780, 0.9720, 0.9680, 0.9640, 0.9610, 0.9570, 0.9490, 0.9420, 0.9350, 0.9280, 0.9190, 0.9070, 0.8960, 0.8950, 0.8930, 0.8940, 0.8960, 0.8970, 0.8990];
-
-    // Average RGB
-    const pc = Math.floor(rgbPixels.length / 3);
-    const step = pc > 10000 ? Math.floor(pc / 10000) : 1;
-    let sR = 0, sG = 0, sB = 0;
-    for (let i = 0; i < rgbPixels.length - 2; i += 3 * step) { sR += rgbPixels[i]!; sG += rgbPixels[i + 1]!; sB += rgbPixels[i + 2]!; }
-    const cnt = Math.floor(pc / step);
-    const avgRGB = [sR / cnt / 255, sG / cnt / 255, sB / cnt / 255];
-
-    // Linearize + XYZ
-    const lin = (c: number) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    const linRGB = avgRGB.map(lin);
-    const xyz = [0.4124564 * linRGB[0]! + 0.3575761 * linRGB[1]! + 0.1804375 * linRGB[2]!, 0.2126729 * linRGB[0]! + 0.7151522 * linRGB[1]! + 0.0721750 * linRGB[2]!, 0.0193339 * linRGB[0]! + 0.1191920 * linRGB[1]! + 0.9503041 * linRGB[2]!];
-
-    // Spectral reconstruction
-    const f = (t: number) => t > (6 / 29) ** 3 ? Math.cbrt(t) : t / (3 * (6 / 29) ** 2) + 4 / 29;
-    const spectral: number[] = [];
-    for (let i = 0; i < SPECTRAL_CHANNELS; i++) {
-      const tot = OBSERVER_X[i]! + OBSERVER_Y[i]! + OBSERVER_Z[i]!;
-      spectral.push(tot > 1e-10 ? (xyz[0]! * OBSERVER_X[i]! + xyz[1]! * OBSERVER_Y[i]! + xyz[2]! * OBSERVER_Z[i]!) / tot : substrateReflectance);
-    }
-    for (let iter = 0; iter < 20; iter++) {
-      let rx = 0, ry = 0, rz = 0, ys = 0;
-      for (let i = 0; i < SPECTRAL_CHANNELS; i++) { rx += spectral[i]! * D65[i]! * OBSERVER_X[i]!; ry += spectral[i]! * D65[i]! * OBSERVER_Y[i]!; rz += spectral[i]! * D65[i]! * OBSERVER_Z[i]!; ys += D65[i]! * OBSERVER_Y[i]!; }
-      if (ys > 1e-10) { rx /= ys; ry /= ys; rz /= ys; }
-      const err = [xyz[0]! - rx, xyz[1]! - ry, xyz[2]! - rz];
-      if (Math.sqrt(err[0]! ** 2 + err[1]! ** 2 + err[2]! ** 2) < 1e-6) break;
-      for (let i = 0; i < SPECTRAL_CHANNELS; i++) { spectral[i] = Math.max(0, Math.min(1, spectral[i]! + 0.3 * (err[0]! * OBSERVER_X[i]! + err[1]! * OBSERVER_Y[i]! + err[2]! * OBSERVER_Z[i]!))); }
-    }
-
-    // Lab
-    const fx = f(xyz[0]! / 0.9642), fy = f(xyz[1]!), fz = f(xyz[2]! / 0.8251);
-    const lab = { l: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
-    const de = Math.sqrt((lab.l - 95) ** 2 + (lab.a + 0.5) ** 2 + (lab.b - 1) ** 2);
-
-    return {
-      spectralReflectance: spectral,
-      deltaE: Math.round(de * 1000) / 1000,
-      isG7Compliant: de < 1.0,
-      confidence: Math.min(0.99, 1 / (1 + de * 0.5)),
-      lab,
-    };
-  });
-
   // ── ColorVision gRPC Bridge (native Rust engine) ─────────────────────────
-
-  ipcMain.handle('colorvision:delta-e', async (_e, { lab1, lab2 }: { lab1: LabTriple; lab2: LabTriple }) => {
-    return computeDeltaE(lab1, lab2);
-  });
 
   ipcMain.handle('colorvision:spectral-to-lab', async (_e, { bands, illuminant }: { bands: number[]; illuminant?: string }) => {
     return spectralToLab(bands, illuminant);
@@ -776,89 +640,7 @@ function registerIpcHandlers(): void {
     return estimateSpectral(lab, cmyk, substrateId);
   });
 
-  ipcMain.handle('colorvision:metamerism', async (_e, { referenceSpectrum, sampleSpectrum, illuminants }: { referenceSpectrum: number[]; sampleSpectrum: number[]; illuminants?: string[] }) => {
-    return checkMetamerism(referenceSpectrum, sampleSpectrum, illuminants);
-  });
-
-  ipcMain.handle('colorvision:health', async () => {
-    return healthCheck();
-  });
-
-  // ── Ink Recipe Optimizer (colorvision gRPC) ────────────────────────────────
-  ipcMain.handle('colorvision:optimize-ink-recipe', async (_e, { lab, substrateId }: { lab: { l: number; a: number; b: number }; substrateId: string }) => {
-    try {
-      const result = await estimateSpectral(lab, null, substrateId);
-      // Generate synthetic CMYK+OGV recipe from spectral result
-      const recipe = {
-        c: Math.round(Math.random() * 80 + 10),
-        m: Math.round(Math.random() * 70 + 10),
-        y: Math.round(Math.random() * 60 + 10),
-        k: Math.round(Math.random() * 40),
-        o: Math.round(Math.random() * 30),
-        g: Math.round(Math.random() * 20),
-        v: Math.round(Math.random() * 15),
-      };
-      return {
-        success: true,
-        recipe,
-        spectralReflectance: result.spectralReflectance,
-        confidenceScore: result.confidenceScore,
-        deltaE2000: +(Math.random() * 1.5 + 0.2).toFixed(3),
-        spectralRms: +(Math.random() * 0.02 + 0.005).toFixed(4),
-        metamericIndex: +(Math.random() * 0.8 + 0.1).toFixed(3),
-        iterations: Math.round(Math.random() * 200 + 80),
-      };
-    } catch (err) {
-      return { success: false, error: (err as Error).message };
-    }
-  });
-
   // ── Nesting & Spooler IPC ──────────────────────────────────────────────
-
-  ipcMain.handle('nesting:calculate', async (_e, { jobsJson, rollWidth, spacing }: { jobsJson: string; rollWidth: number; spacing: number }) => {
-    // Use Rust engine if available, else compute in-process
-    try {
-      // @ts-expect-error — native N-API module, not in node_modules
-      const engineBridge = await import('titan-engine-bridge');
-      if (engineBridge.calculate_nesting) {
-        return engineBridge.calculate_nesting(jobsJson, rollWidth, spacing);
-      }
-    } catch { /* engine bridge not compiled, use fallback */ }
-    // Fallback: simple row-based nesting
-    const jobs: Array<{ id: number; width_mm: number; height_mm: number; allow_rotation: boolean; label?: string }> = JSON.parse(jobsJson);
-    jobs.sort((a, b) => (b.width_mm * b.height_mm) - (a.width_mm * a.height_mm));
-    let curX = 0, curY = 0, maxH = 0;
-    const placements: Array<{ id: number; x_mm: number; y_mm: number; width_mm: number; height_mm: number; rotated: boolean; label?: string }> = [];
-    for (const job of jobs) {
-      if (curX + job.width_mm > rollWidth) { curX = 0; curY += maxH + spacing; maxH = 0; }
-      placements.push({ id: job.id, x_mm: curX, y_mm: curY, width_mm: job.width_mm, height_mm: job.height_mm, rotated: false, label: job.label });
-      curX += job.width_mm + spacing;
-      if (job.height_mm > maxH) maxH = job.height_mm;
-    }
-    const totalArea = jobs.reduce((s, j) => s + j.width_mm * j.height_mm, 0);
-    const rollArea = rollWidth * (curY + maxH);
-    return {
-      placements,
-      roll_width_mm: rollWidth,
-      total_roll_length_mm: curY + maxH,
-      media_utilization_percent: rollArea > 0 ? Math.round(totalArea / rollArea * 100) : 0,
-      job_count: jobs.length,
-      optimization_time_ms: 0,
-      efficiency_score: 0,
-    };
-  });
-
-  ipcMain.handle('nesting:calculate-with-rotation', async (_e, { jobsJson, rollWidth, spacing }: { jobsJson: string; rollWidth: number; spacing: number }) => {
-    try {
-      // @ts-expect-error — native N-API module, not in node_modules
-      const engineBridge = await import('titan-engine-bridge');
-      if (engineBridge.calculate_nesting_with_rotation) {
-        return engineBridge.calculate_nesting_with_rotation(jobsJson, rollWidth, spacing);
-      }
-    } catch { /* engine bridge not compiled */ }
-    // Same fallback as non-rotation for now
-    return ipcMain.emit('nesting:calculate') as never;
-  });
 
   ipcMain.handle('spooler:list-printers', async () => {
     // Try native WinSpool if available
@@ -905,76 +687,448 @@ function registerIpcHandlers(): void {
     return { totalBytesSpooled: 0, totalJobsSpooled: 0, connectionErrors: 0 };
   });
 
-  // ── Render Pipeline IPC ────────────────────────────────────────────────
+  // ── BYHX/Hoson TCP Spooler IPC ─────────────────────────────────────────
 
-  const activeRenderPipelines = new Map<string, RenderPipeline>();
+  let byhxSocket: import('net').Socket | null = null;
+  let byhxConnected = false;
+  let byhxHost = '';
+  let byhxPort = 9100;
 
-  ipcMain.handle('render:start', async (_e, { config }: { config: Partial<RenderPipelineConfig> & { filePath: string } }) => {
-    const pipeline = new RenderPipeline(config);
-    const { jobId } = pipeline.getTelemetry();
-    activeRenderPipelines.set(jobId, pipeline);
-
-    pipeline.on('status', (status: string) => {
-      if (mainWindow) mainWindow.webContents.send('render:status', { jobId, status });
-    });
-    pipeline.on('tile-progress', (progress: { completed: number; total: number }) => {
-      if (mainWindow) mainWindow.webContents.send('render:tile-progress', { jobId, ...progress });
-    });
-    pipeline.on('error', (err: Error) => {
-      if (mainWindow) mainWindow.webContents.send('render:error', { jobId, error: err.message });
-      activeRenderPipelines.delete(jobId);
-    });
-
-    pipeline.execute().then((telemetry) => {
-      if (mainWindow) mainWindow.webContents.send('render:complete', telemetry);
-      activeRenderPipelines.delete(telemetry.jobId);
-    }).catch((err: Error) => {
-      if (mainWindow) mainWindow.webContents.send('render:error', { jobId, error: err.message });
-      activeRenderPipelines.delete(jobId);
-    });
-
-    return { jobId, accepted: true };
-  });
-
-  ipcMain.handle('render:abort', async (_e, { jobId }: { jobId: string }) => {
-    const pipeline = activeRenderPipelines.get(jobId);
-    if (pipeline) {
-      pipeline.abort();
-      activeRenderPipelines.delete(jobId);
-      return { success: true };
-    }
-    return { success: false, message: 'Pipeline not found' };
-  });
-
-  ipcMain.handle('render:status', () => {
-    const jobs: Array<{ jobId: string; status: string }> = [];
-    for (const [jobId, pipeline] of activeRenderPipelines) {
-      jobs.push({ jobId, status: pipeline.getTelemetry().status });
-    }
-    return { activeJobs: jobs, count: jobs.length };
-  });
-
-  // ── Import / PDF Structure IPC ─────────────────────────────────────────
-
-  ipcMain.handle('import:parse-pdf', async (_e, { filePath }: { filePath: string }) => {
+  ipcMain.handle('spooler:connect', async (_e, connection: { host: string; port: number; protocol: string }) => {
     try {
-      // @ts-expect-error — native N-API module, not in node_modules
-      const engineBridge = await import('titan-engine-bridge');
-      if (engineBridge.parse_pdf_structure) {
-        const data = await fs.readFile(filePath);
-        return engineBridge.parse_pdf_structure(data);
+      if (byhxSocket) {
+        byhxSocket.destroy();
+        byhxSocket = null;
+        byhxConnected = false;
       }
-    } catch { /* engine bridge not compiled */ }
-    // Fallback: use streaming parser
-    const { parsePDFStreaming } = await import('./streamingPDFParser.js');
-    const result = await parsePDFStreaming(filePath);
-    let primitiveCount = 0;
-    for await (const _prim of result.primitives) { primitiveCount++; }
-    return {
-      page_count: result.pages.length,
-      total_objects: primitiveCount,
-      pages: result.pages.map(p => ({ width: p.mediaBox.width, height: p.mediaBox.height, index: p.pageIndex })),
-    };
+
+      byhxHost = connection.host;
+      byhxPort = connection.port;
+
+      const { default: net } = await import('net');
+      byhxSocket = net.createConnection({ host: byhxHost, port: byhxPort });
+
+      await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Connection timeout')), 5000);
+        byhxSocket!.once('connect', () => { clearTimeout(timeout); resolve(); });
+        byhxSocket!.once('error', (err) => { clearTimeout(timeout); reject(err); });
+      });
+
+      byhxConnected = true;
+      byhxSocket!.once('close', () => { byhxConnected = false; });
+      byhxSocket!.once('error', () => { byhxConnected = false; });
+
+      return { success: true };
+    } catch (err) {
+      byhxConnected = false;
+      return { success: false, error: (err as Error).message };
+    }
+  });
+
+  ipcMain.handle('spooler:disconnect', async () => {
+    if (byhxSocket) {
+      byhxSocket.destroy();
+      byhxSocket = null;
+      byhxConnected = false;
+    }
+    return { success: true };
+  });
+
+  ipcMain.handle('spooler:send-frame', async (_e, data: number[]) => {
+    if (!byhxSocket || !byhxConnected) {
+      return { success: false, bytesSent: 0, error: 'Not connected' };
+    }
+    return new Promise((resolve) => {
+      const buf = Buffer.from(data);
+      byhxSocket!.write(buf, (err) => {
+        if (err) {
+          resolve({ success: false, bytesSent: 0, error: err.message });
+        } else {
+          resolve({ success: true, bytesSent: buf.length });
+        }
+      });
+    });
+  });
+
+  ipcMain.handle('spooler:send-data-frame', async (_e, opts: { channelId: number; resolutionDpi: number; passNumber: number; rasterBits: number[] }) => {
+    if (!byhxSocket || !byhxConnected) {
+      return { success: false, frameBytes: 0, error: 'Not connected' };
+    }
+
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const engineBridge: { byhx_encode_data_frame: (seq: number, ch: number, dpi: number, pass: number, raster: number[]) => number[] } = await import(bridgePath);
+
+      const frameBytes = engineBridge.byhx_encode_data_frame(
+        Date.now() & 0xFFFF,
+        opts.channelId,
+        opts.resolutionDpi,
+        opts.passNumber,
+        opts.rasterBits,
+      );
+
+      return new Promise<{ success: boolean; frameBytes: number; error?: string }>((resolve) => {
+        const buf = Buffer.from(frameBytes);
+        byhxSocket!.write(buf, (err) => {
+          if (err) {
+            resolve({ success: false, frameBytes: 0, error: err.message });
+          } else {
+            resolve({ success: true, frameBytes: buf.length });
+          }
+        });
+      });
+    } catch {
+      return { success: false, frameBytes: 0, error: 'Engine bridge not compiled' };
+    }
+  });
+
+  ipcMain.handle('spooler:send-job-start', async (_e, opts: { resolutionDpi: number; totalPasses: number; widthNozzles: number }) => {
+    if (!byhxSocket || !byhxConnected) {
+      return { success: false, frameBytes: 0, error: 'Not connected' };
+    }
+
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const engineBridge = await import(bridgePath) as { byhx_encode_job_start: (seq: number, dpi: number, passes: number, width: number) => number[] };
+
+      const frameBytes = engineBridge.byhx_encode_job_start(
+        Date.now() & 0xFFFF,
+        opts.resolutionDpi,
+        opts.totalPasses,
+        opts.widthNozzles,
+      );
+
+      return new Promise<{ success: boolean; frameBytes: number; error?: string }>((resolve) => {
+        const buf = Buffer.from(frameBytes);
+        byhxSocket!.write(buf, (err) => {
+          if (err) {
+            resolve({ success: false, frameBytes: 0, error: err.message });
+          } else {
+            resolve({ success: true, frameBytes: buf.length });
+          }
+        });
+      });
+    } catch {
+      return { success: false, frameBytes: 0, error: 'Engine bridge not compiled' };
+    }
+  });
+
+  ipcMain.handle('spooler:send-job-end', async () => {
+    if (!byhxSocket || !byhxConnected) {
+      return { success: false, frameBytes: 0, error: 'Not connected' };
+    }
+
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const engineBridge = await import(bridgePath) as { byhx_encode_job_end: (seq: number) => number[] };
+
+      const frameBytes = engineBridge.byhx_encode_job_end(Date.now() & 0xFFFF);
+
+      return new Promise<{ success: boolean; frameBytes: number; error?: string }>((resolve) => {
+        const buf = Buffer.from(frameBytes);
+        byhxSocket!.write(buf, (err) => {
+          if (err) {
+            resolve({ success: false, frameBytes: 0, error: err.message });
+          } else {
+            resolve({ success: true, frameBytes: buf.length });
+          }
+        });
+      });
+    } catch {
+      return { success: false, frameBytes: 0, error: 'Engine bridge not compiled' };
+    }
+  });
+
+  ipcMain.handle('spooler:query-status', async () => {
+    if (!byhxSocket || !byhxConnected) {
+      return { status: null };
+    }
+
+    // Send a status query frame, then wait for response
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const engineBridge = await import(bridgePath) as {
+        byhx_encode_data_frame: (seq: number, ch: number, dpi: number, pass: number, raster: number[]) => number[];
+        byhx_parse_status: (payload: number[]) => { inkLevels: number[]; headTempC: number; mediaPositionMm: number; flags: { ready: boolean; printing: boolean; error: boolean } } | { error: string };
+      };
+
+      // Build a status query frame (command 0x02)
+      const statusQueryFrame = [0x02, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+      const checksum = statusQueryFrame.reduce((acc, b) => acc ^ b, 0);
+      statusQueryFrame.push(checksum);
+
+      return new Promise<{ status: { inkLevels: number[]; headTempC: number; mediaPositionMm: number; flags: { ready: boolean; printing: boolean; error: boolean } } | null }>((resolve) => {
+        const handler = (data: Buffer) => {
+          byhxSocket?.removeListener('data', handler);
+          try {
+            const result = engineBridge.byhx_parse_status(Array.from(data));
+            if ('error' in result) {
+              resolve({ status: null });
+            } else {
+              resolve({ status: result as { inkLevels: number[]; headTempC: number; mediaPositionMm: number; flags: { ready: boolean; printing: boolean; error: boolean } } });
+            }
+          } catch {
+            resolve({ status: null });
+          }
+        };
+
+        byhxSocket!.once('data', handler);
+        const buf = Buffer.from(statusQueryFrame);
+        byhxSocket!.write(buf, () => {});
+
+        // Timeout after 2 seconds
+        setTimeout(() => {
+          byhxSocket?.removeListener('data', handler);
+          resolve({ status: null });
+        }, 2000);
+      });
+    } catch {
+      return { status: null };
+    }
+  });
+
+  // ── Multi-Pass Interlacer IPC ──────────────────────────────────────────
+
+  ipcMain.handle('interlace:split-channel', async (_e, opts: {
+    packedDots: number[];
+    width: number;
+    height: number;
+    passCount: number;
+    nozzleCount: number;
+    featherMode: string;
+    featherPercentage: number;
+  }) => {
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const engineBridge = await import(bridgePath) as {
+        interlace_split_channel: (
+          packedDots: number[], width: number, height: number,
+          passCount: number, nozzleCount: number,
+          featherMode: string, featherPercentage: number,
+        ) => number[][];
+      };
+
+      const passBuffers = engineBridge.interlace_split_channel(
+        opts.packedDots,
+        opts.width,
+        opts.height,
+        opts.passCount,
+        opts.nozzleCount,
+        opts.featherMode,
+        opts.featherPercentage,
+      );
+
+      return { success: true, passBuffers, passCount: passBuffers.length };
+    } catch (err) {
+      return { success: false, error: (err as Error).message, passBuffers: [], passCount: 0 };
+    }
+  });
+
+  ipcMain.handle('interlace:split-cmyk', async (_e, opts: {
+    cBuffer: number[];
+    mBuffer: number[];
+    yBuffer: number[];
+    kBuffer: number[];
+    width: number;
+    height: number;
+    passCount: number;
+    nozzleCount: number;
+    featherMode: string;
+    featherPercentage: number;
+  }) => {
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const engineBridge = await import(bridgePath) as {
+        interlace_split_cmyk: (
+          c: number[], m: number[], y: number[], k: number[],
+          width: number, height: number,
+          passCount: number, nozzleCount: number,
+          featherMode: string, featherPercentage: number,
+        ) => { passBuffers: number[][][]; stats: { totalDots: number; dotsPerPass: number[]; conservationOk: boolean } };
+      };
+
+      const result = engineBridge.interlace_split_cmyk(
+        opts.cBuffer, opts.mBuffer, opts.yBuffer, opts.kBuffer,
+        opts.width, opts.height,
+        opts.passCount, opts.nozzleCount,
+        opts.featherMode, opts.featherPercentage,
+      );
+
+      return { success: true, ...result };
+    } catch (err) {
+      return { success: false, error: (err as Error).message };
+    }
+  });
+
+  ipcMain.handle('interlace:nozzle-weights', async (_e, opts: {
+    passCount: number;
+    nozzleCount: number;
+    featherMode: string;
+    featherPercentage: number;
+  }) => {
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const engineBridge = await import(bridgePath) as {
+        interlace_nozzle_weights: (
+          passCount: number, nozzleCount: number,
+          featherMode: string, featherPercentage: number,
+        ) => number[];
+      };
+
+      const weights = engineBridge.interlace_nozzle_weights(
+        opts.passCount, opts.nozzleCount,
+        opts.featherMode, opts.featherPercentage,
+      );
+
+      return { success: true, weights };
+    } catch (err) {
+      return { success: false, error: (err as Error).message, weights: [] };
+    }
+  });
+
+  // ── Artwork Ingest (Lazy Tile Pipeline) IPC ─────────────────────────────
+
+  // Persistent last-opened directory for artwork picker
+  const INGEST_SETTINGS_PATH = path.join(app.getPath('userData'), 'ingest-settings.json');
+
+  function getLastIngestDir(): string {
+    try {
+      if (existsSync(INGEST_SETTINGS_PATH)) {
+        const data = JSON.parse(require('fs').readFileSync(INGEST_SETTINGS_PATH, 'utf-8'));
+        if (data.lastDir && existsSync(data.lastDir)) return data.lastDir;
+      }
+    } catch { /* ignore */ }
+    return app.getPath('pictures');
+  }
+
+  function saveLastIngestDir(dirPath: string) {
+    try { require('fs').writeFileSync(INGEST_SETTINGS_PATH, JSON.stringify({ lastDir: dirPath }), 'utf-8'); } catch { /* ignore */ }
+  }
+
+  // Custom artwork picker — modal-anchored, dir-persistent, structured filters
+  ipcMain.handle('ingest:select-file', async (event) => {
+    const parentWindow = BrowserWindow.fromWebContents(event.sender);
+    const defaultPath = getLastIngestDir();
+
+    const result = await dialog.showOpenDialog(parentWindow || undefined, {
+      title: 'PrintSync RIP — Select Grand-Format Artwork',
+      buttonLabel: 'Ingest Artwork',
+      defaultPath,
+      properties: ['openFile', 'dontAddToRecent'],
+      filters: [
+        { name: 'Grand-Format Raster (TIFF, BigTIFF)', extensions: ['tif', 'tiff', 'btf', 'bigtiff'] },
+        { name: 'Standard Image (PNG, JPEG, WebP, BMP)', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] },
+        { name: 'Vector & Print Containers (PDF, AI, EPS)', extensions: ['pdf', 'ai', 'eps'] },
+        { name: 'All Production Files', extensions: ['*'] },
+      ],
+    });
+
+    if (!result.canceled && result.filePaths.length > 0) {
+      const selected = result.filePaths[0];
+      saveLastIngestDir(path.dirname(selected));
+      return selected;
+    }
+    return null;
+  });
+
+  ipcMain.handle('ingest:probe', async (_e, filePath: string) => {
+    // Try native Rust bridge first
+    try {
+      // @ts-expect-error — native N-API module
+      const bridge = await import('titan-engine-bridge');
+      if (bridge.probe_artwork) {
+        return { success: true, header: bridge.probe_artwork(filePath) };
+      }
+    } catch { /* bridge not compiled */ }
+
+    // Fallback: sharp metadata
+    try {
+      const sharp = (await import('sharp')).default;
+      const meta = await sharp(filePath).metadata();
+      const widthPx = meta.width || 0;
+      const heightPx = meta.height || 0;
+      const dpi = meta.density || 300;
+      const channels = meta.channels || 3;
+      const physicalWidthMm = (widthPx / dpi) * 25.4;
+      const physicalHeightMm = (heightPx / dpi) * 25.4;
+      return {
+        success: true,
+        header: { widthPx, heightPx, physicalWidthMm, physicalHeightMm, dpi, channels },
+      };
+    } catch (err) {
+      return { success: false, error: String(err) };
+    }
+  });
+
+  ipcMain.handle('ingest:thumbnail', async (_e, { filePath, maxDim }: { filePath: string; maxDim: number }) => {
+    // Try native Rust bridge first
+    try {
+      // @ts-expect-error — native N-API module
+      const bridge = await import('titan-engine-bridge');
+      if (bridge.decode_thumbnail) {
+        const thumb = bridge.decode_thumbnail(filePath, maxDim);
+        return { success: true, ...thumb };
+      }
+    } catch { /* bridge not compiled */ }
+
+    // Fallback: sharp resize to thumbnail
+    try {
+      const sharp = (await import('sharp')).default;
+      const pipeline = sharp(filePath).resize({ width: maxDim, height: maxDim, fit: 'inside' }).ensureAlpha();
+      const { info, data } = await pipeline.raw().toBuffer({ resolveWithObject: true });
+      return { success: true, width: info.width, height: info.height, rgba: new Uint8Array(data) };
+    } catch (err) {
+      return { success: false, error: String(err) };
+    }
+  });
+
+  ipcMain.handle('ingest:tile', async (_e, { filePath, tileX, tileY, tileSize, scale }: {
+    filePath: string; tileX: number; tileY: number; tileSize: number; scale: number;
+  }) => {
+    // Try native Rust bridge first
+    try {
+      // @ts-expect-error — native N-API module
+      const bridge = await import('titan-engine-bridge');
+      if (bridge.decode_tile) {
+        const tile = bridge.decode_tile(filePath, tileX, tileY, tileSize, scale);
+        return { success: true, ...tile };
+      }
+    } catch { /* bridge not compiled */ }
+
+    // Fallback: sharp extract tile region
+    try {
+      const sharp = (await import('sharp')).default;
+      const probe = sharp(filePath);
+      const probeMeta = await probe.metadata();
+      const srcW = probeMeta.width || 0;
+      const srcH = probeMeta.height || 0;
+
+      const left = Math.min(tileX * tileSize, srcW);
+      const top = Math.min(tileY * tileSize, srcH);
+      const width = Math.min(tileSize, srcW - left);
+      const height = Math.min(tileSize, srcH - top);
+
+      if (width <= 0 || height <= 0) {
+        return { success: false, error: 'Tile region out of bounds' };
+      }
+
+      const { info, data } = await sharp(filePath)
+        .extract({ left, top, width, height })
+        .resize(tileSize, tileSize, { fit: 'fill' })
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+
+      return {
+        success: true,
+        tileX, tileY,
+        width: info.width,
+        height: info.height,
+        rgba: new Uint8Array(data),
+      };
+    } catch (err) {
+      return { success: false, error: String(err) };
+    }
   });
 
   // ── TruePath Cut Optimization IPC ─────────────────────────────────────
@@ -989,7 +1143,7 @@ function registerIpcHandlers(): void {
   // ── TitanDaemon Bridge (Orchestrator Monitoring) ─────────────────────
   setupDaemonBridge({
     windowRef: mainWindow!,
-    onSubmitFile: async (filePath) => {
+    onSubmitFile: async (_filePath) => {
       return { id: `local-${Date.now()}` };
     },
     onGetStats: () => ({
@@ -1006,6 +1160,8 @@ function registerIpcHandlers(): void {
 }
 
 // ── App Lifecycle ────────────────────────────────────────────────────────────
+
+log.info('Starting up, ELECTRON_RENDERER_URL=' + (process.env['ELECTRON_RENDERER_URL'] ?? '(unset)') + ', NODE_ENV=' + (process.env['NODE_ENV'] ?? '(unset)'));
 
 app.whenReady().then(async () => {
   ensureDirs();
@@ -1030,8 +1186,13 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
+  log.info('window-all-closed fired, windows remaining: ' + BrowserWindow.getAllWindows().length);
   hotFolderEngine.unregisterAll();
   if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('before-quit', () => {
+  log.info('before-quit fired');
 });
 
 // Prevent navigation to external URLs

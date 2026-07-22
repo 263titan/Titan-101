@@ -32,6 +32,8 @@ jobs:
         run: pnpm audit --audit-level=high || true
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.0
 
       - name: Install and run cargo-audit
         run: |

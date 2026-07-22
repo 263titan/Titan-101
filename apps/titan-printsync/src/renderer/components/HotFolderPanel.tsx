@@ -52,37 +52,22 @@ export function HotFolderPanel() {
     setFolders(result.folders);
   }, []);
 
-  useEffect(() => {
-    refreshFolders();
-  }, [refreshFolders]);
+  useEffect(() => { refreshFolders(); }, [refreshFolders]);
 
   useEffect(() => {
     const api = window.titanPrintsync?.hotfolder;
     if (!api) return;
-
-    const unsubDetect = api.onJobDetected((file) => {
-      setDetectedFiles((prev) => [file, ...prev].slice(0, 50));
-    });
-    const unsubError = api.onError((err) => {
-      setLastError(`${err.folderId}: ${err.error}`);
-    });
-
-    return () => {
-      unsubDetect();
-      unsubError();
-    };
+    const unsubDetect = api.onJobDetected((file) => setDetectedFiles((prev) => [file, ...prev].slice(0, 50)));
+    const unsubError = api.onError((err) => setLastError(`${err.folderId}: ${err.error}`));
+    return () => { unsubDetect(); unsubError(); };
   }, []);
 
   const handleMount = async () => {
     const api = window.titanPrintsync?.hotfolder;
     if (!api || !watchPath.trim()) return;
     const result = await api.add(watchPath.trim());
-    if (result.success) {
-      setLastError(null);
-      await refreshFolders();
-    } else {
-      setLastError(result.message ?? 'Failed to mount folder');
-    }
+    if (result.success) { setLastError(null); await refreshFolders(); }
+    else setLastError(result.message ?? 'Failed to mount folder');
   };
 
   const handleUnmount = async (folderPath: string) => {
@@ -92,78 +77,84 @@ export function HotFolderPanel() {
     await refreshFolders();
   };
 
+  const styles = {
+    input: {
+      flex: 1,
+      background: 'var(--ps-bg-input)',
+      border: '1px solid var(--ps-border)',
+      borderRadius: 'var(--ps-radius-sm)',
+      padding: '4px 8px',
+      fontSize: 11,
+      color: 'var(--ps-text)',
+      fontFamily: 'var(--ps-mono)',
+      outline: 'none',
+    },
+    btn: {
+      padding: '4px 10px',
+      background: 'rgba(0,173,128,0.1)',
+      border: '1px solid rgba(0,173,128,0.25)',
+      color: 'var(--ps-emerald-light)',
+      fontSize: 10,
+      fontWeight: 700,
+      borderRadius: 'var(--ps-radius-sm)',
+      cursor: 'pointer',
+      fontFamily: 'var(--ps-mono)',
+    },
+    badge: {
+      fontSize: 10,
+      fontFamily: 'var(--ps-mono)',
+      color: 'var(--ps-text-dim)',
+      fontWeight: 700,
+      textTransform: 'uppercase' as const,
+      letterSpacing: '0.04em',
+      marginBottom: 4,
+    },
+  };
+
   return (
-    <div className="flex flex-col gap-3">
-      {/* Mount control */}
-      <div className="flex gap-2">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', gap: 6 }}>
         <input
           type="text"
           value={watchPath}
           onChange={(e) => setWatchPath(e.target.value)}
           placeholder="C:\Production_HotFolder"
-          className="flex-1 bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-xs text-slate-200 outline-none focus:border-cyan-600 transition-colors font-mono"
+          style={styles.input}
         />
-        <button
-          onClick={handleMount}
-          className="px-3 py-1.5 bg-cyan-950/50 border border-cyan-800/50 text-cyan-400 text-xs font-bold rounded hover:border-cyan-500/60 transition-colors"
-        >
-          MOUNT
-        </button>
+        <button onClick={handleMount} style={styles.btn} type="button">MOUNT</button>
       </div>
 
-      {/* Error */}
       {lastError && (
-        <div className="text-[10px] font-mono text-red-400 bg-red-950/30 border border-red-900/40 rounded px-2 py-1.5">
+        <div style={{ fontSize: 10, fontFamily: 'var(--ps-mono)', color: '#fc8181', background: 'rgba(229,62,62,0.08)', border: '1px solid rgba(229,62,62,0.2)', borderRadius: 'var(--ps-radius-sm)', padding: '4px 8px' }}>
           {lastError}
         </div>
       )}
 
-      {/* Active folders */}
       {folders.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <div className="text-[10px] font-mono text-slate-500 uppercase font-bold">
-            Active Watch Folders ({folders.length})
-          </div>
+        <div>
+          <div style={styles.badge}>Active ({folders.length})</div>
           {folders.map((f) => (
-            <div
-              key={f.folderId}
-              className="flex items-center justify-between bg-slate-800/50 border border-slate-700/40 rounded px-2.5 py-1.5 text-[11px] font-mono"
-            >
-              <div className="flex flex-col min-w-0">
-                <span className="text-slate-200 truncate">{f.name}</span>
-                <span className="text-slate-500 text-[10px] truncate">{f.path}</span>
+            <div key={f.folderId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(16,24,28,0.4)', border: '1px solid var(--ps-border)', borderRadius: 'var(--ps-radius-sm)', padding: '4px 8px', marginBottom: 4, fontSize: 11, fontFamily: 'var(--ps-mono)' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                <span style={{ color: 'var(--ps-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+                <span style={{ color: 'var(--ps-text-dim)', fontSize: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.path}</span>
               </div>
-              <button
-                onClick={() => handleUnmount(f.path)}
-                className="text-red-500/60 hover:text-red-400 text-[10px] font-bold ml-2 shrink-0 transition-colors"
-              >
-                UNMOUNT
-              </button>
+              <button onClick={() => handleUnmount(f.path)} style={{ color: 'rgba(229,62,62,0.5)', fontSize: 10, fontWeight: 700, background: 'none', border: 'none', cursor: 'pointer', marginLeft: 8 }} type="button">X</button>
             </div>
           ))}
         </div>
       )}
 
-      {/* Detected files */}
       {detectedFiles.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <div className="text-[10px] font-mono text-slate-500 uppercase font-bold">
-            Ingested Files ({detectedFiles.length})
-          </div>
+        <div>
+          <div style={styles.badge}>Ingested ({detectedFiles.length})</div>
           {detectedFiles.map((f, i) => (
-            <div
-              key={`${f.filePath}-${i}`}
-              className="flex items-center justify-between bg-emerald-950/20 border border-emerald-900/30 rounded px-2.5 py-1.5 text-[11px] font-mono"
-            >
-              <div className="flex flex-col min-w-0">
-                <span className="text-emerald-300 truncate">{f.fileName}</span>
-                <span className="text-slate-500 text-[10px]">
-                  {formatBytes(f.fileSizeBytes)} | {f.substrateId}
-                </span>
+            <div key={`${f.filePath}-${i}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--ps-bg-active)', border: '1px solid var(--ps-border-active)', borderRadius: 'var(--ps-radius-sm)', padding: '4px 8px', marginBottom: 4, fontSize: 11, fontFamily: 'var(--ps-mono)' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                <span style={{ color: 'var(--ps-emerald-light)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.fileName}</span>
+                <span style={{ color: 'var(--ps-text-dim)', fontSize: 10 }}>{formatBytes(f.fileSizeBytes)}</span>
               </div>
-              <span className="text-emerald-500/60 text-[10px] shrink-0 ml-2">
-                READY
-              </span>
+              <span style={{ color: 'var(--ps-emerald)', fontSize: 10, marginLeft: 8 }}>READY</span>
             </div>
           ))}
         </div>

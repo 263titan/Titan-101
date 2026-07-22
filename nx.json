@@ -2,7 +2,7 @@
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "packageManager": "pnpm",
   "affected": {
-    "defaultBase": "develop"
+    "defaultBase": "main"
   },
   "targetDefaults": {
     "build": {
@@ -32,17 +32,9 @@
     ],
     "sharedGlobals": ["{workspaceRoot}/tsconfig.base.json", "{workspaceRoot}/eslint.config.mjs", "{workspaceRoot}/Cargo.toml", "{workspaceRoot}/Cargo.lock"]
   },
-  "defaultBase": "develop",
+  "defaultBase": "main",
   "nxCloudAccessToken": "",
   "analytics": false,
-  "tasksRunnerOptions": {
-    "default": {
-      "runner": "nx/tasks-runners/default",
-      "options": {
-        "cacheDirectory": ".nx/cache",
-        "parallel": 3,
-        "retainDependentProjects": true
-      }
-    }
-  }
+  "cacheDirectory": ".nx/cache",
+  "parallel": 3
 }

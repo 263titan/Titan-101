@@ -18,7 +18,7 @@ TitanGeometry is the foundational math library for all 2D vector operations in T
 
 ## Tech Stack
 
-- **Language:** Rust 1.75+
+- **Language:** Rust 1.97+
 - **Build:** Cargo + cbindgen (C header generation for N-API bridge)
 - **Bindings:** N-API (Node.js) + C FFI (C++ SDK)
 - **Testing:** `cargo test` + property-based tests via `proptest`

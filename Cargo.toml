@@ -10,6 +10,7 @@ members = [
   "engines/nest-engine",
   "engines/titan-engine-bridge",
   "engines/titan-rip",
+  "engines/titan-imagedecode",
   "engines/titankernel",
   "engines/colorvision-server",
 ]
@@ -17,14 +18,14 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.96"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 rayon = "1.10"
-nalgebra = "0.33"
+nalgebra = "0.35"
 proptest = "1"
-criterion = { version = "0.5", features = ["html_reports"] }
+criterion = { version = "0.8", features = ["html_reports"] }
 tonic = "0.13"
 prost = "0.13"
 tokio = { version = "1", features = ["full"] }

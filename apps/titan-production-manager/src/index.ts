@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 // ─────────────────────────────────────────────────────────────────────────────
 // Titan Production Manager — Job Lifecycle Management Dashboard
 // The COO's command center for the entire print operation.

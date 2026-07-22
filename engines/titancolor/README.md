@@ -18,7 +18,7 @@ TitanColor is Titan's dedicated color science library. It handles ICC profile pa
 
 ## Tech Stack
 
-- **Language:** Rust 1.75+
+- **Language:** Rust 1.97+
 - **Spectral data:** 400–700 nm @ 10 nm intervals
 - **Depends on:** None (fully self-contained)
 

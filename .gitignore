@@ -12,6 +12,7 @@ out/
 
 # Rust
 target/
+*.node
 
 # C++
 *.o
