@@ -1,0 +1,71 @@
+version: 2
+updates:
+  # ---------------------------------------------------------------------------
+  # 1. pnpm / Node.js Workspace (Apps, Bridge, Renderer)
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+      include: "scope"
+    # Group minor & patch updates to avoid PR noise
+    groups:
+      electron-ecosystem:
+        patterns:
+          - "electron*"
+      react-ecosystem:
+        patterns:
+          - "react*"
+          - "@types/react*"
+      build-tools:
+        patterns:
+          - "typescript"
+          - "tsup"
+          - "vite"
+          - "nx*"
+          - "@napi-rs/*"
+
+  # ---------------------------------------------------------------------------
+  # 2. Rust Cargo Workspace (engines/ titan-rip, bridge, titancolor, etc.)
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:30"
+      timezone: "UTC"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "chore(rust-deps)"
+      include: "scope"
+    groups:
+      napi-bridge-crates:
+        patterns:
+          - "napi*"
+      data-processing:
+        patterns:
+          - "serde*"
+          - "rayon*"
+          - "zip"
+
+  # ---------------------------------------------------------------------------
+  # 3. GitHub Actions CI/CD Workflows
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "05:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci(deps)"
