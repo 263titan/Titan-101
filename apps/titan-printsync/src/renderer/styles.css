@@ -1,6 +1,6 @@
-/* ═════════════════════════════════════════════════════════════════════════════
-   Titan PrintSync — Design System
-   ═════════════════════════════════════════════════════════════════════════════ */
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+   Titan PrintSync â€” Design System
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
 @import "tailwindcss";
 
@@ -67,7 +67,7 @@ body {
   user-select: none;
 }
 
-/* ── Aurora Ambient ──────────────────────────────────────────────────────── */
+/* â”€â”€ Aurora Ambient â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-aurora {
   position: fixed;
@@ -86,157 +86,6 @@ body {
   100% { opacity: 0.7; transform: translateX(-15px); }
 }
 
-/* ── Welcome Screen ──────────────────────────────────────────────────────── */
-
-.ps-welcome {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100vh;
-  position: relative;
-}
-
-.ps-welcome-grid {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(0,173,128,0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0,173,128,0.025) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
-
-.ps-welcome-aurora {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 700px 500px at 30% 30%, rgba(0,173,128,0.07), transparent 60%),
-    radial-gradient(ellipse 500px 350px at 70% 70%, rgba(7,94,84,0.025), transparent 55%);
-}
-
-.ps-welcome-content {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.ps-welcome-eyebrow {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ps-text-dim);
-  margin-bottom: 12px;
-}
-
-.ps-welcome-title {
-  font-size: 36px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--ps-text);
-  margin-bottom: 6px;
-}
-
-.ps-welcome-title span { color: var(--ps-emerald-light); }
-
-.ps-welcome-subtitle {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--ps-text-muted);
-  margin-bottom: 44px;
-}
-
-.ps-welcome-cards {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  max-width: 860px;
-  width: 100%;
-}
-
-.ps-welcome-card {
-  position: relative;
-  background: rgba(12, 18, 21, 0.65);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(38, 52, 58, 0.35);
-  border-radius: 12px;
-  padding: 28px 22px;
-  cursor: pointer;
-  text-align: left;
-  transition: all 0.25s var(--ps-ease);
-  overflow: hidden;
-}
-
-.ps-welcome-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--card-color, var(--ps-emerald)), transparent);
-  opacity: 0;
-  transition: opacity 0.25s var(--ps-ease);
-}
-
-.ps-welcome-card:hover {
-  border-color: rgba(38, 52, 58, 0.6);
-  transform: translateY(-3px);
-  box-shadow:
-    0 8px 32px rgba(0,0,0,0.25),
-    0 0 0 1px rgba(0,173,128,0.04),
-    inset 0 1px 0 rgba(255,255,255,0.02);
-}
-
-.ps-welcome-card:hover::before { opacity: 1; }
-
-.ps-welcome-card-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 14px;
-  background: rgba(0,173,128,0.08);
-  color: var(--card-color, var(--ps-emerald-light));
-  transition: all 0.25s var(--ps-ease);
-}
-
-.ps-welcome-card:hover .ps-welcome-card-icon {
-  background: rgba(0,173,128,0.14);
-  transform: scale(1.04);
-}
-
-.ps-welcome-card-icon svg { width: 20px; height: 20px; }
-
-.ps-welcome-card-name {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--ps-text);
-  margin-bottom: 4px;
-}
-
-.ps-welcome-card-desc {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--ps-text-muted);
-  line-height: 1.4;
-}
-
-.ps-welcome-version {
-  margin-top: 36px;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ps-text-dim);
-}
-
-/* ── Layout — Workspace Shell (outer row grid) ─────────────────────────── */
 
 .ps-shell {
   display: grid;
@@ -257,7 +106,7 @@ body {
   grid-template-rows: 36px 36px auto auto 1fr auto 32px;
 }
 
-/* ── Main content nested grid (nav + docker + canvas columns) ─────────── */
+/* â”€â”€ Main content nested grid (nav + docker + canvas columns) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-main-grid {
   display: grid;
@@ -285,7 +134,7 @@ body {
   grid-template-columns: 48px 48px 1fr 46px;
 }
 
-/* ── Docker panels ─────────────────────────────────────────────────────── */
+/* â”€â”€ Docker panels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-left-docker {
   display: flex;
@@ -315,7 +164,7 @@ body {
   max-height: 300px;
 }
 
-/* ── Title Bar ───────────────────────────────────────────────────────────── */
+/* â”€â”€ Title Bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-titlebar {
   display: flex;
@@ -378,7 +227,7 @@ body {
   color: #fff;
 }
 
-/* ── Menu Bar ─────────────────────────────────────────────────────────────── */
+/* â”€â”€ Menu Bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-menu-bar {
   display: flex;
@@ -452,20 +301,7 @@ body {
   cursor: not-allowed;
 }
 
-.ps-menu-shortcut {
-  font-family: var(--ps-mono);
-  font-size: 10px;
-  color: var(--ps-text-dim);
-  margin-left: 24px;
-}
-
-.ps-menu-divider {
-  height: 1px;
-  background: var(--ps-border);
-  margin: 4px 8px;
-}
-
-/* ── Toolbar ─────────────────────────────────────────────────────────────── */
+/* â”€â”€ Toolbar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-toolbar {
   display: flex;
@@ -477,13 +313,6 @@ body {
   z-index: 10;
   -webkit-app-region: no-drag;
   overflow: hidden;
-}
-
-.ps-toolbar-group {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  padding: 0 4px;
 }
 
 .ps-toolbar-sep {
@@ -547,7 +376,7 @@ body {
   padding: 0 8px;
 }
 
-/* ── Navigation Rail ─────────────────────────────────────────────────────── */
+/* â”€â”€ Navigation Rail â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-nav-rail {
   display: flex;
@@ -559,45 +388,6 @@ body {
   border-right: 1px solid var(--ps-border);
   z-index: 50;
 }
-
-.ps-nav-btn {
-  width: 36px;
-  height: 36px;
-  border: none;
-  border-radius: var(--ps-radius);
-  background: transparent;
-  color: var(--ps-text-muted);
-  cursor: pointer;
-  transition: all 0.15s var(--ps-ease);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-}
-
-.ps-nav-btn:hover {
-  background: var(--ps-bg-hover);
-  color: var(--ps-text);
-}
-
-.ps-nav-btn.active {
-  background: var(--ps-bg-active);
-  color: var(--ps-emerald-light);
-  box-shadow: inset 0 0 0 1px var(--ps-border-active);
-}
-
-.ps-nav-btn.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 2px;
-  border-radius: 0 1px 1px 0;
-  background: var(--ps-emerald);
-}
-
-.ps-nav-btn svg { width: 18px; height: 18px; pointer-events: none; }
 
 .ps-nav-back {
   margin-bottom: 8px;
@@ -621,33 +411,13 @@ body {
 
 .ps-nav-back svg { width: 16px; height: 16px; }
 
-/* ── Canvas Area ─────────────────────────────────────────────────────────── */
+/* â”€â”€ Canvas Area â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-canvas-area {
   position: relative;
   overflow: hidden;
   background: #090d16;
   z-index: 1;
-}
-
-.ps-canvas-grid {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(var(--ps-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--ps-grid) 1px, transparent 1px);
-  background-size: 20px 20px;
-}
-
-.ps-canvas-grid-major {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(var(--ps-grid-major) 1px, transparent 1px),
-    linear-gradient(90deg, var(--ps-grid-major) 1px, transparent 1px);
-  background-size: 100px 100px;
 }
 
 .ps-canvas-container {
@@ -658,7 +428,7 @@ body {
   background: transparent;
 }
 
-/* ── Canvas Rulers Grid ──────────────────────────────────────────────── */
+/* â”€â”€ Canvas Rulers Grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-canvas-with-rulers {
   display: grid;
@@ -673,7 +443,7 @@ body {
 .ps-canvas-with-rulers > :nth-child(3) { grid-area: 2 / 1; z-index: 2; position: relative; }
 .ps-canvas-with-rulers > :nth-child(4) { grid-area: 2 / 2; overflow: hidden; z-index: 1; }
 
-/* ── Left Sidebar (tool buttons in nav rail) ─────────────────────────── */
+/* â”€â”€ Left Sidebar (tool buttons in nav rail) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-left-sidebar-lite {
   display: flex;
@@ -756,7 +526,7 @@ body {
   pointer-events: none;
 }
 
-/* ── Properties Strip (canvas/object controller bar) ──────────────────── */
+/* â”€â”€ Properties Strip (canvas/object controller bar) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-props-bar {
   display: flex;
@@ -835,7 +605,7 @@ body {
   color: var(--ps-text);
 }
 
-/* ── Workspace Strip ───────────────────────────────────────────────────── */
+/* â”€â”€ Workspace Strip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-ws-bar {
   display: flex;
@@ -927,24 +697,7 @@ body {
   pointer-events: none;
 }
 
-.ps-canvas-placeholder {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ps-canvas-placeholder-text {
-  font-family: var(--ps-mono);
-  font-size: 12px;
-  color: var(--ps-text-dim);
-  text-align: center;
-  max-width: 360px;
-  line-height: 1.6;
-}
-
-/* ── Left Docker Panel ───────────────────────────────────────────────────── */
+/* â”€â”€ Left Docker Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-docker-section {
   border-bottom: 1px solid var(--ps-border);
@@ -1001,29 +754,7 @@ body {
   white-space: nowrap;
 }
 
-.ps-docker-item-badge {
-  font-family: var(--ps-mono);
-  font-size: 9px;
-  font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: rgba(0,173,128,0.12);
-  color: var(--ps-emerald-light);
-}
-
-.ps-docker-item-status {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.ps-docker-item-status.printing { background: var(--ps-emerald); box-shadow: 0 0 6px var(--ps-emerald-glow); }
-.ps-docker-item-status.idle { background: #4a5568; }
-.ps-docker-item-status.offline { background: #e53e3e; }
-.ps-docker-item-status.error { background: #e53e3e; animation: ps-dot-pulse 1s ease-in-out infinite; }
-
-/* ── Right Docker Panel ──────────────────────────────────────────────────── */
+/* â”€â”€ Right Docker Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-props-section {
   padding: 12px;
@@ -1097,7 +828,7 @@ body {
   padding: 16px 0;
 }
 
-/* ── Status Bar ──────────────────────────────────────────────────────────── */
+/* â”€â”€ Status Bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-statusbar {
   grid-area: status;
@@ -1144,192 +875,22 @@ body {
   50%      { opacity: 0.5; }
 }
 
-/* ── Telemetry Panel ─────────────────────────────────────────────────────── */
-
-.ps-telemetry {
-  background: var(--ps-bg);
-  border-top: 1px solid var(--ps-border);
-  font-family: var(--ps-mono);
-  font-size: 11px;
-}
-
-.ps-telemetry-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 12px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--ps-text-dim);
-  background: var(--ps-bg-toolbar);
-  border-bottom: 1px solid var(--ps-border);
-}
-
-.ps-telemetry-body {
-  padding: 6px 12px;
-  max-height: 160px;
-  overflow-y: auto;
-}
-
-.ps-telemetry-entry {
-  padding: 2px 0;
-  line-height: 1.5;
-}
-
-.ps-telemetry-entry.info { color: var(--ps-text-muted); }
-.ps-telemetry-entry.warn { color: #d69e2e; }
-.ps-telemetry-entry.error { color: #e53e3e; }
-.ps-telemetry-entry.success { color: var(--ps-emerald-light); }
-
-/* ── Primitive Components ────────────────────────────────────────────────── */
-
-.ps-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  border-radius: 4px;
-  background: rgba(0,173,128,0.1);
-  color: var(--ps-emerald-light);
-  border: 1px solid rgba(0,173,128,0.2);
-}
-
-.ps-badge.warning {
-  background: rgba(214,158,46,0.1);
-  color: #d69e2e;
-  border-color: rgba(214,158,46,0.2);
-}
-
-.ps-badge.error {
-  background: rgba(229,62,62,0.1);
-  color: #fc8181;
-  border-color: rgba(229,62,62,0.2);
-}
-
-.ps-input {
-  height: 28px;
-  padding: 0 8px;
-  font-family: var(--ps-mono);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ps-text);
-  background: var(--ps-bg-input);
-  border: 1px solid var(--ps-border);
-  border-radius: var(--ps-radius-sm);
-  outline: none;
-  transition: border-color 0.15s var(--ps-ease);
-}
-
-.ps-input:focus {
-  border-color: var(--ps-border-active);
-}
-
-.ps-input::placeholder {
-  color: var(--ps-text-dim);
-}
-
-.ps-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 12px;
-  font-family: var(--ps-font);
-  font-size: 11px;
-  font-weight: 600;
-  border: none;
-  border-radius: var(--ps-radius-sm);
-  cursor: pointer;
-  transition: all 0.15s var(--ps-ease);
-}
-
-.ps-btn-primary {
-  background: var(--ps-emerald);
-  color: #070b0d;
-}
-
-.ps-btn-primary:hover {
-  background: var(--ps-emerald-light);
-}
-
-.ps-btn-ghost {
-  background: transparent;
-  color: var(--ps-text-muted);
-  border: 1px solid var(--ps-border);
-}
-
-.ps-btn-ghost:hover {
-  background: var(--ps-bg-hover);
-  color: var(--ps-text);
-}
-
-.ps-btn-sm {
-  height: 24px;
-  padding: 0 8px;
-  font-size: 10px;
-}
-
-/* ── Sub-panel content cards ─────────────────────────────────────────────── */
-
-.ps-card {
-  background: rgba(8, 12, 15, 0.6);
-  border: 1px solid var(--ps-border);
-  border-radius: var(--ps-radius);
-  padding: 10px;
-  margin-bottom: 6px;
-}
-
-.ps-card-title {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ps-text-dim);
-  margin-bottom: 6px;
-}
-
-.ps-card-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 2px 0;
-  font-size: 11px;
-}
-
-.ps-card-label {
-  color: var(--ps-text-label);
-}
-
-.ps-card-value {
-  font-family: var(--ps-mono);
-  font-size: 10px;
-  font-weight: 500;
-  color: var(--ps-text-muted);
-}
-
-/* ── Scrollbar ───────────────────────────────────────────────────────────── */
+/* â”€â”€ Scrollbar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(38,52,58,0.5); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(38,52,58,0.7); }
 
-/* ── Animations ──────────────────────────────────────────────────────────── */
+/* â”€â”€ Animations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 @keyframes ps-fade-in {
   from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
-.ps-animate-in { animation: ps-fade-in 0.35s var(--ps-ease) both; }
 
-/* ── Right Docker Tabbed Panel ─────────────────────────────────────────── */
+/* â”€â”€ Right Docker Tabbed Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .rp-panel {
   display: grid;
@@ -1496,9 +1057,9 @@ body {
   100% { opacity: 1; transform: translateX(0); }
 }
 
-/* ═════════════════════════════════════════════════════════════════════════════
-   Progress Bar — Artwork ingestion real-time feedback
-   ═════════════════════════════════════════════════════════════════════════════ */
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+   Progress Bar â€” Artwork ingestion real-time feedback
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
 .ps-progress-bar-container {
   position: absolute;
@@ -1532,10 +1093,6 @@ body {
   letter-spacing: -0.01em;
 }
 
-.ps-progress-bar-status {
-  font-size: 11px;
-  color: var(--ps-text-muted, rgba(228, 236, 233, 0.5));
-}
 
 .ps-progress-bar-track {
   height: 5px;
@@ -1577,15 +1134,9 @@ body {
   color: var(--ps-emerald-light, #92D7BD);
 }
 
-.ps-progress-bar-subtext {
-  font-size: 10px;
-  color: var(--ps-text-dim, rgba(228, 236, 233, 0.35));
-  font-style: italic;
-}
-
-/* ═════════════════════════════════════════════════════════════════════════════
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    Hub Dashboard
-   ═════════════════════════════════════════════════════════════════════════════ */
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
 .ps-hub {
   display: flex;
@@ -1596,7 +1147,7 @@ body {
   font-family: var(--ps-font, 'Inter', system-ui, sans-serif);
 }
 
-/* ── Left Docker Panel ─────────────────────────────────────────────────── */
+/* â”€â”€ Left Docker Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-hub-docker {
   width: 200px;
@@ -1652,7 +1203,7 @@ body {
   text-transform: uppercase;
 }
 
-/* ── Navigation Buttons ────────────────────────────────────────────────── */
+/* â”€â”€ Navigation Buttons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-hub-nav {
   flex: 1;
@@ -1710,7 +1261,7 @@ body {
   white-space: nowrap;
 }
 
-/* ── Docker Footer ─────────────────────────────────────────────────────── */
+/* â”€â”€ Docker Footer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-hub-docker-footer {
   padding: 12px 14px;
@@ -1723,7 +1274,7 @@ body {
   font-family: var(--ps-mono, monospace);
 }
 
-/* ── Main Viewport ─────────────────────────────────────────────────────── */
+/* â”€â”€ Main Viewport â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-hub-viewport {
   flex: 1;
@@ -1753,7 +1304,7 @@ body {
   margin: 0;
 }
 
-/* ── Get Started ───────────────────────────────────────────────────────── */
+/* â”€â”€ Get Started â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-hub-greeting {
   font-size: 26px;
@@ -1775,7 +1326,7 @@ body {
   margin: 0;
 }
 
-/* ── Sections ──────────────────────────────────────────────────────────── */
+/* â”€â”€ Sections â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-hub-section {
   margin-top: 28px;
@@ -1790,7 +1341,7 @@ body {
   margin-bottom: 10px;
 }
 
-/* ── Quick Actions ─────────────────────────────────────────────────────── */
+/* â”€â”€ Quick Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-hub-actions {
   display: grid;
@@ -1831,7 +1382,7 @@ body {
   color: var(--action-accent, var(--ps-emerald));
 }
 
-/* ── Module Grid (Workspace Tab) ───────────────────────────────────────── */
+/* â”€â”€ Module Grid (Workspace Tab) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-hub-module-grid {
   display: grid;
@@ -1889,7 +1440,7 @@ body {
   line-height: 1.4;
 }
 
-/* ── Empty State ───────────────────────────────────────────────────────── */
+/* â”€â”€ Empty State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-hub-empty-state {
   display: flex;
@@ -1912,7 +1463,7 @@ body {
   color: var(--ps-text-muted, rgba(157, 175, 181, 0.65));
 }
 
-/* ── Tutorials ─────────────────────────────────────────────────────────── */
+/* â”€â”€ Tutorials â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-hub-tutorials-list {
   display: flex;
@@ -1977,7 +1528,7 @@ body {
   color: var(--ps-text-dim, rgba(157, 175, 181, 0.35));
 }
 
-/* ── News ──────────────────────────────────────────────────────────────── */
+/* â”€â”€ News â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-hub-news-list {
   display: flex;
@@ -2023,7 +1574,7 @@ body {
   line-height: 1.5;
 }
 
-/* ── Store ─────────────────────────────────────────────────────────────── */
+/* â”€â”€ Store â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-hub-store-grid {
   display: grid;
@@ -2081,36 +1632,9 @@ body {
   font-weight: 500;
 }
 
-/* ═════════════════════════════════════════════════════════════════════════════
-   Workspace Placeholder (stub workspaces)
-   ═════════════════════════════════════════════════════════════════════════════ */
-
-.ps-workspace-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  text-align: center;
-}
-
-.ps-workspace-placeholder-title {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--ps-text, #e4ece9);
-  margin-bottom: 8px;
-}
-
-.ps-workspace-placeholder-desc {
-  font-size: 13px;
-  color: var(--ps-text-muted, rgba(157, 175, 181, 0.65));
-  max-width: 400px;
-  line-height: 1.5;
-}
-
-/* ═════════════════════════════════════════════════════════════════════════════
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    Canvas Overlay Renderer
-   ═════════════════════════════════════════════════════════════════════════════ */
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
 .ps-canvas-overlay-container {
   position: relative;
@@ -2222,9 +1746,9 @@ body {
   border-color: var(--pill-color, var(--ps-emerald));
 }
 
-/* ═════════════════════════════════════════════════════════════════════════════
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    Layer Inspector
-   ═════════════════════════════════════════════════════════════════════════════ */
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
 .ps-layer-row {
   display: flex;
@@ -2280,9 +1804,9 @@ body {
   text-overflow: ellipsis;
 }
 
-/* ═════════════════════════════════════════════════════════════════════════════
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    Tool Controls
-   ═════════════════════════════════════════════════════════════════════════════ */
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
 .ps-tool-row {
   display: flex;
@@ -2412,9 +1936,9 @@ body {
   border-color: var(--ps-emerald, #00AD80);
 }
 
-/* ═════════════════════════════════════════════════════════════════════════════
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    Workspace 4-Column Layout
-   ═════════════════════════════════════════════════════════════════════════════ */
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
 .ps-workspace-layout {
   display: grid;
@@ -2429,81 +1953,7 @@ body {
   font-family: var(--ps-font, 'Inter', system-ui, sans-serif);
 }
 
-/* ── Hub Rail (Far Left - 56px) ──────────────────────────────────────── */
-
-.ps-hub-rail {
-  grid-area: hub-rail;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 8px 0;
-  gap: 6px;
-  background: #080c10;
-  border-right: 1px solid var(--ps-border, rgba(38, 52, 58, 0.4));
-  z-index: 30;
-}
-
-.ps-hub-rail-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--ps-emerald, #00AD80), var(--ps-teal, #075E54));
-  border: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.15s ease;
-}
-
-.ps-hub-rail-logo:hover { transform: scale(1.05); }
-
-.ps-hub-rail-logo-text {
-  font-weight: 800;
-  font-size: 10px;
-  color: #fff;
-  letter-spacing: -0.5px;
-}
-
-.ps-hub-rail-sep {
-  width: 28px;
-  height: 1px;
-  background: var(--ps-border, rgba(38, 52, 58, 0.4));
-}
-
-.ps-hub-rail-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  border: none;
-  background: transparent;
-  color: var(--ps-text-muted, rgba(157, 175, 181, 0.65));
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s ease;
-}
-
-.ps-hub-rail-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--ps-text, #e4ece9);
-}
-
-.ps-hub-rail-spacer { flex: 1; }
-
-.ps-hub-rail-module-label {
-  font-size: 8px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--ps-emerald, #00AD80);
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  margin-bottom: 8px;
-}
-
-/* ── Workspace Left Toolbar (48px) ───────────────────────────────────── */
+/* â”€â”€ Workspace Left Toolbar (48px) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-workspace-left-toolbar {
   grid-area: left-toolbar;
@@ -2543,9 +1993,8 @@ body {
   box-shadow: 0 2px 8px rgba(0, 173, 128, 0.3);
 }
 
-.ps-left-tool-spacer { flex: 1; }
 
-/* ── Center Canvas Area ──────────────────────────────────────────────── */
+/* â”€â”€ Center Canvas Area â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-workspace-canvas-area {
   grid-area: canvas;
@@ -2572,10 +2021,6 @@ body {
   gap: 6px;
 }
 
-.ps-workspace-header-breadcrumb {
-  font-size: 11px;
-  color: var(--ps-text-dim, rgba(157, 175, 181, 0.35));
-}
 
 .ps-workspace-header-module {
   font-size: 11px;
@@ -2598,11 +2043,6 @@ body {
   color: var(--ps-emerald-light, #92D7BD);
 }
 
-.ps-workspace-header-sep {
-  width: 1px;
-  height: 12px;
-  background: var(--ps-border, rgba(38, 52, 58, 0.4));
-}
 
 .ps-workspace-canvas-container {
   flex: 1;
@@ -2613,7 +2053,7 @@ body {
   justify-content: center;
 }
 
-/* ── Right Docker Panel (320px) ──────────────────────────────────────── */
+/* â”€â”€ Right Docker Panel (320px) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-workspace-right-docker {
   grid-area: right-docker;
@@ -2652,18 +2092,8 @@ body {
   color: var(--ps-text, #e4ece9);
 }
 
-.ps-right-docker-badge {
-  font-size: 9px;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 3px;
-  background: rgba(0, 173, 128, 0.1);
-  color: var(--ps-emerald, #00AD80);
-  border: 1px solid rgba(0, 173, 128, 0.2);
-  font-family: var(--ps-mono, monospace);
-}
 
-/* ── Right Docker Tabs ───────────────────────────────────────────────── */
+/* â”€â”€ Right Docker Tabs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-right-docker-tabs {
   display: flex;
@@ -2703,7 +2133,7 @@ body {
   padding: 12px;
 }
 
-/* ── Right Docker Rail (collapse + tab icons) ────────────────────────── */
+/* â”€â”€ Right Docker Rail (collapse + tab icons) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-right-docker-rail {
   width: 40px;
@@ -2759,7 +2189,7 @@ body {
   color: var(--ps-emerald, #00AD80);
 }
 
-/* ── Right Docker Section ────────────────────────────────────────────── */
+/* â”€â”€ Right Docker Section â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-right-section {
   margin-bottom: 16px;
@@ -2783,9 +2213,9 @@ body {
   padding: 16px 0;
 }
 
-/* ═════════════════════════════════════════════════════════════════════════════
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    App Root Layout
-   ═════════════════════════════════════════════════════════════════════════════ */
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
 .ps-app-root {
   display: flex;
@@ -2802,9 +2232,9 @@ body {
   overflow: hidden;
 }
 
-/* ═════════════════════════════════════════════════════════════════════════════
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    Custom Title Bar
-   ═════════════════════════════════════════════════════════════════════════════ */
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
 .ps-titlebar-custom {
   display: flex;
@@ -2849,7 +2279,7 @@ body {
   letter-spacing: -0.3px;
 }
 
-/* ── Menu Bar ────────────────────────────────────────────────────────── */
+/* â”€â”€ Menu Bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-titlebar-menus {
   display: flex;
@@ -2929,7 +2359,7 @@ body {
   background: var(--ps-border, rgba(38, 52, 58, 0.4));
 }
 
-/* ── Center Content ──────────────────────────────────────────────────── */
+/* â”€â”€ Center Content â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-titlebar-center {
   display: flex;
@@ -2953,7 +2383,7 @@ body {
   flex: 1;
 }
 
-/* ── Window Controls ─────────────────────────────────────────────────── */
+/* â”€â”€ Window Controls â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .ps-titlebar-controls {
   display: flex;

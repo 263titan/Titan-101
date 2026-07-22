@@ -1,5 +1,4 @@
 import { useHubStore, type MainHubTab } from '../store/useHubStore.js';
-import { WORKSPACES } from '../workspace-config.js';
 import type { WorkspaceId } from '../workspace-config.js';
 import { GetStartedPanel } from './hub/GetStartedPanel.js';
 import { WorkspacePanel } from './hub/WorkspacePanel.js';
@@ -69,7 +68,7 @@ const TABS: { id: MainHubTab; label: string; icon: JSX.Element }[] = [
 ];
 
 export function HubDashboard({ version, onLaunchModule }: Props) {
-  const { activeTab, setActiveTab, returnToDashboard } = useHubStore();
+  const { activeTab, setActiveTab } = useHubStore();
 
   return (
     <div className="ps-hub">

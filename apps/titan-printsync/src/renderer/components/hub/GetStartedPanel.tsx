@@ -1,6 +1,6 @@
 import { useHubStore } from '../../store/useHubStore.js';
 import type { WorkspaceId } from '../../workspace-config.js';
-import { WORKSPACES } from '../../workspace-config.js';
+
 
 interface Props {
   onLaunchModule: (module: WorkspaceId) => void;

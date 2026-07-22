@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef } from 'react';
 import { useArtworkStore } from '../store/artwork-store.js';
 
 interface ContextMenuItem {

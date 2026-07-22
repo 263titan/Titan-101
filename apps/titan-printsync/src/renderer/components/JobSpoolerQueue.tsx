@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useQueueStore, type PrintJob, type JobStatus } from '../store/queue-store.js';
+import { useQueueStore } from '../store/queue-store.js';
 
 type SortDir = 'asc' | 'desc';
 type SortKey = 'status' | 'jobName' | 'media' | 'inkTotal' | 'ripProgress' | 'printProgress' | 'etc';
@@ -8,10 +8,6 @@ const STATUS_ORDER: Record<string, number> = { queued: 0, preflight: 1, color: 2
 
 const STATUS_LABEL: Record<string, string> = { queued: 'Queued', preflight: 'Preflight', color: 'Color', screen: 'Screen', spool: 'Spool', printing: 'Printing', completed: 'Complete', failed: 'Error', cancelled: 'Cancelled' };
 const STATUS_COLOR: Record<string, string> = { queued: '#4a5568', preflight: '#fbbf24', color: '#fbbf24', screen: '#fbbf24', spool: '#fbbf24', printing: '#00AD80', completed: '#48bb78', failed: '#fc8181', cancelled: '#718096' };
-
-function formatEtc(_sec: number): string {
-  return '—';
-}
 
 export function JobSpoolerQueue() {
   const [sortKey, setSortKey] = useState<SortKey>('status');

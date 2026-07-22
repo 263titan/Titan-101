@@ -13,8 +13,7 @@ interface Props {
 }
 
 export function WorkspaceModuleShell({ config, onBack, children }: Props) {
-  const { devices, activeJob } = useWorkspaceStore();
-  const engineStatus = useWorkspaceStore((s) => s.engineStatus);
+  const { devices } = useWorkspaceStore();
   const activeCount = devices.filter((d) => d.status === 'printing').length;
 
   const [activeTool, setActiveTool] = useState('select');

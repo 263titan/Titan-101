@@ -5,7 +5,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createReadStream, statSync } from 'fs';
-import { Readable } from 'stream';
 import { EventEmitter } from 'events';
 import { createLogger } from '@titan/common';
 
@@ -91,18 +90,15 @@ export interface PDFParseResult {
 
 // ── Streaming parser state ────────────────────────────────────────────────────
 
-const PDF_HEADER = '%PDF-';
-const EOF_MARKER = '%%EOF';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _PDF_HEADER = '%PDF-';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _EOF_MARKER = '%%EOF';
 const STREAM_MARKER = 'stream';
 const ENDSTREAM_MARKER = 'endstream';
 const OBJ_MARKER = 'obj';
 const ENDOBJ_MARKER = 'endobj';
 const PAGE_SIZE = 8192; // 8KB read chunks
-
-interface ObjectRef {
-  genNum: number;
-  objNum: number;
-}
 
 interface PDFObject {
   objNum: number;
@@ -160,7 +156,6 @@ export class StreamingPDFParser extends EventEmitter {
     });
 
     let remainder = Buffer.alloc(0);
-    const primitiveId = 0;
 
     for await (const chunk of stream) {
       if (this.abortController.signal.aborted) break;

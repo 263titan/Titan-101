@@ -93,7 +93,7 @@ function emptySessions(): Record<WorkspaceId, WorkspaceSession> {
   };
 }
 
-export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
+export const useWorkspaceStore = create<WorkspaceState>((set, _get) => ({
   initialized: false,
   activeMode: 'rip',
   sessions: emptySessions(),

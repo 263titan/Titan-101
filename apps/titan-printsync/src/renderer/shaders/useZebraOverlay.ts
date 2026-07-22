@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback } from 'react';
+import { useRef, useEffect } from 'react';
 import { OutOfGamutPipeline } from './OutOfGamutPipeline.js';
 
 export function useZebraOverlay(

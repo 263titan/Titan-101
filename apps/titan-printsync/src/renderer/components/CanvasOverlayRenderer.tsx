@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { CanvasOverlay } from '../../lib/module-config.js';
 
 interface Props {
@@ -9,7 +8,7 @@ interface Props {
   artworkHeightPx?: number;
 }
 
-export function CanvasOverlayRenderer({ overlays, activeIndex = 0, onSelect, artworkWidthPx = 0, artworkHeightPx = 0 }: Props) {
+export function CanvasOverlayRenderer({ overlays, activeIndex = 0, onSelect, artworkWidthPx: _artworkWidthPx = 0, artworkHeightPx: _artworkHeightPx = 0 }: Props) {
   const overlay = overlays[activeIndex] ?? overlays[0];
   if (!overlay) return null;
 

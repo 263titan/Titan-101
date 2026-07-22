@@ -1,5 +1,5 @@
 import { useRef, useEffect, useCallback, useState } from 'react';
-import { useArtworkStore, type CanvasTool } from '../store/artwork-store.js';
+import { useArtworkStore } from '../store/artwork-store.js';
 import { useCanvasStore } from '../store/canvas-store.js';
 import { CanvasMathEngine, type ArtworkObject } from '../utils/canvasMath.js';
 import { ContextMenu } from './ContextMenu.js';
@@ -8,10 +8,10 @@ export function SceneOverlay() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const {
     objects, selection, tool, setTool,
-    selectOnly, clearSelection, moveObject,
+    selectOnly, clearSelection,
     updateObject, duplicateSelection, deleteSelection,
-    bringToFront, sendToBack, rotateObject90, flipHorizontal,
-    centerOnMedia, undo, redo,
+    bringToFront, sendToBack, rotateObject90,
+    undo, redo,
   } = useArtworkStore();
   const { zoom, panX, panY, mediaW, mediaH } = useCanvasStore();
   const [dragging, setDragging] = useState(false);
@@ -20,7 +20,7 @@ export function SceneOverlay() {
   const [dragObjStart, setDragObjStart] = useState({ x: 0, y: 0 });
   const [resizing, setResizing] = useState(false);
   const [resizeHandle, setResizeHandle] = useState<string | null>(null);
-  const [resizeStartSheet, setResizeStartSheet] = useState({ x: 0, y: 0 });
+  const [, setResizeStartSheet] = useState({ x: 0, y: 0 });
   const [resizeOrigObj, setResizeOrigObj] = useState<ArtworkObject | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; targetId: string | null } | null>(null);
 
@@ -89,11 +89,6 @@ export function SceneOverlay() {
           { name: 'sw', hx: -sw / 2, hy: sh / 2 },
           { name: 'w',  hx: -sw / 2, hy: 0 },
         ];
-
-        const cursors: Record<string, string> = {
-          nw: 'nwse-resize', n: 'ns-resize', ne: 'nesw-resize', e: 'ew-resize',
-          se: 'nwse-resize', s: 'ns-resize', sw: 'nesw-resize', w: 'ew-resize',
-        };
 
         for (const h of handles) {
           ctx.fillStyle = '#00ad80';

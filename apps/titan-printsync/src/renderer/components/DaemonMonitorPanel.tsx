@@ -42,7 +42,7 @@ export function DaemonMonitorPanel() {
   const [stats, setStats] = useState<DaemonStats | null>(null);
   const [events, setEvents] = useState<DaemonEvent[]>([]);
   const [connected, setConnected] = useState(false);
-  const [eventId, setEventId] = useState(0);
+  const [, setEventId] = useState(0);
 
   const addEvent = useCallback((status: DaemonEvent['status'], message: string) => {
     setEventId((prev) => {

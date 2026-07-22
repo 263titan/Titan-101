@@ -27,7 +27,7 @@ type IngestState = 'idle' | 'probing' | 'thumbnail' | 'streaming' | 'complete';
 interface Props { onBack: () => void }
 
 export function RIPWorkspace({ onBack }: Props) {
-  const { devices, jobQueue, togglePanel, panels, activeJob, addJob, setActiveJob } = useWorkspaceStore();
+  const { devices, jobQueue, togglePanel, activeJob, addJob, setActiveJob } = useWorkspaceStore();
   const calibrationActive = useCalibrationStore((s) => s.active);
   const engineStatus = useWorkspaceStore((s) => s.engineStatus);
   const activeCount = devices.filter((d) => d.status === 'printing').length;

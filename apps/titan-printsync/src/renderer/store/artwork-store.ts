@@ -51,7 +51,7 @@ function nextId(): string {
   return `art_${Date.now()}_${++idCounter}`;
 }
 
-export const useArtworkStore = create<ArtworkState>((set, get) => ({
+export const useArtworkStore = create<ArtworkState>((set, _get) => ({
   objects: [],
   selection: [],
   tool: 'select',

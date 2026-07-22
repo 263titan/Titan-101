@@ -517,7 +517,6 @@ export class RenderPipeline extends EventEmitter {
   private applyHalftoneInPlace(buffer: Buffer, width: number, height: number): void {
     const channels = this.config.channels;
     const angles = this.config.screenAngles;
-    const lpi = this.config.lpi;
 
     // Bayer 4x4 threshold matrix for ordered dithering
     const bayer4x4 = [
@@ -570,7 +569,7 @@ export class RenderPipeline extends EventEmitter {
    * Spool tile buffer to output target (printer hardware or file).
    * In production: writes directly to SharedArrayBuffer mapped to PCIe/Ethernet.
    */
-  private async spoolTileToOutput(buffer: Buffer, tile: TileDescriptor): Promise<void> {
+  private async spoolTileToOutput(buffer: Buffer, _tile: TileDescriptor): Promise<void> {
     if (this.config.outputTarget === 'file' && this.config.outputPath) {
       // File-based output (for testing)
       const { writeFileSync, appendFileSync, existsSync } = await import('fs');
@@ -643,7 +642,7 @@ export class NetworkSpooler implements HardwareSpooler {
     log.info('NetworkSpooler connected', { host: this.host, port: this.port });
   }
 
-  async writeTile(buffer: Buffer, tileIndex: number, totalTiles: number): Promise<void> {
+  async writeTile(buffer: Buffer, tileIndex: number, _totalTiles: number): Promise<void> {
     if (!this.socket) throw new Error('Spooler not connected');
 
     // Prepend PJL/PCL header for direct printer communication
@@ -758,7 +757,7 @@ export class ByhxNetworkSpooler implements HardwareSpooler {
     return frame;
   }
 
-  async writeTile(buffer: Buffer, tileIndex: number, totalTiles: number): Promise<void> {
+  async writeTile(buffer: Buffer, tileIndex: number, _totalTiles: number): Promise<void> {
     if (!this.socket) throw new Error('Spooler not connected');
 
     // Send job-start on first tile

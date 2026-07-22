@@ -166,7 +166,7 @@ export const InfinitePrintCanvas = forwardRef<HTMLCanvasElement, Props>(
       const range = getVisibleTileRange(w, h);
       if (!range) return;
 
-      const { ppm, imgLeftMm, imgTopMm, imgTileCols, imgTileRows, minTileX, maxTileX, minTileY, maxTileY } = range;
+      const { imgTileCols, imgTileRows, minTileX, maxTileX, minTileY, maxTileY } = range;
 
       for (let ty = minTileY; ty <= maxTileY && ty < imgTileRows; ty++) {
         for (let tx = minTileX; tx <= maxTileX && tx < imgTileCols; tx++) {
@@ -237,7 +237,7 @@ export const InfinitePrintCanvas = forwardRef<HTMLCanvasElement, Props>(
       if (hasArtwork && filePath) {
         const range = getVisibleTileRange(w, h);
         if (range) {
-          const { ppm, imgLeftMm, imgTopMm, imgTileCols, imgTileRows, minTileX, maxTileX, minTileY, maxTileY } = range;
+      const { imgTileCols, imgTileRows, minTileX, maxTileX, minTileY, maxTileY } = range;
           const now = performance.now();
 
           ctx.save();

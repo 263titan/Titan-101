@@ -75,7 +75,7 @@ export class ProgressTracker {
     return `${mbps.toFixed(0)} MB/s`;
   }
 
-  private formatEta(remainingBytes: number, bytesPerSec: number, totalElapsed: number): string {
+  private formatEta(remainingBytes: number, bytesPerSec: number, _totalElapsed: number): string {
     if (this.isWarmup || bytesPerSec <= 0 || remainingBytes === 0) return 'Calculating…';
 
     const secondsRemaining = Math.ceil(remainingBytes / bytesPerSec);

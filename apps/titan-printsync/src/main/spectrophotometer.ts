@@ -267,11 +267,8 @@ export class SpectrophotometerService extends EventEmitter {
       // or native node-usb / libusb bindings
       try {
         // Attempt to find X-Rite devices on USB bus
-        for (const known of KNOWN_DEVICES) {
-          // In production: usb.getDeviceList() filtering by vendorId
-          // const devices = usb.getDeviceList().filter(d => d.deviceDescriptor.idVendor === known.vendorId);
-          // For now, no physical device detected
-        }
+        // In production: usb.getDeviceList() filtering by vendorId
+        // For now, no physical device detected
       } catch (err) {
         log.warn('USB enumeration failed', { error: (err as Error).message });
       }
@@ -742,7 +739,7 @@ export class SpectrophotometerService extends EventEmitter {
     return Math.max(0.1, Math.min(0.85, proximity * 0.5 + validations * 0.3 + profile.complianceScore * 0.2));
   }
 
-  private computeVirtualConfidence(profile: CommunityProfile, mileage: number): number {
+  private computeVirtualConfidence(profile: CommunityProfile, _mileage: number): number {
     const compliance = profile.complianceScore * 0.4;
     const validations = Math.min(profile.validationCount / 20, 1) * 0.3;
     const age = Math.max(0, 1 - ((Date.now() / 1000 - profile.createdAtUnix) / (365 * 86400))) * 0.3;
