@@ -165,7 +165,7 @@ jobs:
             nx-${{ runner.os }}-test-${{ hashFiles('**/pnpm-lock.yaml') }}-
             nx-${{ runner.os }}-test-
             nx-${{ runner.os }}-
-      - run: pnpm nx affected --target=test --base=${{ github.event.pull_request.base.sha || github.event.before }} --parallel=4 --coverage
+      - run: pnpm nx affected --target=test --base=${{ github.event.pull_request.base.sha || github.event.before }} --parallel=4 --coverage --exclude=tests-hardware
 
       - name: Upload coverage
         uses: codecov/codecov-action@v5

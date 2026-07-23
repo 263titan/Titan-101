@@ -19,6 +19,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify lab environment
+        run: |
+          if [ "${{ runner.name }}" != *"lab"* ] && [ "${{ runner.name }}" != *"titan"* ]; then
+            echo "::warning::Runner '${{ runner.name }}' may not be in the hardware lab"
+          fi
+
       - uses: pnpm/action-setup@v4
         with:
           version: 11
@@ -60,7 +66,12 @@ jobs:
           TITAN_LAB: 'true'
           TITAN_LAB_HOST: ${{ vars.TITAN_LAB_HOST }}
           TITAN_DEVICE_FILTER: ${{ inputs.device }}
-        run: pnpm nx run tests-hardware:test
+        run: |
+          mkdir -p tests/hardware/results
+          pnpm nx run tests-hardware:test 2>&1 | tee tests/hardware/results/output.log || {
+            echo "::error::Hardware tests failed"
+            exit 1
+          }
 
       - name: Upload test results
         if: always()
@@ -69,3 +80,4 @@ jobs:
           name: hardware-test-results
           path: tests/hardware/results/
           retention-days: 90
+          if-no-files-found: ignore
