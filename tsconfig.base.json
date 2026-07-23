@@ -21,7 +21,6 @@
     "isolatedModules": true,
     "esModuleInterop": true,
     "verbatimModuleSyntax": true,
-    "baseUrl": ".",
     "paths": {
       "@titan/common": ["./libs/common/src/index.ts"],
       "@titan/common/*": ["./libs/common/src/*"],
