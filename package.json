@@ -20,7 +20,7 @@
     "graph": "nx graph",
     "start:all": "concurrently \"pnpm --filter @titan/synctrace start\" \"pnpm --filter @titan/cert-authority start\" \"pnpm --filter @titan/titandaemon start\"",
     "test:integration": "pnpm --filter tests-integration test",
-    "test:engines": "cd engines && cargo test --workspace",
+    "test:engines": "cargo test --workspace",
     "codegen:proto": "protoc --plugin=protoc-gen-ts_proto=\"node_modules/.bin/protoc-gen-ts_proto.cmd\" --ts_proto_out=libs/networking/src/grpc/generated --ts_proto_opt=esModuleInterop,outputServices=grpc-js,outputClientImpl=grpc-js,useOptionals=messages,useDate=false,lowerCaseServiceMethods=true --proto_path=proto proto/colorvision.proto",
     "codegen:all": "pnpm run codegen:proto"
   },

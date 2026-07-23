@@ -1,0 +1,12 @@
+{
+  "name": "titan-imagedecode",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "engines/titan-imagedecode",
+  "projectType": "application",
+  "tags": ["scope:engine", "type:rust"],
+  "targets": {
+    "build": { "executor": "nx:run-commands", "options": { "command": "cargo build -p titan-imagedecode", "cwd": "." } },
+    "test": { "executor": "nx:run-commands", "options": { "command": "cargo test -p titan-imagedecode", "cwd": "." } },
+    "lint": { "executor": "nx:run-commands", "options": { "command": "cargo clippy -p titan-imagedecode -- -D warnings", "cwd": "." } }
+  }
+}

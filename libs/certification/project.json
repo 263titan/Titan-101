@@ -1,0 +1,12 @@
+{
+  "name": "certification",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/certification/src",
+  "projectType": "library",
+  "tags": ["scope:lib", "type:node"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/libs/certification", "main": "libs/certification/src/index.ts", "tsConfig": "libs/certification/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "libs/certification/jest.config.ts" }, "configurations": { "ci": { "ci": true } } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

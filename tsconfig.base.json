@@ -20,7 +20,6 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "esModuleInterop": true,
-    "verbatimModuleSyntax": true,
     "paths": {
       "@titan/common": ["./libs/common/src/index.ts"],
       "@titan/common/*": ["./libs/common/src/*"],
@@ -29,7 +28,11 @@
       "@titan/networking": ["./libs/networking/src/index.ts"],
       "@titan/networking/*": ["./libs/networking/src/*"],
       "@titan/ui": ["./libs/ui/src/index.ts"],
-      "@titan/ui/*": ["./libs/ui/src/*"]
+      "@titan/ui/*": ["./libs/ui/src/*"],
+      "@titan/certification": ["./libs/certification/src/index.ts"],
+      "@titan/certification/*": ["./libs/certification/src/*"],
+      "@titan/framework": ["./libs/framework/src/index.ts"],
+      "@titan/framework/*": ["./libs/framework/src/*"]
     }
   },
   "exclude": ["node_modules", "tmp"]
