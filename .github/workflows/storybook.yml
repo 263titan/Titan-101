@@ -2,9 +2,9 @@ name: Storybook Preview
 
 on:
   push:
-    paths:
-      - 'libs/ui/**'
-      - '.github/workflows/storybook.yml'
+    branches: [main]
+  pull_request:
+    branches: [main]
 
 jobs:
   build-storybook:
@@ -38,14 +38,15 @@ jobs:
       - name: Build UI library
         run: pnpm nx build ui
 
-      # TODO: Configure Storybook in libs/ui/.storybook/ then uncomment:
-      # - name: Build Storybook
-      #   run: pnpm nx storybook ui --ci
-      #
-      # - name: Deploy to GitHub Pages
-      #   if: github.ref == 'refs/heads/main'
-      #   uses: peaceiris/actions-gh-pages@v3
-      #   with:
-      #     github_token: ${{ secrets.GITHUB_TOKEN }}
-      #     publish_dir: ./libs/ui/storybook-static
-      #     destination_dir: storybook
+      - name: Build Storybook
+        run: pnpm nx build-storybook ui
+        env:
+          STORYBOOK_DISABLE_TELEMETRY: 1
+
+      - name: Deploy to GitHub Pages
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: libs/ui/storybook-static
+          destination_dir: storybook

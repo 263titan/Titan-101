@@ -7,6 +7,20 @@
   "targets": {
     "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/libs/ui", "main": "libs/ui/src/index.ts", "tsConfig": "libs/ui/tsconfig.json" } },
     "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "libs/ui/jest.config.ts" } },
-    "lint": { "executor": "@nx/eslint:lint" }
+    "lint": { "executor": "@nx/eslint:lint" },
+    "storybook": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "storybook dev -p 4400 --config-dir libs/ui/.storybook",
+        "cwd": "."
+      }
+    },
+    "build-storybook": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "storybook build --config-dir libs/ui/.storybook --output-dir libs/ui/storybook-static",
+        "cwd": "."
+      }
+    }
   }
 }
