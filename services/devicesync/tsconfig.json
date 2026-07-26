@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "../../dist/services/devicesync" },
+  "compilerOptions": { "rootDir": "src", "outDir": "../../dist/services/devicesync" },
   "include": ["src/**/*.ts"], "exclude": ["node_modules","dist"]
 }

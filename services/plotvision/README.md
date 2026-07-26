@@ -28,7 +28,7 @@ PlotVision connects to a camera mounted on the cutting table and uses the `plotv
 ## Development
 
 ```bash
-pnpm nx build plotvision
-pnpm nx serve plotvision
-pnpm nx test plotvision
+pnpm run build
+See this package.json for supported local commands.
+pnpm run test -- --testPathPatterns=services\plotvision
 ```

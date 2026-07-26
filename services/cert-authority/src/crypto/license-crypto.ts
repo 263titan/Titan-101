@@ -67,7 +67,9 @@ export class CertAuthorityCrypto {
       this.publicKey  = await importJWK(pubJwk,  ALGO) as CryptoKey;
     } else {
       log.info('Generating new CA key pair (ECDSA P-256)');
-      const { privateKey, publicKey } = await generateKeyPair(ALGO);
+      // jose v6 creates non-extractable keys by default. This authority persists
+      // its key material as JWK, so explicitly request extractable keys.
+      const { privateKey, publicKey } = await generateKeyPair(ALGO, { extractable: true });
       this.privateKey = privateKey as CryptoKey;
       this.publicKey  = publicKey  as CryptoKey;
 

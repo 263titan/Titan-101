@@ -18,6 +18,6 @@ Geometry Authority validates vector paths before they are sent to engines or dev
 ## Development
 
 ```bash
-pnpm nx build geometry-authority
-pnpm nx test geometry-authority
+pnpm run build
+pnpm run test -- --testPathPatterns=authorities\geometry-authority
 ```

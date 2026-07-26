@@ -5,7 +5,7 @@
   "main": "./src/index.ts",
   "dependencies": {
     "@titan/common": "workspace:*",
-    "better-sqlite3": "^12.11.1",
+    "better-sqlite3": "^13.0.1",
     "drizzle-orm": "^0.45.2"
   },
   "devDependencies": {

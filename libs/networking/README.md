@@ -49,6 +49,6 @@ import { getAccessToken, refreshToken, logout } from '@titan/networking/auth';
 # Regenerate gRPC TypeScript types from .proto files
 pnpm nx run libs-networking:codegen
 
-pnpm nx build libs-networking
-pnpm nx test libs-networking
+pnpm run build
+pnpm run test -- --testPathPatterns=libs\networking
 ```

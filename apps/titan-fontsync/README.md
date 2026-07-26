@@ -29,9 +29,9 @@ FontSync is Titan's dedicated font management application. It maintains a curate
 ## Development
 
 ```bash
-pnpm nx serve titan-fontsync
-pnpm nx build titan-fontsync
-pnpm nx test titan-fontsync
+pnpm --filter @titan/titan-fontsync start
+pnpm --filter @titan/titan-fontsync build
+pnpm run test -- --testPathPatterns=apps\titan-fontsync
 ```
 
 ## Dependencies

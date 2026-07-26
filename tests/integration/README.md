@@ -1,31 +1,31 @@
 # Integration Tests
 
-## Overview
+This project verifies the cross-package flows implemented in `phase1-smoke.test.ts`. It runs in-process with Jest; it does not currently provision Docker containers or testcontainers.
 
-Integration tests verify that Titan services work correctly together. They use [testcontainers](https://testcontainers.com/) to spin up real PostgreSQL and Redis instances for database and queue tests.
+## Covered flows
 
-## Test Suites
+- `libs/common` utilities and structured logging
+- Local SQLite creation and migration through `libs/database`
+- Certificate authority key generation, persistence, signing, and verification
+- SyncTrace log storage and retention
+- TitanDaemon named-pipe / Unix-socket IPC registration and heartbeat handling
 
-### Service Integration
-- `titanflow.test.ts` — Job submission → routing → DeviceSync RPC verification
-- `import-authority.test.ts` — Malicious PDF detection, valid PDF pass-through
-- `colorvision.test.ts` — ICC profile application, Delta-E accuracy verification
-- `devicesync.test.ts` — Mock device driver loading, job streaming, status polling
+## Run
 
-### Database Integration
-- `jobs-repository.test.ts` — CRUD operations on jobs schema
-- `migrations.test.ts` — Migration forward and rollback correctness
-
-### API Integration
-- `cloudsync-api.test.ts` — REST endpoint coverage for CloudSync
-- `titanflow-grpc.test.ts` — gRPC API coverage for TitanFlow
-
-## Running
+From the repository root:
 
 ```bash
-# Requires Docker
-pnpm nx run tests-integration:test
+# Integration project only
+pnpm run test:integration
 
-# Run a specific suite
-pnpm nx run tests-integration:test -- --testPathPattern=titanflow
+# One integration test file
+pnpm --filter tests-integration test -- --testPathPatterns=phase1-smoke
 ```
+
+The normal software test command also includes this project:
+
+```bash
+pnpm run test
+```
+
+Use temporary directories for database and key material in new tests, close every database or server handle in teardown, and never point a test at a production service or credential.

@@ -32,9 +32,9 @@ Production Manager is Titan's enterprise operations hub. It tracks every job fro
 ## Development
 
 ```bash
-pnpm nx serve titan-production-manager
-pnpm nx build titan-production-manager
-pnpm nx test titan-production-manager
+pnpm --filter @titan/titan-production-manager start
+pnpm --filter @titan/titan-production-manager build
+pnpm --filter @titan/titan-production-manager test
 ```
 
 ## Dependencies

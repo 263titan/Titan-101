@@ -29,6 +29,6 @@ The Updater service is the cloud-side counterpart to `apps/titan-updater`. It ma
 ## Development
 
 ```bash
-pnpm nx serve updater
-pnpm nx test updater
+pnpm --filter @titan/updater start
+pnpm --filter @titan/updater test
 ```

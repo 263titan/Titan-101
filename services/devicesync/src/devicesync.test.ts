@@ -50,6 +50,7 @@ describe('Mock Drivers', () => {
     const status = await driver.getStatus();
     expect(status.state).toBe('busy');
     expect(status.currentJobId).toBe(jobId);
+    await driver.cancelJob(jobId);
   });
 
   it('Mimaki driver sends job and returns jobId', async () => {
@@ -57,6 +58,7 @@ describe('Mock Drivers', () => {
     const jobId = await driver.sendJob(Buffer.alloc(2048));
     expect(jobId).toContain('mimaki-cjv150-');
     expect((await driver.getStatus()).state).toBe('busy');
+    await driver.cancelJob(jobId);
   });
 
   it('HP Latex driver simulates warm-up on connect', async () => {

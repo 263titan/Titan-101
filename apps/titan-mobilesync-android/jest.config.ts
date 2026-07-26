@@ -1,9 +1,9 @@
 import type { Config } from 'jest';
 const config: Config = {
   displayName: 'titan-mobilesync-android',
-  preset: 'ts-jest',
+  preset: '../../jest.preset.cjs',
   testEnvironment: 'node',
+  moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
   testMatch: ['**/+(*.)+(spec|test).+(ts|tsx|js)'],
-  transform: { '^.+\\.tsx?$': 'ts-jest' },
 };
 export default config;

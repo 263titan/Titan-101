@@ -1,6 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "../../dist/apps/titan-webportal" },
+  "compilerOptions": { "rootDir": "src", "outDir": "../../dist/apps/titan-webportal" },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

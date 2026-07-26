@@ -11,14 +11,18 @@ export * from './schema/devices.js';
 
 export const schema = { ...usersSchema, ...jobsSchema, ...devicesSchema };
 export type TitanSchema = typeof schema;
-export type LocalDb = ReturnType<typeof createLocalDb>;
+type DrizzleLocalDb = ReturnType<typeof drizzle<typeof schema>>;
+export type LocalDb = DrizzleLocalDb & { close(): void };
 
-export function createLocalDb(dbPath: string) {
+export function createLocalDb(dbPath: string): LocalDb {
   const sqlite = new Database(dbPath);
   sqlite.pragma('journal_mode = WAL');
   sqlite.pragma('foreign_keys = ON');
   sqlite.pragma('synchronous = NORMAL');
-  return drizzle(sqlite, { schema });
+  const database = drizzle(sqlite, { schema });
+  return Object.assign(database, {
+    close: () => sqlite.close(),
+  }) as LocalDb;
 }
 
 export function applyMigrations(sqlite: Database.Database): void {

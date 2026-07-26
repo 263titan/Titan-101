@@ -57,10 +57,10 @@ export function MyComponent() {
 pnpm nx storybook libs-ui
 
 # Build the library
-pnpm nx build libs-ui
+pnpm run build
 
 # Run unit tests
-pnpm nx test libs-ui
+pnpm run test -- --testPathPatterns=libs\ui
 ```
 
 ## Theming

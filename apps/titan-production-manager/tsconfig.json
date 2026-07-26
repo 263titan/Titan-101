@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "../../dist/apps/titan-production-manager" },
+  "compilerOptions": { "rootDir": "src", "outDir": "../../dist/apps/titan-production-manager" },
   "include": ["src/**/*.ts"], "exclude": ["node_modules", "dist"]
 }

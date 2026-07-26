@@ -114,7 +114,7 @@ export class DaemonIpcServer {
         const { name } = payload as { name: string };
         const svc = this.registry.get(name);
         if (svc) svc.lastHeartbeat = now();
-        return { reqId, success: true };
+        return { reqId, success: true, data: { heartbeat: true } };
       }
 
       case 'deregister-service': {
@@ -160,7 +160,11 @@ export class DaemonIpcServer {
 // ── IPC Client (used by apps to talk to daemon) ───────────────────────────────
 export class DaemonIpcClient {
   private socket: net.Socket | null = null;
-  private readonly pending = new Map<string, (res: IpcResponse) => void>();
+  private readonly pending = new Map<string, {
+    resolve: (value: unknown) => void;
+    reject: (reason?: unknown) => void;
+    timeout: ReturnType<typeof setTimeout>;
+  }>();
   private buffer = '';
 
   async connect(): Promise<void> {
@@ -176,8 +180,12 @@ export class DaemonIpcClient {
           if (!raw.trim()) continue;
           try {
             const res = JSON.parse(raw) as IpcResponse;
-            this.pending.get(res.reqId)?.(res);
+            const pending = this.pending.get(res.reqId);
+            if (!pending) continue;
             this.pending.delete(res.reqId);
+            clearTimeout(pending.timeout);
+            if (res.success) pending.resolve(res.data);
+            else pending.reject(new Error(res.error ?? 'IPC error'));
           } catch { /* ignore */ }
         }
       });
@@ -187,17 +195,17 @@ export class DaemonIpcClient {
   send<T>(type: string, payload: unknown = {}): Promise<T> {
     return new Promise((resolve, reject) => {
       const reqId = Math.random().toString(36).slice(2);
-      this.pending.set(reqId, (res) => {
-        if (res.success) resolve(res.data as T);
-        else reject(new Error(res.error ?? 'IPC error'));
-      });
-      this.socket?.write(JSON.stringify({ type, payload, reqId } satisfies IpcMessage) + '\n');
-      setTimeout(() => {
-        if (this.pending.has(reqId)) {
-          this.pending.delete(reqId);
+      const timeout = setTimeout(() => {
+        if (this.pending.delete(reqId)) {
           reject(new Error(`IPC timeout for '${type}'`));
         }
       }, 5_000);
+      this.pending.set(reqId, {
+        resolve: (value) => resolve(value as T),
+        reject,
+        timeout,
+      });
+      this.socket?.write(JSON.stringify({ type, payload, reqId } satisfies IpcMessage) + '\n');
     });
   }
 
@@ -207,6 +215,11 @@ export class DaemonIpcClient {
   }
 
   disconnect(): void {
+    for (const pending of this.pending.values()) {
+      clearTimeout(pending.timeout);
+      pending.reject(new Error('IPC client disconnected'));
+    }
+    this.pending.clear();
     this.socket?.destroy();
     this.socket = null;
   }

@@ -28,8 +28,8 @@ Production Intelligence aggregates telemetry from all Titan services to deliver 
 ## Development
 
 ```bash
-pnpm nx serve production-intel
-pnpm nx test production-intel
+See this package.json for supported local commands.
+pnpm run test -- --testPathPatterns=services\production-intel
 
 # Train or retrain ML models (requires Python environment)
 cd src/ml && pip install -r requirements.txt

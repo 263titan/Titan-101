@@ -5,6 +5,7 @@
 import express from 'express';
 import cors from 'cors';
 import crypto from 'crypto';
+import type { Server } from 'node:http';
 import { createLogger, TITAN_VERSION, UPDATE_CHANNELS } from '@titan/common';
 import type { UpdateChannel } from '@titan/common';
 
@@ -568,27 +569,27 @@ app.get('/api/v1/stats', (_req, res) => {
 export { app };
 
 // ── Start ────────────────────────────────────────────────────────────────────
-const server = app.listen(PORT, () => {
-  log.info('Update Server listening', { port: PORT });
-});
-
-const shutdown = () => {
-  log.info('Shutting down Update Server');
-  server.close(() => {
-    log.info('Update Server stopped');
-    process.exit(0);
+export function startServer(port = PORT): Server {
+  const server = app.listen(port, () => {
+    log.info('Update Server listening', { port });
   });
-  setTimeout(() => process.exit(1), 5_000);
-};
 
-process.on('uncaughtException', (err) => {
-  console.error('[FATAL] Uncaught exception in updater:', err);
-  process.exit(1);
-});
-process.on('unhandledRejection', (reason) => {
-  console.error('[FATAL] Unhandled rejection in updater:', reason);
-  process.exit(1);
-});
+  let stopping = false;
+  const shutdown = () => {
+    if (stopping) return;
+    stopping = true;
+    log.info('Shutting down Update Server');
+    server.close((error) => {
+      if (error) {
+        log.error('Update Server shutdown failed', error);
+        process.exitCode = 1;
+        return;
+      }
+      log.info('Update Server stopped');
+    });
+  };
 
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
+  return server;
+}

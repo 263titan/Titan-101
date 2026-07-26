@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Refreshed repository documentation to use package-manifest commands and distinguish verified software tests from E2E and hardware-lab workflows.
+- Added `docs/development-status.md` to record current dependency, TypeScript, and Nx compatibility constraints.
+
+### Fixed
+
+- Updated test documentation to reflect the configured 19-suite / 324-test software Jest run and protected hardware-test gate.
+
 All notable changes to Titan Production Suite are documented here.
 
 This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).

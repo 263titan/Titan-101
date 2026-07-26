@@ -27,10 +27,10 @@ All devices are connected to a dedicated test workstation running TitanDaemon an
 
 ```bash
 # Must be run on the hardware test bench
-TITAN_LAB=true pnpm nx run tests-hardware:test
+$env:TITAN_LAB = 'true'; pnpm run test:hardware
 
 # Run for a specific device
-TITAN_LAB=true pnpm nx run tests-hardware:test -- --device=roland-gs24
+$env:TITAN_LAB = 'true'; pnpm --filter tests-hardware test -- --device=roland-gs24
 ```
 
 ## Adding a New Device Test

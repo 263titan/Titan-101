@@ -17,6 +17,6 @@ Appearance Authority validates all ICC profiles, device appearance settings, and
 ## Development
 
 ```bash
-pnpm nx build appearance-authority
-pnpm nx test appearance-authority
+pnpm run build
+pnpm run test -- --testPathPatterns=authorities\appearance-authority
 ```

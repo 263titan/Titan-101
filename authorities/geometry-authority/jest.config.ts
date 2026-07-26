@@ -1,11 +1,11 @@
 import type { Config } from 'jest';
 const config: Config = {
   displayName: 'geometry-authority',
-  preset: 'ts-jest',
+  preset: '../../jest.preset.cjs',
   testEnvironment: 'node',
   testMatch: ['**/+(*.)+(spec|test).+(ts|tsx|js)'],
-  transform: { '^.+\\.tsx?$': 'ts-jest' },
   moduleNameMapper: {
+    '^(\\.{1,2}/.*)\\.js$': '$1',
     '^@titan/(.*)$': '<rootDir>/../../libs/$1/src',
   },
 };

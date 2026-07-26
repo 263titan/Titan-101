@@ -45,9 +45,9 @@ titan-cloudsync/
 ## Development
 
 ```bash
-pnpm nx serve titan-cloudsync
-pnpm nx build titan-cloudsync
-pnpm nx test titan-cloudsync
+pnpm --filter @titan/titan-cloudsync start
+pnpm --filter @titan/titan-cloudsync build
+pnpm --filter @titan/titan-cloudsync test
 
 # Start with local PostgreSQL via Docker
 docker compose -f ../../scripts/dev/docker-compose.dev.yml up -d

@@ -1,9 +1,12 @@
 import type { Config } from 'jest';
 const config: Config = {
   displayName: '@titan/common',
-  preset: 'ts-jest',
+  preset: '../../jest.preset.cjs',
   testEnvironment: 'node',
-  moduleNameMapper: { '^@titan/common(.*)$': '<rootDir>/src$1' },
+  moduleNameMapper: {
+    '^(\\.{1,2}/.*)\\.js$': '$1',
+    '^@titan/common(.*)$': '<rootDir>/src$1',
+  },
   coverageDirectory: '../../coverage/libs/common',
 };
 export default config;

@@ -1,105 +1,71 @@
-# Testing Strategy
+# Testing Guide
 
-## Overview
+Titan has separate software, integration, hardware, end-to-end, and Rust validation paths. Choose the narrowest path that exercises the change, then run the complete software suite before merging.
 
-Titan follows a layered test pyramid: many unit tests, fewer integration tests, fewer still E2E tests. All layers run in CI on every relevant change.
-
-## Test Layers
-
-### 1. Unit Tests
-
-**Tools:** Jest (TypeScript/React), Vitest (Node services), cargo test + proptest (Rust), Catch2 (C++)
-
-**Scope:** Individual functions, classes, React components, and engine algorithms.
-
-**Requirements:**
-- Minimum 80% line coverage per package
-- All public API surface covered
-- Property-based tests for all geometric and color algorithms (Rust)
-- React components tested with React Testing Library (behaviour, not implementation)
-
-**Location:** `src/__tests__/` within each package.
+## Software Jest suite
 
 ```bash
-# Run unit tests for all affected packages
-pnpm nx affected --target=test
+# All configured software projects, including tests/integration
+pnpm run test
 
-# Run with coverage
-pnpm nx run-many --target=test --all -- --coverage
+# A named Jest project or test path
+pnpm run test -- --selectProjects updater
+pnpm run test -- --testPathPatterns=devicesync
 ```
 
-### 2. Integration Tests
+The root Jest configuration intentionally excludes `tests/hardware`. A verified clean run executes 19 suites / 324 tests. Do not use `--forceExit`: every timer, socket, server, database, and child process must be cleaned up by the test.
 
-**Tools:** Jest + testcontainers, grpc-mock
-
-**Scope:** Cross-service interactions, database operations, gRPC APIs, file processing pipelines.
-
-**Examples:**
-- Submit a job to TitanFlow and verify DeviceSync receives the correct RPC call
-- Import a PDF through Import Authority and verify the correct validation result
-- Run a color transform through TitanColor and verify Delta-E accuracy
-
-**Location:** `tests/integration/`
+## Integration tests
 
 ```bash
-# Requires Docker for testcontainers
-pnpm nx run tests-integration:test
+pnpm run test:integration
 ```
 
-### 3. End-to-End Tests
+The current integration suite is an in-process Jest smoke suite. It covers local database lifecycle, certificate crypto, SyncTrace storage, and TitanDaemon IPC. It does not depend on Docker or testcontainers.
 
-**Tools:** Cypress (Electron/web), Appium (mobile)
+## Hardware-lab tests
 
-**Scope:** Full user workflows from UI interaction to final output.
+Hardware tests are safeguarded by `TITAN_LAB`. They must run only on the approved lab host with the intended devices connected.
 
-**Critical workflows covered:**
-- Login → Launch PlotSync → Import SVG → Cut job → Verify HPGL output
-- Drop PDF into PrintSync hot folder → RIP → Verify raster output
-- Submit job via CloudSync API → Verify Production Manager status update
+```powershell
+$env:TITAN_LAB = 'true'
+pnpm run test:hardware
+```
 
-**Location:** `tests/e2e/`
+For macOS/Linux use `TITAN_LAB=true pnpm run test:hardware`. Never set this flag in general-purpose CI or on a developer workstation without the lab isolation controls.
+
+## End-to-end tests
+
+E2E tooling is under `tests/e2e` and uses Cypress. It requires a provisioned app stack, matching service configuration, and any expected test data or device simulators.
 
 ```bash
-pnpm nx run tests-e2e:cypress
-pnpm nx run tests-e2e:appium
+pnpm --filter tests-e2e exec cypress open --project tests/e2e
+pnpm --filter tests-e2e exec cypress run --project tests/e2e
 ```
 
-### 4. Hardware-in-the-Loop Tests
+## Rust engines
 
-**Scope:** Real device communication via DeviceSync with certified hardware in the test lab.
+```bash
+cargo test --workspace
+cargo fmt --check
+cargo clippy --workspace -- -D warnings
+```
 
-**Location:** `tests/hardware/`
+Run these from the directory containing the applicable Cargo workspace if a package has its own workspace boundary.
 
-These tests run weekly on the hardware test bench, not on every CI push. Required before any DeviceSync or driver release.
+## Quality checks
 
-### 5. Performance Tests
+```bash
+pnpm run lint
+pnpm run typecheck
+```
 
-**Tools:** k6 (service load), custom Rust benchmarks (engine performance)
+`typecheck` is intentionally strict and currently reports existing diagnostics in application code, chiefly PrintSync. Treat any new diagnostics as regressions; do not weaken the compiler settings to make the command pass. See [Development status](../development-status.md).
 
-**Key benchmarks:**
-- TitanRIPpen: Rasterize a complex A1 PDF in < 30 seconds (8-core)
-- TitanGeometry: Boolean union of 10,000 paths in < 100ms
-- TitanFlow: Handle 500 concurrent job submissions without queue backup
+## Test-writing rules
 
-**Location:** `tests/integration/perf/`
-
-## Test Data
-
-Test fixtures live in `tests/fixtures/`:
-- Sample PDFs (simple, complex, PDF/X-4, corrupted)
-- SVG and EPS files (clean and malformed)
-- ICC profiles (sRGB, CMYK, custom)
-- Font files (OTF, TTF, with varying embedding permissions)
-
-## Coverage Reporting
-
-Coverage is collected per package and aggregated in CI. PRs that reduce coverage below the 80% threshold will fail the quality gate.
-
-## Shared Test Mock
-
-A shared mock for `@titan/common` is available at `libs/common/__mocks__/@titan/common.ts`. Import it in test files that depend on common utilities to avoid duplicating mock setup.
-
-## Current Test Counts
-
-- **Rust tests:** 340 (across 9 engines)
-- **TypeScript tests:** 231 (unit + integration)
+- Keep unit tests beside the code they exercise as `*.test.ts` or `*.test.tsx`.
+- Use the shared `@titan/common` mock when a service test requires it.
+- Bind HTTP test servers to an ephemeral port and close them in `afterAll`.
+- Close SQLite clients and IPC connections in teardown.
+- Keep hardware, cloud credentials, signing keys, and real customer files out of software test runs.

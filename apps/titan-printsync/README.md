@@ -52,9 +52,9 @@ titan-printsync/
 ## Development
 
 ```bash
-pnpm nx serve titan-printsync
-pnpm nx build titan-printsync
-pnpm nx test titan-printsync
+pnpm --filter @titan/titan-printsync dev
+pnpm --filter @titan/titan-printsync build
+pnpm run test -- --testPathPatterns=apps\titan-printsync
 ```
 
 ## Dependencies

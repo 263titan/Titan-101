@@ -6,8 +6,8 @@ This directory contains cross-package tests that span multiple services and requ
 
 ```
 tests/
-├── e2e/          # End-to-end workflow tests (Cypress + Appium)
-├── integration/  # Cross-service integration tests (testcontainers)
+├── e2e/          # End-to-end workflow tooling (Cypress)
+├── integration/  # Cross-service Jest smoke tests
 └── hardware/     # Hardware-in-the-loop tests (physical device lab)
 ```
 
@@ -16,14 +16,17 @@ For unit tests, see each package's own `src/__tests__/` directory.
 ## Running Tests
 
 ```bash
-# Integration tests (requires Docker)
-pnpm nx run tests-integration:test
+# Complete software Jest suite (includes integration)
+pnpm run test
 
-# E2E tests (requires running app stack)
-pnpm nx run tests-e2e:cypress
+# Integration project only
+pnpm run test:integration
 
-# Hardware tests (lab environment only)
-pnpm nx run tests-hardware:test
+# E2E tests (requires a provisioned app stack)
+pnpm --filter tests-e2e exec cypress run --project tests/e2e
+
+# Hardware tests (dedicated lab only)
+$env:TITAN_LAB = 'true'; pnpm run test:hardware
 ```
 
 See [`docs/guides/testing.md`](../docs/guides/testing.md) for the full testing strategy.

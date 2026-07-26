@@ -28,13 +28,14 @@ All contributors are expected to treat each other with respect. Harassment, pers
 
 See the [Getting Started](README.md#getting-started) section of the root README for prerequisites and setup instructions.
 
-Before your first commit, install the Git hooks:
+Before your first commit, install workspace dependencies:
 
 ```bash
-pnpm prepare
+corepack enable
+pnpm install --frozen-lockfile
 ```
 
-This installs Husky hooks that run lint and type-check on every commit.
+Husky is configured in the repository, but contributors should run the documented checks explicitly. The strict typecheck currently reports known pre-existing diagnostics; do not hide new errors inside that backlog.
 
 ---
 
@@ -174,11 +175,14 @@ All PRs must maintain or improve test coverage. See [`docs/guides/testing.md`](d
 Run tests locally before pushing:
 
 ```bash
-# Unit tests for affected packages only
-pnpm nx affected --target=test
+# Full software suite; excludes protected hardware-lab tests
+pnpm run test
 
-# Full test suite
-pnpm nx run-many --target=test --all
+# Cross-service integration suite
+pnpm run test:integration
+
+# Rust workspace
+cargo test --workspace
 ```
 
 ---

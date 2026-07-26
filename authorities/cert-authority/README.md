@@ -24,8 +24,8 @@ Cert Authority is Titan's internal public key infrastructure (PKI). It issues an
 ## Development
 
 ```bash
-pnpm nx build cert-authority
-pnpm nx test cert-authority
+pnpm run build
+pnpm run test -- --testPathPatterns=authorities\cert-authority
 ```
 
 > ⚠️ **Production keys are never stored in this repository.** Development uses self-signed test certificates only.

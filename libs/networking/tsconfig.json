@@ -1,8 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "../../dist/libs/networking",
-    "baseUrl": "."
+    "rootDir": "src",
+    "outDir": "../../dist/libs/networking"
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"]

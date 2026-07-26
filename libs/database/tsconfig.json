@@ -1,8 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "../../dist/libs/database",
-    "baseUrl": "."
+    "rootDir": "src",
+    "outDir": "../../dist/libs/database"
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"]

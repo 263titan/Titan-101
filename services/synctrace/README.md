@@ -30,6 +30,6 @@ SyncTrace is Titan's centralized observability service. Every app and service in
 ## Development
 
 ```bash
-pnpm nx serve synctrace
-pnpm nx test synctrace
+pnpm --filter @titan/synctrace dev
+pnpm --filter @titan/synctrace test
 ```

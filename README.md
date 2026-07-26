@@ -1,213 +1,105 @@
 # Titan Production Suite
 
-> The next-generation, all-in-one production platform for large-format print, cut, and design workflows.
+Titan is a pnpm workspace for large-format print, cutting, color, production, and device-management software. The repository contains Electron and React applications, Node.js services, TypeScript libraries, Rust/C++ engines, SDKs, protocol definitions, and integration tests.
 
-Titan unifies print RIP, cutting, nesting, color management, and production scheduling into a single architecture. Production-critical code paths live in Rust; the desktop UI is Electron + React + TypeScript; services communicate over gRPC.
+> **Repository status:** the source tree and workspace manifests are the authoritative description of Titan. The software Jest suite currently passes 19 suites / 324 tests. Hardware tests are deliberately opt-in. Strict TypeScript validation still reports known application-level diagnostics, primarily in PrintSync; see [Development status](docs/development-status.md).
 
----
+## What is in this repository
 
-## Architecture
+| Area | Contents |
+|---|---|
+| `apps/` | Electron, React Native, and Node.js product applications such as PrintSync, PlotSync, Launcher, CloudSync, and MobileSync |
+| `services/` | TypeScript services for device sync, workflows, update delivery, telemetry, color, production intelligence, and daemon IPC |
+| `authorities/` | Policy and validation authorities for appearance, certificates, drivers, fonts, geometry, and imports |
+| `libs/` | Shared common, database, networking, framework, UI, and certification libraries |
+| `engines/` | Rust and C++ computational engines and engine bindings |
+| `sdk/` | JavaScript/TypeScript and C++ SDKs |
+| `proto/` | Protobuf contracts used by service integrations |
+| `tests/` | Integration, end-to-end, and hardware-lab tests |
+| `docs/` | Architecture decisions, API references, guides, and operational documentation |
 
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│  Applications (Electron + React)                                     │
-│  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌────────────┐ │
-│  │ printsync     │ │ launcher     │ │ plotsync     │ │ sign / cut │ │
-│  │ (RIP & canvas)│ │ (hub)        │ │ (design)     │ │ / engrave  │ │
-│  └──────┬───────┘ └──────────────┘ └──────────────┘ └────────────┘ │
-├─────────┼───────────────────────────────────────────────────────────┤
-│  N-API Bridge (titan-engine-bridge)                                 │
-├─────────┼───────────────────────────────────────────────────────────┤
-│  Engines (Rust 2024)                                               │
-│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐             │
-│  │ titangeom │ │ titanbool│ │ titanoff │ │ titancolor│             │
-│  │ eometry   │ │ ean      │ │ set      │ │          │             │
-│  └──────────┘ └──────────┘ └──────────┘ └──────────┘             │
-│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐             │
-│  │ truepath │ │ plotvisio│ │ nest-eng │ │ titan-rip │             │
-│  │ -engine  │ │ n-engine │ │ ine      │ │           │             │
-│  └──────────┘ └──────────┘ └──────────┘ └──────────┘             │
-├─────────────────────────────────────────────────────────────────────┤
-│  Microservices (gRPC)                                               │
-│  titandaemon · colorvision · devicesync · plotvision · titanflow   │
-│  production-intel · synctrace · fontsrv · truepath · cert-authority│
-├─────────────────────────────────────────────────────────────────────┤
-│  Shared Libraries                                                   │
-│  networking · common · database · framework · ui · certification   │
-└─────────────────────────────────────────────────────────────────────┘
-```
+## Toolchain
 
-## Engine Reference
-
-| Crate | Tests | Purpose |
-|---|---|---|
-| **titangeometry** | 200 | 2D polygon ops, Minkowski sum, convex hull, bin-packing |
-| **titanboolean** | 107 | Polygon clipping (Weiler-Atherton, Sutherland-Hodgman) |
-| **titanoffset** | 33 | Path offset, miter, butt, round joins |
-| **titancolor** | 7 | ICC v4 profile I/O, spectral LUTs, substrate tables |
-| **truepath-engine** | 12 | TSP path optimization, blade/deceleration compensation |
-| **plotvision-engine** | 104 | Registration detection, Hough transforms, calibration |
-| **nest-engine** | 32 | NFP nesting, BLF placement, grain direction |
-| **titan-rip** | 98 | Variable-dot halftone, interlacer, BYHX protocol, channel router |
-| **titan-engine-bridge** | — | N-API bindings exposing all engines to Node.js |
-| **titan-imagedecode** | — | Multi-format image decoding (TIFF, PNG, JPEG, PSD) |
-| **colorvision-server** | — | Spectrophotometer gRPC service |
-| **titanrippen** | — | PDF rasterization (C++) |
-
-**678 tests passing** across the workspace.
-
-## Titan PrintSync
-
-The flagship application — a production-grade large-format print RIP.
-
-### Print Technology Workspaces
-
-Each workspace provides tailored tools, layers, and canvas overlays:
-
-| Workspace | Color | Description |
-|---|---|---|
-| UV Flatbed | `#6C5CE7` | Bed overlays, spot varnish/gloss, white undercoat |
-| DTF | `#075E54` | Auto-mirror, white ink choke/spread, gang sheet packing |
-| Eco-Solvent | `#00B894` | Multi-panel banners, seam overlaps, grommet positioning |
-| Sublimation | `#E17055` | Profile color matching, auto-flip paper transfer |
-| Latex | `#0984E3` | High-heat curing overrides, double-sided alignment |
-| Aqueous | `#74B9FF` | Fine art dithering, precision paper roll cut-offs |
-| Hard Solvent | `#D63031` | Vehicle wraps, outdoor durability profiles |
-| DTG | `#A29BFE` | Platen bounds, garment masking, pretreat density |
-
-### Canvas System
-
-- **Infinite pan/zoom** with tile-based rendering (`InfinitePrintCanvas`)
-- **Dynamic ruler ticks** with `{1,2,5,10}×p` algorithm, meter labels at extreme zoom-out
-- **Artwork objects** with OBB hit-testing, 8-handle resize, drag, rotate, z-order
-- **Undo/redo** with 100-entry history stack
-- **Context menus** with viewport-clamped positioning
-- **Keyboard shortcuts**: `1` Select, `2` Pan, `Space` toggle, `Ctrl+D` duplicate, `Delete` remove, `Ctrl+Z/Y` undo/redo, `Ctrl+]`/`[` z-order, `Ctrl+R` rotate, `Shift+drag` constrained resize
-
-### RIP Pipeline
-
-```
-Artwork → GPU Viewport → 1D Linearization → 2-Bit Variable Halftoner
-  → Multi-Pass Interlacer → Channel Router → BYHX TCP Frame Encoder → Printhead
-```
-
-### UI Architecture
-
-- **Custom TitleBar** — 7 dropdown menus, window controls, workspace badge
-- **Hub Dashboard** — 5 tabs with left docker navigation
-- **3-column workspace shell** — Left toolbar, center canvas, right docker panels
-- **Right docker** — Tabbed panels (Properties, Layers, Color, RIP Inspector)
-- **Status bar** — Real-time pipeline and engine status
-
-## Monorepo Layout
-
-```
-TitanMonorepo/
-├── apps/                    # 22 Electron + Node.js applications
-│   ├── titan-printsync/     #   Primary RIP workstation
-│   ├── titan-launcher/      #   Hub / app launcher
-│   ├── titan-plotsync/      #   Design studio
-│   ├── titan-sign/          #   Sign production
-│   ├── titan-cut/           #   Cutter control
-│   └── ...                  #   17 more applications
-├── engines/                 # 13 Rust + C++ performance engines
-├── services/                # 11 gRPC microservices
-├── libs/                    # 6 shared TypeScript libraries
-├── proto/                   # Protobuf definitions
-├── scripts/                 # Build & deploy scripts
-├── tests/                   # Integration tests
-└── docs/                    # Architecture & API docs
-```
-
-## Quick Start
-
-### Prerequisites
+Use the versions pinned or resolved by the workspace, rather than copying version numbers from this page:
 
 ```bash
-# Rust 2024 edition
-rustup install stable
-
-# Node.js 20+
-corepack enable pnpm   # pnpm 10+
+corepack enable
+pnpm install --frozen-lockfile
 ```
 
-### Setup
+The workspace currently uses pnpm, TypeScript, Jest, ESLint, Electron/electron-vite, Rust, and Cargo. Check actual resolved direct dependencies with:
 
 ```bash
-git clone https://github.com/263titan/Titan-101.git
-cd Titan-101
-pnpm install
+pnpm outdated --recursive --format json
+pnpm peers check
 ```
 
-### Development
+`pnpm outdated` is clean after the dependency refresh. Some current packages declare peer ranges that have not yet caught up with TypeScript 7, Vite 8, and Storybook 10; these are upstream metadata constraints, not a reason to downgrade the workspace. Details are recorded in [Development status](docs/development-status.md).
+
+## Common commands
+
+Run commands from the repository root.
 
 ```bash
-# Start PrintSync (RIP workstation)
-pnpm nx serve titan-printsync
-
-# Start the hub / launcher
-pnpm nx serve titan-launcher
-```
-
-### Build
-
-```bash
-# Build all apps
+# Build every workspace package that declares a build script
 pnpm run build
 
-# Build all Rust engines
-cargo build --workspace --manifest-path engines/Cargo.toml
+# Run the complete software Jest suite (hardware tests excluded)
+pnpm run test
 
-# Build everything
-pnpm run build && cargo build --workspace --manifest-path engines/Cargo.toml
-```
-
-### Test
-
-```bash
-# Rust engine tests (678 tests)
-cargo test --workspace --manifest-path engines/Cargo.toml
-
-# Nx-affected app tests
-pnpm run test:affected
-
-# Integration tests
+# Run the cross-service integration suite only
 pnpm run test:integration
+
+# Run hardware tests on a configured lab machine only
+$env:TITAN_LAB = 'true'; pnpm run test:hardware
+
+# Lint the repository
+pnpm run lint
+
+# Run strict project TypeScript validation
+pnpm run typecheck
+
+# Test Rust workspace members
+cargo test --workspace
 ```
 
-### Other Commands
+On macOS/Linux, set the hardware flag as `TITAN_LAB=true pnpm run test:hardware`.
+
+### Run one workspace package
+
+Use its manifest name and an available package script:
 
 ```bash
-pnpm run lint              # Lint all apps
-pnpm run typecheck         # Type-check all apps
-pnpm run graph             # View Nx dependency graph
-pnpm run build:affected    # Build only changed packages
+pnpm --filter @titan/titan-printsync dev
+pnpm --filter @titan/launcher dev
+pnpm --filter @titan/updater start
+pnpm --filter @titan/titan-cloudsync test
 ```
 
-## Technology Stack
+Not every workspace package has a `start`, `build`, or `test` script. Inspect its local `package.json` before invoking a package-specific command.
 
-| Layer | Technology |
-|---|---|
-| Desktop UI | Electron 43, React 19, TypeScript 7 |
-| Styling | Tailwind CSS, custom dark theme |
-| Build | electron-vite, Nx 23, pnpm 10 |
-| Engines | Rust 2024 edition (12 crates) + C++ |
-| N-API | napi-rs v3 (Node ↔ Rust bridge) |
-| Services | Node.js, gRPC, TypeScript |
-| Protobuf | ts-proto code generation |
-| CI/CD | GitHub Actions |
-| Pre-commit | Husky, Prettier |
+## Testing boundaries
+
+- `pnpm run test` runs the configured software Jest projects, including `tests/integration`.
+- `pnpm run test:hardware` is blocked unless `TITAN_LAB=true` is set. It must only run against the dedicated hardware lab.
+- E2E tooling is located in `tests/e2e`; it requires a provisioned app stack and any required local binaries.
+- Rust engines are validated separately with Cargo.
+
+See [Testing guide](docs/guides/testing.md) for the exact commands and limitations.
+
+## Documentation
+
+- [Architecture](docs/architecture/README.md)
+- [API and SDK references](docs/api/README.md)
+- [Contributor guide](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [Development status and known constraints](docs/development-status.md)
+- [Architecture decisions](docs/adr/)
 
 ## Contributing
 
-```bash
-# Pre-commit checks (auto-run via Husky)
-pnpm run lint:affected
-pnpm run typecheck:affected
-```
-
-All new code must pass linting, type-checking, and Rust clippy before committing.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes. In particular, do not document an unverified command or feature as available: package manifests, project configuration, and source code take precedence.
 
 ## License
 
-See [`LICENSE`](LICENSE) for details.
+No license file is currently present at the repository root. Confirm licensing terms with the repository owner before distributing Titan or its SDKs.

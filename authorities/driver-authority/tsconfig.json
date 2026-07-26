@@ -1,8 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "../../dist/authorities/driver-authority",
-    "baseUrl": "."
+    "rootDir": "src",
+    "outDir": "../../dist/authorities/driver-authority"
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"]

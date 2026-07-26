@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "../../dist/services/production-intel" },
+  "compilerOptions": { "rootDir": "src", "outDir": "../../dist/services/production-intel" },
   "include": ["src/**/*.ts"], "exclude": ["node_modules","dist"]
 }

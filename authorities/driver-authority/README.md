@@ -16,6 +16,6 @@ Driver Authority ensures that only cryptographically signed, Titan-verified devi
 ## Development
 
 ```bash
-pnpm nx build driver-authority
-pnpm nx test driver-authority
+pnpm run build
+pnpm run test -- --testPathPatterns=authorities\driver-authority
 ```

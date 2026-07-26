@@ -27,6 +27,6 @@ Titan Updater is the client-side component of Titan's auto-update system. It run
 ## Development
 
 ```bash
-pnpm nx build titan-updater
-pnpm nx test titan-updater
+pnpm --filter @titan/titan-updater build
+pnpm --filter @titan/titan-updater test
 ```

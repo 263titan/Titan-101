@@ -27,7 +27,7 @@ TruePath is the service wrapper around the `truepath-engine` (Rust). It receives
 ## Development
 
 ```bash
-pnpm nx build truepath
-pnpm nx serve truepath
-pnpm nx test truepath
+pnpm run build
+See this package.json for supported local commands.
+pnpm run test -- --testPathPatterns=services\truepath
 ```

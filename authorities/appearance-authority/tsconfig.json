@@ -1,8 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "../../dist/authorities/appearance-authority",
-    "baseUrl": "."
+    "rootDir": "src",
+    "outDir": "../../dist/authorities/appearance-authority"
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"]

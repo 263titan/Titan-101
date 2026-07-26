@@ -31,7 +31,7 @@ The iOS companion app connects to Titan CloudSync to give production operators r
 
 ```bash
 # iOS only (requires macOS + Xcode)
-pnpm nx serve titan-mobilesync-ios
+pnpm --filter @titan/titan-mobilesync-ios start
 
 # Run on simulator
 pnpm nx run titan-mobilesync-ios:run-ios --simulator="iPhone 15 Pro"

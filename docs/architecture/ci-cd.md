@@ -1,79 +1,50 @@
-# CI/CD Pipeline Architecture
+# CI/CD Architecture
 
-## Overview
+CI must execute the same supported commands a contributor can run locally. The repository does not currently support an Nx-affected execution path with TypeScript 7, so workflows should not claim affected-only Nx validation.
 
-Titan's CI/CD is designed for a large, multi-language monorepo. The core principle is **affected-only builds** — only projects touched by a change (or that depend on something that changed) are rebuilt and tested.
+## Baseline software pipeline
 
-## Pipeline Stages
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│  TRIGGER: Push to feature/*, fix/*, develop, main              │
-└──────────────────────┬──────────────────────────────────────────┘
-                       ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  1. INSTALL                                                      │
-│     pnpm install --frozen-lockfile                              │
-└──────────────────────┬──────────────────────────────────────────┘
-                       ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  2. DETECT AFFECTED                                              │
-│     pnpm nx affected:apps --base=origin/develop                 │
-│     pnpm nx affected:libs --base=origin/develop                 │
-└──────────────────────┬──────────────────────────────────────────┘
-                       ▼
-┌───────────────────────────────────────────────────────────────────────┐
-│  3. BUILD (parallel matrix)                                           │
-│     ┌─────────────────┐  ┌─────────────────┐  ┌────────────────────┐ │
-│     │ TypeScript apps │  │ Node.js 22.x   │  │ Rust/C++ engines   │ │
-│     │ (Electron build)│  │ services       │  │ (cargo/cmake build)│ │
-│     │                 │  │ (tsc + bundle)  │  │                    │ │
-│     └─────────────────┘  └─────────────────┘  └────────────────────┘ │
-└──────────────────────┬────────────────────────────────────────────────┘
-                       ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  4. UNIT TESTS (parallel)                                        │
-│     Jest (TS/React) │ Vitest (services) │ cargo test (Rust)    │
-│     Catch2 (C++)                                                 │
-└──────────────────────┬──────────────────────────────────────────┘
-                       ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  5. INTEGRATION TESTS                                            │
-│     tests/integration/ — testcontainers (PostgreSQL, Redis)     │
-└──────────────────────┬──────────────────────────────────────────┘
-                       ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  6. QUALITY GATES                                                │
-│     ESLint │ TypeScript strict │ clippy │ SAST │ Dependency CVE │
-└──────────────────────┬──────────────────────────────────────────┘
-                       ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  7. PACKAGE & SIGN (main / release/* only)                       │
-│     electron-builder (Win/Mac/Linux) │ Docker images            │
-│     Code signing (Authenticode / macOS notarization)            │
-└──────────────────────┬──────────────────────────────────────────┘
-                       ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  8. DEPLOY                                                       │
-│     Desktop: GitHub Releases + auto-update server               │
-│     Services: Docker → Kubernetes (cloud)                       │
-└─────────────────────────────────────────────────────────────────┘
+```text
+Install locked dependencies
+        ↓
+Lint source
+        ↓
+Run configured software Jest projects
+        ↓
+Run strict TypeScript validation and report diagnostics
+        ↓
+Run Rust formatting, tests, and clippy where native engines changed
+        ↓
+Build packages that expose a build script
+        ↓
+Package/sign only from an approved release environment
 ```
 
-## Branch Policies
+## Commands
 
-| Branch | Triggers | Required Checks |
-|---|---|---|
-| `feature/*`, `fix/*` | Push | Install, detect, build, unit tests |
-| `develop` | PR merge | All stages through integration tests |
-| `main` | PR merge from `release/*` | All stages including package + sign |
+```bash
+pnpm install --frozen-lockfile
+pnpm run lint
+pnpm run test
+pnpm run typecheck
+pnpm run build
+cargo test --workspace
+cargo fmt --check
+cargo clippy --workspace -- -D warnings
+```
 
-## GitHub Actions Workflows
+Use `pnpm run test:integration` for an explicitly separated integration job. Do not run `pnpm run test:hardware` in ordinary CI; the command is protected by `TITAN_LAB=true` and belongs only to the hardware-lab pipeline.
 
-See [`.github/workflows/`](../../.github/workflows/) for workflow YAML files.
+## Release-only work
 
-### Security Scanning
+Desktop packaging, signing, notarization, cloud deployment, and hardware certification require environment-specific credentials and infrastructure. They must be represented by explicit, reviewed workflow configuration before being described as automated release steps.
 
-A dedicated `security.yml` workflow runs on a daily schedule:
-- **CVE Scanning** — Automated dependency vulnerability scanning via `pnpm audit` and GitHub Dependabot alerts.
-- **CodeQL Analysis** — Static analysis (SAST) for TypeScript, JavaScript, Rust, and C++ code paths.
+## Supply-chain checks
+
+```bash
+pnpm install --frozen-lockfile
+pnpm outdated --recursive --format json
+pnpm audit
+```
+
+`pnpm outdated` should remain empty for direct dependencies. Peer-range warnings must be reviewed against upstream release metadata; see [Development status](../development-status.md).

@@ -23,6 +23,6 @@ Import Authority is the security gateway for every file that enters Titan. Befor
 ## Development
 
 ```bash
-pnpm nx build import-authority
-pnpm nx test import-authority
+pnpm run build
+pnpm run test -- --testPathPatterns=authorities\import-authority
 ```

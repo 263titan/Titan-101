@@ -24,7 +24,7 @@ Same feature set as the iOS app — see [`titan-mobilesync-ios`](../titan-mobile
 
 ```bash
 # Android (requires Android Studio + emulator or device)
-pnpm nx serve titan-mobilesync-android
+pnpm --filter @titan/titan-mobilesync-android start
 
 # Run on emulator
 pnpm nx run titan-mobilesync-android:run-android

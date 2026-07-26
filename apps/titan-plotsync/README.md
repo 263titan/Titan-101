@@ -51,9 +51,9 @@ titan-plotsync/
 ## Development
 
 ```bash
-pnpm nx serve titan-plotsync
-pnpm nx build titan-plotsync
-pnpm nx test titan-plotsync
+pnpm --filter @titan/titan-plotsync dev
+pnpm --filter @titan/titan-plotsync build
+pnpm run test -- --testPathPatterns=apps\titan-plotsync
 ```
 
 ## Dependencies

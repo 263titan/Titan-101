@@ -17,6 +17,6 @@ Font Authority validates that fonts used in incoming jobs are properly licensed 
 ## Development
 
 ```bash
-pnpm nx build font-authority
-pnpm nx test font-authority
+pnpm run build
+pnpm run test -- --testPathPatterns=authorities\font-authority
 ```

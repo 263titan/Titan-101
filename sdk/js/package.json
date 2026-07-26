@@ -5,12 +5,22 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "type": "module",
-  "files": ["dist", "README.md"],
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit"
   },
-  "keywords": ["print", "cut", "production", "icc", "color", "compliance"],
+  "keywords": [
+    "print",
+    "cut",
+    "production",
+    "icc",
+    "color",
+    "compliance"
+  ],
   "private": true,
   "devDependencies": {
     "typescript": "^7.0.2"

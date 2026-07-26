@@ -151,6 +151,7 @@ describe('Phase 1 — libs/database', () => {
   });
 
   afterAll(() => {
+    db.close();
     fs.rmSync(testDir, { recursive: true, force: true });
   });
 
