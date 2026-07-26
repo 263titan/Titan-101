@@ -20,6 +20,10 @@ export interface ProductionJobMetadata {
   inkCoverageEstimate?: number[];
   hexCoverage?: string[];
   status?: 'queued' | 'ripping' | 'printing' | 'complete' | 'error';
+  inkMl?: number;
+  substrate?: string;
+  copies?: number;
+  addedAt?: number;
 }
 
 export interface DeviceState {

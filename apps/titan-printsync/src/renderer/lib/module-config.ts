@@ -53,6 +53,30 @@ export interface ModuleConfig {
 }
 
 export const MODULE_CONFIGS: Record<WorkspaceId, ModuleConfig> = {
+  rip: {
+    id: 'rip',
+    name: 'RIP',
+    overlays: [
+      { type: 'bed', widthMm: 1200, heightMm: 900, label: 'Media (1200×900mm)', color: '#6C5CE7' },
+    ],
+    layers: [
+      { id: 'color', name: 'Color (CMYK)', color: '#00B894', defaultOn: true, description: 'CMYK color channels' },
+    ],
+    tools: [
+      { id: 'resolution', label: 'Resolution', type: 'select', description: 'Print resolution', defaultValue: '1440', options: [
+        { value: '720', label: '720 DPI' },
+        { value: '1440', label: '1440 DPI' },
+      ]},
+    ],
+    leftTools: [
+      { id: 'select', label: 'Selection & Transform', icon: 'select' },
+      { id: 'pan', label: 'Pan Canvas', icon: 'pan' },
+    ],
+    rightTabs: [
+      { id: 'layers', label: 'Layers', description: 'Layer stack & visibility', icon: 'layers' },
+      { id: 'properties', label: 'Properties', description: 'Substrate & job properties', icon: 'properties' },
+    ],
+  },
   'uv-flatbed': {
     id: 'uv-flatbed',
     name: 'UV Flatbed',

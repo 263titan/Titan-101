@@ -33,13 +33,13 @@ export function SpectralGamutView() {
         try {
           const result = await api.colorvision.estimateSpectral(
             null,
-            new Uint8Array([c, m, y, k, 0, 0, 0]),
+            Array.from(new Uint8Array([c, m, y, k, 0, 0, 0])),
             'coated_white',
           );
           if (result.spectralReflectance?.length > 0) {
             const lab = await api.colorvision.spectralToLab(result.spectralReflectance);
-            if (lab) {
-              points.push({ a: lab.a, b: lab.b, L: lab.l });
+            if (lab?.lab) {
+              points.push({ a: lab.lab.a, b: lab.lab.b, L: lab.lab.l });
             }
           }
         } catch { /* skip failed samples */ }

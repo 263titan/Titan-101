@@ -44,13 +44,14 @@ router.post('/api/v1/webhooks', (req: Request, res: Response) => {
 });
 
 router.delete('/api/v1/webhooks/:id', (req: Request, res: Response) => {
-  if (!webhooks.has(req.params['id'])) {
-    res.status(404).json({ code: 'NOT_FOUND', message: `Webhook '${req.params['id']}' not found` });
+  const id = req.params['id'] as string;
+  if (!webhooks.has(id)) {
+    res.status(404).json({ code: 'NOT_FOUND', message: `Webhook '${id}' not found` });
     return;
   }
 
-  webhooks.delete(req.params['id']);
-  log.info('Webhook unregistered', { webhookId: req.params['id'] });
+  webhooks.delete(id);
+  log.info('Webhook unregistered', { webhookId: id });
   res.status(204).end();
 });
 

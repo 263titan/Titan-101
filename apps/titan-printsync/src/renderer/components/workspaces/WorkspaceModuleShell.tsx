@@ -31,6 +31,8 @@ export function WorkspaceModuleShell({ config, onBack, children }: Props) {
   const setToolValue = (id: string, val: number | boolean | string) => setToolValues((prev) => ({ ...prev, [id]: val }));
   const activeOverlay = config.overlays[overlayIndex] ?? config.overlays[0];
 
+  if (!activeOverlay) return null;
+
   return (
     <div className="ps-workspace-layout">
       {/* 1. Workspace Left Toolbar (48px) */}
@@ -113,7 +115,7 @@ export function WorkspaceModuleShell({ config, onBack, children }: Props) {
                 <div className="ps-right-section">
                   <div className="ps-right-section-title">Layer Stack</div>
                   {config.layers.map((layer) => (
-                    <LayerRow key={layer.id} layer={layer} active={layerStates[layer.id]} onToggle={() => toggleLayer(layer.id)} />
+                    <LayerRow key={layer.id} layer={layer} active={layerStates[layer.id] ?? false} onToggle={() => toggleLayer(layer.id)} />
                   ))}
                 </div>
               )}
@@ -203,7 +205,7 @@ function RightDockerAgenda({ module, activeTab, toolValues, onToolChange }: {
     <div className="ps-right-section">
       <div className="ps-right-section-title">{tab.description}</div>
       {relevantTools.map((tool) => (
-        <ToolRow key={tool.id} tool={tool} value={toolValues[tool.id]} onChange={(v) => onToolChange(tool.id, v)} />
+        <ToolRow key={tool.id} tool={tool} value={toolValues[tool.id] ?? ''} onChange={(v) => onToolChange(tool.id, v)} />
       ))}
     </div>
   );

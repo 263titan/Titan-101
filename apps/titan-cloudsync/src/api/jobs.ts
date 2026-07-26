@@ -37,7 +37,8 @@ router.get('/api/v1/jobs', (req: Request, res: Response) => {
 });
 
 router.get('/api/v1/jobs/:id', (req: Request, res: Response) => {
-  const job = jobs.get(req.params['id']);
+  const id = req.params['id'] as string;
+  const job = jobs.get(id);
   if (!job) {
     res.status(404).json({ code: 'NOT_FOUND', message: `Job '${req.params['id']}' not found` });
     return;
@@ -78,14 +79,15 @@ router.post('/api/v1/jobs', (req: AuthRequest, res: Response) => {
 });
 
 router.delete('/api/v1/jobs/:id', (req: Request, res: Response) => {
-  const job = jobs.get(req.params['id']);
+  const id = req.params['id'] as string;
+  const job = jobs.get(id);
   if (!job) {
-    res.status(404).json({ code: 'NOT_FOUND', message: `Job '${req.params['id']}' not found` });
+    res.status(404).json({ code: 'NOT_FOUND', message: `Job '${id}' not found` });
     return;
   }
 
-  jobs.delete(req.params['id']);
-  log.info('Job cancelled', { jobId: req.params['id'] });
+  jobs.delete(id);
+  log.info('Job cancelled', { jobId: id });
   res.status(204).end();
 });
 

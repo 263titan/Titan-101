@@ -150,8 +150,8 @@ export class TcpPrintServer extends EventEmitter {
 
     let buffer = Buffer.alloc(0);
 
-    socket.on('data', (chunk) => {
-      buffer = Buffer.from(Buffer.concat([buffer, chunk])) as Buffer<ArrayBuffer>;
+    socket.on('data', (chunk: Buffer) => {
+      buffer = Buffer.concat([buffer, chunk]) as Buffer<ArrayBuffer>;
       buffer = this.processBuffer(socket, buffer, remoteAddr) as typeof buffer;
     });
 

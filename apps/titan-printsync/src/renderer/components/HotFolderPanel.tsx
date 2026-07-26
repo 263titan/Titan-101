@@ -19,20 +19,6 @@ interface DetectedFile {
   detectedAt: number;
 }
 
-declare global {
-  interface Window {
-    titanPrintsync?: {
-      hotfolder: {
-        add: (path: string, opts?: { substrateId?: string; autoRip?: boolean }) => Promise<{ success: boolean; message?: string }>;
-        remove: (path: string) => Promise<{ success: boolean }>;
-        list: () => Promise<{ folders: HotFolder[] }>;
-        onJobDetected: (cb: (data: DetectedFile) => void) => () => void;
-        onError: (cb: (data: { folderId: string; error: string }) => void) => () => void;
-      };
-    };
-  }
-}
-
 const formatBytes = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -49,7 +35,7 @@ export function HotFolderPanel() {
     const api = window.titanPrintsync?.hotfolder;
     if (!api) return;
     const result = await api.list();
-    setFolders(result.folders);
+    setFolders(result.folders as unknown as HotFolder[]);
   }, []);
 
   useEffect(() => { refreshFolders(); }, [refreshFolders]);

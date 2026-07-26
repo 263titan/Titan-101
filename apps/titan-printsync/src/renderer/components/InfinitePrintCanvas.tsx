@@ -186,7 +186,7 @@ export const InfinitePrintCanvas = forwardRef<HTMLCanvasElement, Props>(
             if (!result) { tileCache.loading.delete(key); return; }
             try {
               const bmp = await createImageBitmap(
-                new ImageData(new Uint8ClampedArray(result.rgba.buffer), result.width, result.height),
+                new ImageData(Uint8ClampedArray.from(result.rgba), result.width, result.height),
               );
               tileCache.set(key, bmp);
               tileCache.loading.delete(key);
@@ -237,7 +237,7 @@ export const InfinitePrintCanvas = forwardRef<HTMLCanvasElement, Props>(
       if (hasArtwork && filePath) {
         const range = getVisibleTileRange(w, h);
         if (range) {
-      const { imgTileCols, imgTileRows, minTileX, maxTileX, minTileY, maxTileY } = range;
+      const { imgTileCols, imgTileRows, minTileX, maxTileX, minTileY, maxTileY, ppm, imgLeftMm, imgTopMm } = range;
           const now = performance.now();
 
           ctx.save();

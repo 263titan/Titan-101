@@ -17,9 +17,10 @@ router.get('/api/v1/devices', (_req: Request, res: Response) => {
 });
 
 router.get('/api/v1/devices/:id/status', (req: Request, res: Response) => {
-  const device = devices.get(req.params['id']);
+  const id = req.params['id'] as string;
+  const device = devices.get(id);
   if (!device) {
-    res.status(404).json({ code: 'NOT_FOUND', message: `Device '${req.params['id']}' not found` });
+    res.status(404).json({ code: 'NOT_FOUND', message: `Device '${id}' not found` });
     return;
   }
   res.json(device.status);

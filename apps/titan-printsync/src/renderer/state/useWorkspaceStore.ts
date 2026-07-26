@@ -35,6 +35,10 @@ interface WorkspaceState {
   // Per-mode sessions
   sessions: Record<WorkspaceId, WorkspaceSession>;
 
+  // Convenience: active session shortcuts
+  activeJob: ProductionJobMetadata | null;
+  jobQueue: ProductionJobMetadata[];
+
   // Shared across modes
   panels: WorkspacePanel[];
   devices: DeviceState[];
@@ -82,6 +86,7 @@ const FALLBACK_SUBSTRATES: SubstrateProfile[] = [
 
 function emptySessions(): Record<WorkspaceId, WorkspaceSession> {
   return {
+    rip: createDefaultSession(),
     'uv-flatbed': createDefaultSession(),
     dtf: createDefaultSession(),
     'eco-solvent': createDefaultSession(),
@@ -95,8 +100,11 @@ function emptySessions(): Record<WorkspaceId, WorkspaceSession> {
 
 export const useWorkspaceStore = create<WorkspaceState>((set, _get) => ({
   initialized: false,
-  activeMode: 'rip',
+  activeMode: 'uv-flatbed',
   sessions: emptySessions(),
+
+  activeJob: null,
+  jobQueue: [],
 
   panels: DEFAULT_PANELS,
   devices: [],
@@ -106,7 +114,14 @@ export const useWorkspaceStore = create<WorkspaceState>((set, _get) => ({
   engineStatus: 'INITIALIZING',
 
   // ── Mode switching ─────────────────────────────────────────────────
-  setActiveMode: (mode) => set({ activeMode: mode }),
+  setActiveMode: (mode) => set((state) => {
+    const session = state.sessions[mode];
+    return {
+      activeMode: mode,
+      activeJob: session?.activeJob ?? null,
+      jobQueue: session?.jobQueue ?? [],
+    };
+  }),
 
   // ── Per-mode session mutators (auto-route to activeMode) ──────────
   setArtwork: (artwork) =>
@@ -118,28 +133,36 @@ export const useWorkspaceStore = create<WorkspaceState>((set, _get) => ({
     })),
 
   addJob: (job) =>
-    set((state) => ({
-      sessions: {
-        ...state.sessions,
-        [state.activeMode]: {
-          ...state.sessions[state.activeMode],
-          jobQueue: [...state.sessions[state.activeMode].jobQueue, job],
+    set((state) => {
+      const updated = [...state.sessions[state.activeMode].jobQueue, job];
+      return {
+        sessions: {
+          ...state.sessions,
+          [state.activeMode]: {
+            ...state.sessions[state.activeMode],
+            jobQueue: updated,
+          },
         },
-      },
-    })),
+        jobQueue: updated,
+      };
+    }),
 
   removeJob: (jobId) =>
     set((state) => {
       const session = state.sessions[state.activeMode];
+      const newQueue = session.jobQueue.filter((j) => j.jobId !== jobId);
+      const newActive = session.activeJob?.jobId === jobId ? null : session.activeJob;
       return {
         sessions: {
           ...state.sessions,
           [state.activeMode]: {
             ...session,
-            jobQueue: session.jobQueue.filter((j) => j.jobId !== jobId),
-            activeJob: session.activeJob?.jobId === jobId ? null : session.activeJob,
+            jobQueue: newQueue,
+            activeJob: newActive,
           },
         },
+        jobQueue: newQueue,
+        activeJob: newActive,
       };
     }),
 
@@ -149,6 +172,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, _get) => ({
         ...state.sessions,
         [state.activeMode]: { ...state.sessions[state.activeMode], activeJob: job },
       },
+      activeJob: job,
     })),
 
   setRightDockerCollapsed: (collapsed) =>
@@ -198,7 +222,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, _get) => ({
     try {
       const subResult = await window.titanPrintsync.intel.getSubstrates();
       if (subResult?.substrates && subResult.substrates.length > 0) {
-        substrates = subResult.substrates.map((s: { id: string; name?: string }) => ({
+        substrates = (subResult.substrates as Array<{ id: string; name?: string }>).map((s) => ({
           id: s.id,
           name: s.name ?? s.id,
           lutActive: false,
@@ -212,8 +236,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, _get) => ({
       initialized: true,
       devices,
       substrates,
-      selectedSubstrateId: substrates.length > 0 ? substrates[0].id : '',
+      selectedSubstrateId: substrates.length > 0 ? substrates[0]!.id : '',
       engineStatus: 'VULKAN_GPU_ACTIVE',
+      activeJob: null,
+      jobQueue: [],
     });
   },
 }));

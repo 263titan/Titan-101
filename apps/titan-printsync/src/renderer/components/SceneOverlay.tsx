@@ -129,13 +129,13 @@ export function SceneOverlay() {
         duplicateSelection();
       } else if (ctrl && e.key === ']') {
         e.preventDefault();
-        if (selection.length > 0) bringToFront(selection[selection.length - 1]);
+        if (selection.length > 0) bringToFront(selection[selection.length - 1]!);
       } else if (ctrl && e.key === '[') {
         e.preventDefault();
-        if (selection.length > 0) sendToBack(selection[selection.length - 1]);
+        if (selection.length > 0) sendToBack(selection[selection.length - 1]!);
       } else if (ctrl && e.key === 'r') {
         e.preventDefault();
-        if (selection.length > 0) rotateObject90(selection[selection.length - 1]);
+        if (selection.length > 0) rotateObject90(selection[selection.length - 1]!);
       } else if (e.key === '1') {
         setTool('select');
       } else if (e.key === '2') {

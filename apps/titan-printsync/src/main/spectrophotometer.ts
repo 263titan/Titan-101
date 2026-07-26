@@ -469,7 +469,7 @@ export class SpectrophotometerService extends EventEmitter {
       for (let entry = 0; entry < 256; entry++) {
         const target = entry / 255.0;
         let idx = 0;
-        while (idx < pairs.length - 2 && pairs[idx + 2] <= target) idx += 2;
+        while (idx < pairs.length - 2 && (pairs[idx + 2] ?? target) <= target) idx += 2;
 
         if (idx >= pairs.length - 2) {
           lut[entry] = pairs.length > 0 ? pairs[pairs.length - 1]! : target;

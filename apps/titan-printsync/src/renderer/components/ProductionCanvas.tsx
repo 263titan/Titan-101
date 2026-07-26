@@ -227,7 +227,7 @@ export function ProductionCanvas({ artwork, onProgress }: Props) {
             <span style={{ color: 'var(--ps-text-muted)' }}>
               {artwork.header.physicalWidthMm.toFixed(1)} × {artwork.header.physicalHeightMm.toFixed(1)} mm
             </span>
-            {activeJob.dimensions.colorSpace && (
+            {activeJob.colorSpace && (
               <>
                 <span style={{ color: 'var(--ps-text-dim)' }}>|</span>
                 <span style={{ color: 'var(--ps-text-muted)' }}>{activeJob.colorSpace}</span>

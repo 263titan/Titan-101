@@ -1,4 +1,7 @@
+import type { JSX } from 'react';
+
 export type WorkspaceId =
+  | 'rip'
   | 'uv-flatbed'
   | 'dtf'
   | 'eco-solvent'

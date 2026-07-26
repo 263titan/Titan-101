@@ -1,5 +1,4 @@
 import React, { useCallback, useState } from 'react';
-// @ts-expect-error react-native types not available
 import {
   View,
   Text,

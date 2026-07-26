@@ -183,10 +183,9 @@ function createWindow(): void {
   });
 
   // Capture renderer errors for debugging
-  mainWindow.webContents.on('console-message', (event: Electron.Event<Electron.WebContentsConsoleMessageEventParams>) => {
-    const msg = event.message;
-    const lvl = ['verbose', 'info', 'warning', 'error'][event.level] ?? 'unknown';
-    console.log(`[printsync:renderer:${lvl}] ${msg} (${event.sourceId}:${event.line})`);
+  mainWindow.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+    const lvl = ['verbose', 'info', 'warning', 'error'][level] ?? 'unknown';
+    console.log(`[printsync:renderer:${lvl}] ${message} (${sourceId}:${line})`);
   });
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription) => {
     console.error(`[printsync] Renderer failed to load: ${errorDescription} (code: ${errorCode})`);
@@ -1009,22 +1008,25 @@ function registerIpcHandlers(): void {
   ipcMain.handle('ingest:select-file', async (event) => {
     const parentWindow = BrowserWindow.fromWebContents(event.sender);
     const defaultPath = getLastIngestDir();
-
-    const result = await dialog.showOpenDialog(parentWindow || undefined, {
+    const dialogOpts = {
       title: 'PrintSync RIP — Select Grand-Format Artwork',
       buttonLabel: 'Ingest Artwork',
       defaultPath,
-      properties: ['openFile', 'dontAddToRecent'],
+      properties: ['openFile', 'dontAddToRecent'] as Electron.OpenDialogOptions['properties'],
       filters: [
         { name: 'Grand-Format Raster (TIFF, BigTIFF)', extensions: ['tif', 'tiff', 'btf', 'bigtiff'] },
         { name: 'Standard Image (PNG, JPEG, WebP, BMP)', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] },
         { name: 'Vector & Print Containers (PDF, AI, EPS)', extensions: ['pdf', 'ai', 'eps'] },
         { name: 'All Production Files', extensions: ['*'] },
       ],
-    });
+    };
+
+    const result = parentWindow
+      ? await dialog.showOpenDialog(parentWindow, dialogOpts)
+      : await dialog.showOpenDialog(dialogOpts);
 
     if (!result.canceled && result.filePaths.length > 0) {
-      const selected = result.filePaths[0];
+      const selected = result.filePaths[0]!;
       saveLastIngestDir(path.dirname(selected));
       return selected;
     }

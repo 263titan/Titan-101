@@ -182,7 +182,7 @@ export const useArtworkStore = create<ArtworkState>((set, _get) => ({
   undo: () =>
     set((s) => {
       if (s.history.length === 0) return {};
-      const prev = s.history[s.history.length - 1];
+      const prev = s.history[s.history.length - 1]!;
       return {
         objects: prev.objects,
         selection: prev.selection,
@@ -197,7 +197,7 @@ export const useArtworkStore = create<ArtworkState>((set, _get) => ({
   redo: () =>
     set((s) => {
       if (s.future.length === 0) return {};
-      const next = s.future[s.future.length - 1];
+      const next = s.future[s.future.length - 1]!;
       return {
         objects: next.objects,
         selection: next.selection,

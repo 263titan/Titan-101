@@ -22,12 +22,12 @@ export function RipColorInspectorPanel() {
   const { activeJob, selectedSubstrateId, substrates, setSubstrate, togglePanel } = useWorkspaceStore();
   const panel = useWorkspaceStore((s) => s.panels.find((p) => p.id === 'properties-manager'));
 
-  const [resolution, setResolution] = useState(RESOLUTIONS[1]);
-  const [passCount, setPassCount] = useState(PASS_COUNTS[1]);
+  const [resolution, setResolution] = useState<string>(RESOLUTIONS[1]);
+  const [passCount, setPassCount] = useState<string>(PASS_COUNTS[1]);
   const [bidirectional, setBidirectional] = useState(true);
-  const [iccProfile, setIccProfile] = useState(ICC_PROFILES[0].id);
+  const [iccProfile, setIccProfile] = useState(ICC_PROFILES[0]!.id);
   const [deltaE, setDeltaE] = useState(1.5);
-  const [halftone, setHalftone] = useState(HALFTONE_MODES[0].id);
+  const [halftone, setHalftone] = useState<string>(HALFTONE_MODES[0].id);
   const [whiteDensity, setWhiteDensity] = useState(85);
   const [varnishDensity, setVarnishDensity] = useState(70);
   const [chokeBleed, setChokeBleed] = useState(0.3);

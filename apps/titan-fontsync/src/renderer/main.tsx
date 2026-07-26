@@ -1,7 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.js';
-// @ts-expect-error path alias not resolving at type-check time
 import { ErrorBoundary } from '@titan/ui';
 
 const root = createRoot(document.getElementById('root')!);

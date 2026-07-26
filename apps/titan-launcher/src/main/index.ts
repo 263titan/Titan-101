@@ -121,9 +121,9 @@ async function createWindow(): Promise<BrowserWindow> {
   });
 
   // Capture renderer console errors for debugging
-  win.webContents.on('console-message', (event: Electron.Event<Electron.WebContentsConsoleMessageEventParams>) => {
-    const lvl = ['verbose', 'info', 'warning', 'error'][event.level] ?? 'unknown';
-    log.info(`[renderer:${lvl}] ${event.message} (${event.sourceId}:${event.line})`);
+  win.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+    const lvl = ['verbose', 'info', 'warning', 'error'][level] ?? 'unknown';
+    log.info(`[renderer:${lvl}] ${message} (${sourceId}:${line})`);
   });
   win.webContents.on('did-fail-load', (_event, errorCode, errorDescription) => {
     log.error(`Renderer failed to load: ${errorDescription} (code: ${errorCode})`);

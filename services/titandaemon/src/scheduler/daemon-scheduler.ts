@@ -2,7 +2,7 @@
 // TitanDaemon — Task Scheduler
 // Cron-based scheduler for periodic maintenance tasks.
 // ─────────────────────────────────────────────────────────────────────────────
-import cron from 'node-cron';
+import cron, { type ScheduledTask as CronScheduledTask } from 'node-cron';
 import { createLogger, now } from '@titan/common';
 
 const log = createLogger('titandaemon:scheduler');
@@ -15,7 +15,7 @@ export interface ScheduledTask {
 }
 
 interface TaskEntry extends ScheduledTask {
-  task:       cron.ScheduledTask | null;
+  task:       CronScheduledTask | null;
   lastRan?:   string;
   lastError?: string;
   runCount:   number;

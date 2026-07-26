@@ -763,7 +763,7 @@ export class ByhxNetworkSpooler implements HardwareSpooler {
     // Send job-start on first tile
     if (tileIndex === 0) {
       const jobStartPayload = Buffer.alloc(8);
-      jobStartPayload.writeUInt16LE(totalTiles, 0); // total passes
+      jobStartPayload.writeUInt16LE(_totalTiles, 0); // total passes
       jobStartPayload.writeUInt16LE(1080, 2); // nozzle width
       const startFrame = this.buildFrame(0x10, 0, 0, jobStartPayload); // 0x10 = JobStart
       await this.writeRaw(startFrame);
@@ -775,7 +775,7 @@ export class ByhxNetworkSpooler implements HardwareSpooler {
     await this.writeRaw(dataFrame);
 
     // Send job-end on last tile
-    if (tileIndex === totalTiles - 1) {
+    if (tileIndex === _totalTiles - 1) {
       const endFrame = this.buildFrame(0x11, 0, 0, Buffer.alloc(0)); // 0x11 = JobEnd
       await this.writeRaw(endFrame);
     }

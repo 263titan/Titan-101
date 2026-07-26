@@ -1,4 +1,4 @@
-import type { CanvasOverlay } from '../../lib/module-config.js';
+import type { CanvasOverlay } from '../lib/module-config.js';
 
 interface Props {
   overlays: CanvasOverlay[];

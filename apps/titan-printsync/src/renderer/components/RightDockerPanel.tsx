@@ -19,6 +19,8 @@ export function RightDockerPanel({ tabs, defaultTab, collapsed, renderTab, onTog
   const [activeTab, setActiveTab] = useState(defaultTab);
   const active = tabs.find((t) => t.id === activeTab) ?? tabs[0];
 
+  if (!active) return null;
+
   return (
     <aside className={collapsed ? 'rp-panel rp-collapsed' : 'rp-panel'}>
       {!collapsed && (

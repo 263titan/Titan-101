@@ -15,6 +15,7 @@ export function ProgressBar({ isVisible, progress, total, statusText, speedText,
   useEffect(() => {
     if (isVisible) {
       setHidden(false);
+      return undefined;
     } else {
       const t = setTimeout(() => setHidden(true), 350);
       return () => clearTimeout(t);

@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { useHubStore, type MainHubTab } from '../store/useHubStore.js';
 import type { WorkspaceId } from '../workspace-config.js';
 import { GetStartedPanel } from './hub/GetStartedPanel.js';
