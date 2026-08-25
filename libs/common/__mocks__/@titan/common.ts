@@ -21,6 +21,18 @@ export function now(): string {
   return new Date().toISOString();
 }
 
+export function daysFromNow(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString();
+}
+
+export function isExpired(isoDate: string): boolean {
+  return new Date(isoDate) < new Date();
+}
+
+export type LicenseType = 'trial' | 'standard' | 'professional' | 'enterprise';
+
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -44,6 +56,7 @@ export const SERVICE_PORTS = {
   FONTSRV: 50130,
   SYNCTRACE: 50140,
   UPDATER: 50150,
+  CERT_AUTHORITY: 50160,
 };
 
 export type JobPriority = 'low' | 'normal' | 'high' | 'urgent';

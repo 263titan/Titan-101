@@ -32,6 +32,18 @@ export interface PrintSyncBridgeApi {
     maximize: () => Promise<void>;
     close: () => Promise<void>;
   };
+  print: {
+    startRip: (config: {
+      width: number;
+      height: number;
+      dpi: number;
+      channels: number;
+      renderingIntent: string;
+      screeningMethod: string;
+      frequencyLpi: number;
+    }) => Promise<{ jobId: string; accepted: boolean }>;
+    cancelRip: (jobId: string) => Promise<{ success: boolean; message?: string }>;
+  };
   ingest: {
     selectFile: () => Promise<string | null>;
     probe: (filePath: string) => Promise<{ success: boolean; header?: { widthPx: number; heightPx: number; physicalWidthMm: number; physicalHeightMm: number; dpi: number; channels: number }; error?: string }>;
@@ -114,6 +126,11 @@ export interface PrintSyncBridgeApi {
   lut: {
     get: () => Promise<{ luts: Record<string, number[]> }>;
     set: (opts: { channel: string; lut: number[] }) => Promise<{ success: boolean }>;
+  };
+  memory: {
+    getBufferStats: () => Promise<{ success: boolean; stats?: Record<string, unknown>; error?: string }>;
+    detectLeaks: () => Promise<{ success: boolean; leakInfo?: Record<string, unknown>; error?: string }>;
+    resetStats: () => Promise<{ success: boolean; error?: string }>;
   };
   tpp: {
     load: (filePath: string) => Promise<{ success: boolean; profile?: Record<string, unknown>; error?: string }>;
@@ -240,6 +257,10 @@ const api: PrintSyncBridgeApi = {
     maximize: () => ipcRenderer.invoke('window:maximize'),
     close: () => ipcRenderer.invoke('window:close'),
   },
+  print: {
+    startRip: (config) => ipcRenderer.invoke('rip:start', config),
+    cancelRip: (jobId) => ipcRenderer.invoke('rip:cancel', jobId),
+  },
   ingest: {
     selectFile: () => ipcRenderer.invoke('ingest:select-file'),
     probe: (filePath) => ipcRenderer.invoke('ingest:probe', filePath),
@@ -320,6 +341,11 @@ const api: PrintSyncBridgeApi = {
   lut: {
     get: () => ipcRenderer.invoke('lut:get'),
     set: (opts: { channel: string; lut: number[] }) => ipcRenderer.invoke('lut:set', opts),
+  },
+  memory: {
+    getBufferStats: () => ipcRenderer.invoke('memory:getBufferStats'),
+    detectLeaks: () => ipcRenderer.invoke('memory:detectLeaks'),
+    resetStats: () => ipcRenderer.invoke('memory:resetStats'),
   },
   pipeline: {
     start: (config) => ipcRenderer.invoke('rip:start', config),

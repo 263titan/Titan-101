@@ -1,0 +1,65 @@
+// PlotSync — Contour Control Panel styles
+
+.ps-contour-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9997;
+}
+
+.ps-contour-panel {
+  width: min(94vw, 1080px);
+}
+
+.ps-contour-value {
+  font-family: var(--ps-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #67e8f9;
+}
+
+.ps-contour-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 20px;
+  overflow: hidden;
+}
+
+.ps-contour-svg {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  filter: drop-shadow(0 12px 32px rgba(0, 0, 0, 0.5));
+}
+
+.ps-contour-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 280px;
+  text-align: center;
+}
+.ps-contour-empty p {
+  margin: 0;
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.ps-contour-notice {
+  padding: 8px 10px;
+  font-size: 10.5px;
+  color: #6ee7b7;
+  background: rgba(31, 138, 109, 0.1);
+  border: 1px solid rgba(31, 138, 109, 0.3);
+  border-radius: 6px;
+}
+
+/* Disabled bitmap-trace tile */
+.ps-cutter-panel-mode.is-disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

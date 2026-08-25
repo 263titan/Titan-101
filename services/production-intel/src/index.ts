@@ -1,9 +1,9 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// @titan/production-intel — AI/ML Analytics Brain of Titan Production Suite
+﻿// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// @titan/production-intel â€” AI/ML Analytics Brain of Titan Production Suite
 // Provides predictive analytics, throughput optimization, cost analysis,
 // device health monitoring, job scheduling intelligence, and spectral
 // inference physics models for inline camera color correction.
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 import * as grpc from '@grpc/grpc-js';
 import http from 'http';
@@ -19,16 +19,16 @@ import type { HealthObservation } from './predictive-model';
 import { scoreNestingEfficiency, optimizeNesting, scoreBatchNesting } from './nesting-engine';
 import type { NestingJob } from './nesting-engine';
 
-// ── Physics Model Database ────────────────────────────────────────────────────
+// â”€â”€ Physics Model Database â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Kubelka-Munk two-constant absorption/scattering coefficients for common
 // ink/substrate combinations. Used by ai_spectro.rs and inline_camera.rs.
 
 interface InkAbsorptionProfile {
   inkType: string;
   substrate: string;
-  /** Absorption coefficient K(λ) at 400–700nm, 10nm steps, 31 values */
+  /** Absorption coefficient K(Î») at 400â€“700nm, 10nm steps, 31 values */
   absorption: number[];
-  /** Scattering coefficient S(λ) at 400–700nm, 10nm steps, 31 values */
+  /** Scattering coefficient S(Î») at 400â€“700nm, 10nm steps, 31 values */
   scattering: number[];
   /** Typical solid ink density */
   solidDensity: number;
@@ -183,7 +183,7 @@ const ILLUMINANTS: Record<string, number[]> = {
 const log = createLogger('production-intel');
 const PORT = SERVICE_PORTS.PRODUCTION_INTEL;
 
-// ── Deterministic PRNG (mulberry32) ───────────────────────────────────────────
+// â”€â”€ Deterministic PRNG (mulberry32) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Used instead of Math.random for reproducible seeded data generation.
 function mulberry32(seed: number): () => number {
   let s = seed;
@@ -212,7 +212,7 @@ function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(rng() * arr.length)]!;
 }
 
-// ── Internal interfaces ──────────────────────────────────────────────────────
+// â”€â”€ Internal interfaces â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface StoredJob {
   id: string;
@@ -257,14 +257,14 @@ interface DeviceHealthEntry {
   avgJobTimeMinutes: number;
 }
 
-// ── Wear rate constants ──────────────────────────────────────────────────────
+// â”€â”€ Wear rate constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const DEVICE_HOURLY_RATE_CENTS: Record<string, number> = {
   'roland-vg2-640': 850,
   'mimaki-jv300-160': 750,
   'roland-gx-24': 500,
   'hp-latex-700w': 950,
-  'graphtec-ce7000-130': 550,
+  'graphtec-CE7000': 550,
 };
 
 const MATERIAL_TYPES = ['vinyl', 'canvas', 'paper', 'film', 'leather', 'acrylic', 'wood-veneer'];
@@ -281,7 +281,7 @@ const JOB_TITLES = [
   'Subway Card Poster', 'Trophy Engraving Plate', 'Name Badge Run - Conference',
 ];
 
-// ── Seed data generators ─────────────────────────────────────────────────────
+// â”€â”€ Seed data generators â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function generateDevices(): StoredDevice[] {
   return [
@@ -340,7 +340,7 @@ function generateDevices(): StoredDevice[] {
       errorCount24h: 7, recentJobTimes: [55, 62, 48, 71, 58, 65, 53, 60, 68, 56],
     },
     {
-      id: 'graphtec-ce7000-130', name: 'Graphtec CE7000-130', vendor: 'Graphtec', model: 'CE7000-130',
+      id: 'graphtec-CE7000', name: 'Graphtec CE7000', vendor: 'Graphtec', model: 'CE7000',
       type: 'cutter', status: 'busy',
       inkLevels: [],
       headHealth: 100, bladeHealth: 85, rollerHealth: 94,
@@ -426,7 +426,7 @@ function generateJobHistory(devices: StoredDevice[]): StoredJob[] {
   return jobs;
 }
 
-// ── Main service class ───────────────────────────────────────────────────────
+// â”€â”€ Main service class â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 class ProductionIntelService {
   private readonly devices: StoredDevice[];
@@ -465,7 +465,7 @@ class ProductionIntelService {
     }
   }
 
-  // ── RPC: AnalyzeThroughput ─────────────────────────────────────────────────
+  // â”€â”€ RPC: AnalyzeThroughput â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   analyzeThroughput(request: {
     timeRange: { from: string; to: string };
@@ -586,7 +586,7 @@ class ProductionIntelService {
     }
   }
 
-  // ── RPC: PredictMaintenance ────────────────────────────────────────────────
+  // â”€â”€ RPC: PredictMaintenance â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   predictMaintenance(request: { deviceId: string }): Record<string, unknown> | null {
     const device = this.devices.find(d => d.id === request.deviceId);
@@ -632,7 +632,7 @@ class ProductionIntelService {
     };
   }
 
-  // ── RPC: OptimizeSchedule ─────────────────────────────────────────────────
+  // â”€â”€ RPC: OptimizeSchedule â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   optimizeSchedule(request: {
     pendingJobs: Array<{
@@ -736,7 +736,7 @@ class ProductionIntelService {
       devSchedule.totalMinutes += job.estimatedDurationMinutes;
       remainingByDevice.set(assignedDeviceId, remaining + job.estimatedDurationMinutes);
       totalDuration += job.estimatedDurationMinutes;
-      // totalCost telemetry captured via logger — not surfaced in schedule response
+      // totalCost telemetry captured via logger â€” not surfaced in schedule response
 
       let reason = `Assigned to ${assignedDeviceId}`;
       const materialJobsInGroup = materialGroups.get(job.materialType ?? 'unknown') ?? [];
@@ -797,7 +797,7 @@ class ProductionIntelService {
     };
   }
 
-  // ── RPC: AnalyzeCosts ─────────────────────────────────────────────────────
+  // â”€â”€ RPC: AnalyzeCosts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   analyzeCosts(request: {
     timeRange: { from: string; to: string };
@@ -952,7 +952,7 @@ class ProductionIntelService {
     return recommendations;
   }
 
-  // ── RPC: GetDeviceHealth ──────────────────────────────────────────────────
+  // â”€â”€ RPC: GetDeviceHealth â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   getDeviceHealth(request: { deviceId?: string }): Record<string, unknown> {
     let targetDevices = this.devices;
@@ -1081,7 +1081,7 @@ class ProductionIntelService {
     };
   }
 
-  // ── RPC: StreamMetrics (server-streaming) ─────────────────────────────────
+  // â”€â”€ RPC: StreamMetrics (server-streaming) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   getMetricsSnapshot(): Record<string, unknown> {
     const activeJobs = this.jobs.filter(j => j.status === 'printing' || j.status === 'ripping' || j.status === 'cutting').length;
@@ -1119,7 +1119,7 @@ class ProductionIntelService {
     };
   }
 
-  // ── RPC: SpectralInference ──────────────────────────────────────────────
+  // â”€â”€ RPC: SpectralInference â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   inferSpectral(request: {
     rgbPixels: number[];
@@ -1261,7 +1261,7 @@ class ProductionIntelService {
     };
   }
 
-  // ── RPC: GetInkSubstrateProfiles ────────────────────────────────────────
+  // â”€â”€ RPC: GetInkSubstrateProfiles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   getInkSubstrateProfiles(): Record<string, unknown> {
     return {
@@ -1288,7 +1288,7 @@ function totalCostCents(jobs: StoredJob[]): number {
   return jobs.reduce((s, j) => s + (j.cost?.totalCostCents ?? 0), 0);
 }
 
-// ── gRPC Server Setup ────────────────────────────────────────────────────────
+// â”€â”€ gRPC Server Setup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const mkMethod = (p: string, rs = false) => ({
   path: p,
@@ -1582,3 +1582,4 @@ main().catch((e: unknown) => {
   log.error('ProductionIntel fatal', e instanceof Error ? e : new Error(String(e)));
   process.exit(1);
 });
+

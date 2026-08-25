@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, useEffect } from 'react';
 import type { ModuleConfig, LayerDef, ToolDef } from '../../lib/module-config.js';
 import { useWorkspaceStore } from '../../state/useWorkspaceStore.js';
 import { InfinitePrintCanvas } from '../InfinitePrintCanvas.js';
@@ -13,7 +13,7 @@ interface Props {
 }
 
 export function WorkspaceModuleShell({ config, onBack, children }: Props) {
-  const { devices } = useWorkspaceStore();
+  const { devices, startRipJob, cancelRipJob } = useWorkspaceStore();
   const activeCount = devices.filter((d) => d.status === 'printing').length;
 
   const [activeTool, setActiveTool] = useState('select');
@@ -26,10 +26,58 @@ export function WorkspaceModuleShell({ config, onBack, children }: Props) {
   );
   const [rightTab, setRightTab] = useState(config.rightTabs[0]?.id ?? 'layers');
   const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [ripProgress, setRipProgress] = useState<Record<string, { progress: number; stage: string }>>({});
 
   const toggleLayer = (id: string) => setLayerStates((prev) => ({ ...prev, [id]: !prev[id] }));
   const setToolValue = (id: string, val: number | boolean | string) => setToolValues((prev) => ({ ...prev, [id]: val }));
   const activeOverlay = config.overlays[overlayIndex] ?? config.overlays[0];
+
+  // Listen for RIP progress updates from main process
+  useEffect(() => {
+    const handleRipProgress = (data: { jobId, stage, progress, message }) => {
+      setRipProgress(prev => ({
+        ...prev,
+        [jobId]: { progress, stage, message },
+      }));
+    };
+
+    const handleRipComplete = (data: { jobId, success, bytesOutput, duration, stages }) => {
+      setRipProgress(prev => ({
+        ...prev,
+        [jobId]: { progress: 100, stage: 'complete', message: success ? 'Complete' : 'Failed' },
+      }));
+    };
+
+    // Use the proper IPC API from preload script
+    const unsubscribeProgress = (window as any).titanPrintsync?.pipeline?.onProgress?.(handleRipProgress);
+    const unsubscribeComplete = (window as any).titanPrintsync?.pipeline?.onComplete?.(handleRipComplete);
+
+    return () => {
+      unsubscribeProgress?.();
+      unsubscribeComplete?.();
+    };
+  }, []);
+
+  // Handle button clicks that should trigger real RIP functionality
+  const handleToolButtonClick = async (toolId: string) => {
+    if (toolId === 'gang-nest' || toolId === 'auto-panel') {
+      // Call the real pipeline functions
+      try {
+        const result = await (window as any).titanPrintsync.print.startRip({
+          width: activeOverlay.widthMm,
+          height: activeOverlay.heightMm || activeOverlay.widthMm * 0.3,
+          dpi: 1440,
+          channels: 4,
+          renderingIntent: 'relative',
+          screeningMethod: 'am',
+          frequencyLpi: 175,
+        });
+        console.log('RIP job started:', result);
+      } catch (error) {
+        console.error('Failed to start RIP job:', error);
+      }
+    }
+  };
 
   if (!activeOverlay) return null;
 
@@ -125,6 +173,7 @@ export function WorkspaceModuleShell({ config, onBack, children }: Props) {
                   activeTab={rightTab}
                   toolValues={toolValues}
                   onToolChange={setToolValue}
+                  onButtonClick={handleToolButtonClick}
                 />
               )}
             </div>
@@ -158,11 +207,12 @@ export function WorkspaceModuleShell({ config, onBack, children }: Props) {
 
 /* ── Right Docker Agenda Content ──────────────────────────────────────── */
 
-function RightDockerAgenda({ module, activeTab, toolValues, onToolChange }: {
+function RightDockerAgenda({ module, activeTab, toolValues, onToolChange, onButtonClick }: {
   module: ModuleConfig;
   activeTab: string;
   toolValues: Record<string, number | boolean | string>;
   onToolChange: (id: string, val: number | boolean | string) => void;
+  onButtonClick: (toolId: string) => void;
 }) {
   const tab = module.rightTabs.find((t) => t.id === activeTab);
   if (!tab) return null;
@@ -205,7 +255,13 @@ function RightDockerAgenda({ module, activeTab, toolValues, onToolChange }: {
     <div className="ps-right-section">
       <div className="ps-right-section-title">{tab.description}</div>
       {relevantTools.map((tool) => (
-        <ToolRow key={tool.id} tool={tool} value={toolValues[tool.id] ?? ''} onChange={(v) => onToolChange(tool.id, v)} />
+        <ToolRow 
+          key={tool.id} 
+          tool={tool} 
+          value={toolValues[tool.id] ?? ''} 
+          onChange={(v) => onToolChange(tool.id, v)}
+          onButtonClick={handleToolButtonClick}
+        />
       ))}
     </div>
   );
@@ -234,7 +290,12 @@ function LayerRow({ layer, active, onToggle }: { layer: LayerDef; active: boolea
 
 /* ── Tool Row ───────────────────────────────────────────────────────────── */
 
-function ToolRow({ tool, value, onChange }: { tool: ToolDef; value: number | boolean | string; onChange: (v: number | boolean | string) => void }) {
+function ToolRow({ tool, value, onChange, onButtonClick }: { 
+  tool: ToolDef; 
+  value: number | boolean | string; 
+  onChange: (v: number | boolean | string) => void;
+  onButtonClick?: (toolId: string) => void;
+}) {
   if (tool.type === 'toggle') {
     return (
       <div className="ps-tool-row">
@@ -273,7 +334,9 @@ function ToolRow({ tool, value, onChange }: { tool: ToolDef; value: number | boo
   if (tool.type === 'button') {
     return (
       <div className="ps-tool-row">
-        <button className="ps-tool-btn-action" type="button" title={tool.description}>{tool.label}</button>
+        <button className="ps-tool-btn-action" type="button" title={tool.description} onClick={() => handleToolButtonClick(tool.id)}>
+          {tool.label}
+        </button>
       </div>
     );
   }

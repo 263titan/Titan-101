@@ -10,7 +10,7 @@ import { useCanvasStore } from '../store/canvas-store.js';
 interface MenuItem {
   label: string;
   shortcut?: string;
-  action: () => void;
+  action?: () => void;
   divider?: boolean;
   disabled?: boolean;
 }
@@ -54,20 +54,20 @@ export const ContextMenu: React.FC<Props> = ({ visible, x, y, onClose }) => {
     { label: 'Copy', shortcut: 'Ctrl+C', action: copySelected, disabled: !hasSelection },
     { label: 'Paste', shortcut: 'Ctrl+V', action: paste, disabled: clipboard.length === 0 },
     { label: 'Duplicate', shortcut: 'Ctrl+D', action: duplicateSelected, disabled: !hasSelection },
-    { label: '', action: () => {}, divider: true },
+    { label: '', divider: true },
     { label: 'Delete', shortcut: 'Del', action: () => { if (hasSelection) { pushUndo(); removeShapes(selectedIds); } }, disabled: !hasSelection },
-    { label: '', action: () => {}, divider: true },
+    { label: '', divider: true },
     { label: 'Group', shortcut: 'Ctrl+G', action: groupSelected, disabled: !hasMultiple },
     { label: 'Ungroup', shortcut: 'Ctrl+Shift+G', action: ungroupSelected, disabled: !isGroup },
-    { label: '', action: () => {}, divider: true },
+    { label: '', divider: true },
     { label: 'Bring to Front', shortcut: '', action: () => { if (selectedIds[0]) bringToFront(selectedIds[0]); }, disabled: !hasSelection },
     { label: 'Bring Forward', shortcut: '', action: () => { if (selectedIds[0]) bringForward(selectedIds[0]); }, disabled: !hasSelection },
     { label: 'Send Backward', shortcut: '', action: () => { if (selectedIds[0]) sendBackward(selectedIds[0]); }, disabled: !hasSelection },
     { label: 'Send to Back', shortcut: '', action: () => { if (selectedIds[0]) sendToBack(selectedIds[0]); }, disabled: !hasSelection },
-    { label: '', action: () => {}, divider: true },
+    { label: '', divider: true },
     { label: 'Select All', shortcut: 'Ctrl+A', action: () => { selectAll(shapes.map((sh) => sh.id)); } },
     { label: snapToGrid ? 'Snap to Grid: ON' : 'Snap to Grid: OFF', shortcut: '', action: toggleSnapToGrid },
-    { label: '', action: () => {}, divider: true },
+    { label: '', divider: true },
     { label: 'Hand Tool', shortcut: 'H', action: () => { setTool('hand'); onClose(); } },
     { label: 'Zoom Tool', shortcut: 'Z', action: () => { setTool('zoom'); onClose(); } },
   ], [hasSelection, hasMultiple, isGroup, clipboard.length, selectedIds, shapes, snapToGrid,
@@ -99,13 +99,21 @@ export const ContextMenu: React.FC<Props> = ({ visible, x, y, onClose }) => {
 
   if (!visible) return null;
 
+  const visibleItems = items.filter((item, index) => {
+    if (item.disabled) return false;
+    if (!item.divider) return true;
+    const previous = items.slice(0, index).reverse().find((candidate) => !candidate.divider && !candidate.disabled);
+    const next = items.slice(index + 1).find((candidate) => !candidate.divider && !candidate.disabled);
+    return Boolean(previous && next);
+  });
+
   return (
     <div
       ref={menuRef}
       className="ps-context-menu"
       style={{ left: x, top: y }}
     >
-      {items.map((item, i) => {
+      {visibleItems.map((item, i) => {
         if (item.divider) {
           return <div key={`div-${i}`} className="ps-context-menu-divider" />;
         }
@@ -115,7 +123,7 @@ export const ContextMenu: React.FC<Props> = ({ visible, x, y, onClose }) => {
             className={`ps-context-menu-item ${item.disabled ? 'ps-context-menu-item--disabled' : ''}`}
             onClick={() => {
               if (item.disabled) return;
-              item.action();
+              item.action?.();
               onClose();
             }}
             disabled={item.disabled}

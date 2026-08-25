@@ -7,8 +7,11 @@ import {
   session, nativeTheme, Notification,
 } from 'electron';
 import path from 'path';
+import os from 'os';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { spawn, type ChildProcess } from 'child_process';
+import { createHmac, randomBytes, createCipheriv, createDecipheriv } from 'crypto';
 import { createLogger, TITAN_VERSION } from '@titan/common';
 import { AuthClient } from '@titan/networking';
 import type { AuthConfig } from '@titan/networking';
@@ -19,6 +22,200 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Dev mode: bypass auth only when explicitly enabled via TITAN_DEV_MODE=1
 const DEV_MODE = process.env['TITAN_DEV_MODE'] === '1';
 const DEV_SERVER = !!process.env['ELECTRON_RENDERER_URL'];
+
+// Enhanced security: Validate dev mode environment
+function isDevEnvironmentSafe(): boolean {
+  // Only allow dev mode in development environments
+  if (process.env['NODE_ENV'] === 'production') {
+    log.error('DEV_MODE blocked: NODE_ENV=production');
+    return false;
+  }
+  
+  // Check if running from known development paths
+  const allowedPaths = [
+    'TitanMonorepo',
+    'titan-dev',
+    'development',
+    'dev',
+  ];
+  
+  const cwd = process.cwd();
+  const isAllowedPath = allowedPaths.some(path => cwd.includes(path));
+  
+  if (!isAllowedPath) {
+    log.warn('DEV_MODE warning: Not running from known development path', { cwd });
+  }
+  
+  return true;
+}
+
+// Validate dev mode on startup
+if (DEV_MODE && !isDevEnvironmentSafe()) {
+  log.error('DEV_MODE disabled due to unsafe environment');
+  process.exit(1);
+}
+
+// Keep the development launcher isolated from any installed Titan Launcher
+// instance. Electron's single-instance lock is scoped to the userData path;
+// using the production profile here made `pnpm dev` quit before creating a
+// window whenever the installed launcher had already been opened. The same
+// profile also gets a dedicated cache and GPU-safe switches for machines
+// where Chromium's default cache directory is unavailable.
+if (DEV_MODE) {
+  const dataDir = path.join(os.tmpdir(), 'TitanLauncherDev', 'user-data');
+  const cacheDir = path.join(dataDir, 'cache');
+  const sessionDir = path.join(dataDir, 'session');
+  try {
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.mkdirSync(sessionDir, { recursive: true });
+  } catch (error) {
+    log.warn('Unable to prepare isolated DEV_MODE profile', { error });
+  }
+  app.setPath('userData', dataDir);
+  app.setPath('sessionData', sessionDir);
+  app.setPath('cache', cacheDir);
+  app.commandLine.appendSwitch('disable-gpu');
+  app.commandLine.appendSwitch('disable-gpu-compositing');
+  app.commandLine.appendSwitch('in-process-gpu');
+  app.commandLine.appendSwitch('disk-cache-dir', cacheDir);
+  // The workstation has no usable Windows credential provider in its
+  // isolated dev profile. Chromium otherwise prints an alarming os_crypt
+  // failure even though the launcher can start normally.
+  app.commandLine.appendSwitch('password-store', 'basic');
+  app.disableHardwareAcceleration();
+}
+
+// Network restrictions for dev mode: Block external API calls
+function isUrlAllowedInDevMode(url: string): boolean {
+  if (!DEV_MODE) return true; // No restrictions in production
+  
+  try {
+    const parsed = new URL(url);
+    // Allow localhost and local network
+    const allowedHosts = [
+      'localhost',
+      '127.0.0.1',
+      '::1',
+      '0.0.0.0',
+    ];
+    
+    // Allow local network ranges (10.x.x.x, 192.168.x.x, 172.16-31.x.x)
+    const isLocalNetwork = 
+      parsed.hostname.startsWith('10.') ||
+      parsed.hostname.startsWith('192.168.') ||
+      (parsed.hostname.startsWith('172.') && (() => {
+        const secondOctet = parseInt(parsed.hostname.split('.')[1] || '0');
+        return secondOctet >= 16 && secondOctet <= 31;
+      })());
+    
+    const isAllowed = allowedHosts.includes(parsed.hostname) || isLocalNetwork;
+    
+    if (!isAllowed) {
+      log.warn('DEV_MODE network block: External URL not allowed', { url, hostname: parsed.hostname });
+    }
+    
+    return isAllowed;
+  } catch {
+    log.warn('DEV_MODE network block: Invalid URL', { url });
+    return false;
+  }
+}
+
+// Enhanced security: Proper token signing and encryption for dev tokens
+const DEV_TOKEN_SECRET = process.env['TITAN_DEV_TOKEN_SECRET'] || 'dev-secret-change-in-production';
+const DEV_TOKEN_ENCRYPTION_KEY = process.env['TITAN_DEV_ENCRYPTION_KEY'] || 'dev-encryption-key-32-bytes-long';
+const DEV_MODE_START_TIME = Date.now();
+const DEV_MODE_MAX_DURATION_MS = 8 * 60 * 60 * 1000; // 8 hours
+
+function signDevToken(payload: string): string {
+  const hmac = createHmac('sha256', DEV_TOKEN_SECRET);
+  hmac.update(payload);
+  return hmac.digest('hex');
+}
+
+function encryptDevToken(payload: string): string {
+  const iv = randomBytes(16);
+  const cipher = createCipheriv('aes-256-cbc', Buffer.from(DEV_TOKEN_ENCRYPTION_KEY.slice(0, 32)), iv);
+  let encrypted = cipher.update(payload, 'utf8', 'hex');
+  encrypted += cipher.final('hex');
+  return iv.toString('hex') + ':' + encrypted;
+}
+
+function isDevModeExpired(): boolean {
+  const elapsed = Date.now() - DEV_MODE_START_TIME;
+  if (elapsed > DEV_MODE_MAX_DURATION_MS) {
+    log.error('DEV_MODE expired after maximum duration');
+    return true;
+  }
+  return false;
+}
+
+function generateDevToken(): string {
+  if (isDevModeExpired()) {
+    throw new Error('DEV_MODE session expired - restart to continue');
+  }
+  
+  const payload = JSON.stringify({
+    sub: 'dev-user-001',
+    email: 'dev@titan.local',
+    name: 'Developer',
+    exp: Math.floor(Date.now() / 1000) + 86400, // 24 hours
+    iat: Math.floor(Date.now() / 1000),
+    dev: true,
+    sessionStart: DEV_MODE_START_TIME,
+  });
+  
+  const encrypted = encryptDevToken(payload);
+  const signature = signDevToken(encrypted);
+  
+  log.info('DEV_MODE: Generated secure dev token', { 
+    tokenLength: encrypted.length,
+    sessionElapsed: Math.floor((Date.now() - DEV_MODE_START_TIME) / 1000 / 60) + 'min'
+  });
+  
+  return `dev.${encrypted}.${signature}`;
+}
+
+// Audit logging for dev mode operations
+function auditDevModeOperation(operation: string, details?: Record<string, unknown>): void {
+  if (!DEV_MODE) return;
+  
+  log.info('DEV_MODE audit', { 
+    operation,
+    timestamp: new Date().toISOString(),
+    sessionElapsed: Math.floor((Date.now() - DEV_MODE_START_TIME) / 1000 / 60) + 'min',
+    ...details
+  });
+}
+
+// Rate limiting for dev mode operations
+const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
+const DEV_MODE_RATE_LIMIT = {
+  maxRequests: 100,
+  windowMs: 60 * 1000, // 1 minute
+};
+
+function checkRateLimit(operation: string): boolean {
+  if (!DEV_MODE) return true;
+  
+  const now = Date.now();
+  const key = operation;
+  const record = rateLimitStore.get(key);
+  
+  if (!record || now > record.resetTime) {
+    rateLimitStore.set(key, { count: 1, resetTime: now + DEV_MODE_RATE_LIMIT.windowMs });
+    return true;
+  }
+  
+  if (record.count >= DEV_MODE_RATE_LIMIT.maxRequests) {
+    log.warn('DEV_MODE rate limit exceeded', { operation, count: record.count });
+    return false;
+  }
+  
+  record.count++;
+  return true;
+}
+
 // Suppress unsafe-eval security warning in dev Vite mode
 if (DEV_SERVER && !process.env['ELECTRON_DISABLE_SECURITY_WARNINGS']) {
   process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true';
@@ -33,8 +230,16 @@ const APP_PATHS: Record<string, string> = {
   'titan-printsync':          path.join(APPS_ROOT, 'titan-printsync',          'out', 'main', 'index.js'),
   'titan-fontsync':           path.join(APPS_ROOT, 'titan-fontsync',           'out', 'main', 'index.js'),
   'titan-mobilesync':         path.join(APPS_ROOT, 'titan-mobilesync',         'out', 'main', 'index.js'),
+  'titan-cut':                path.join(APPS_ROOT, 'titan-cut',                'out', 'main', 'index.js'),
+  'titan-dtf':                path.join(APPS_ROOT, 'titan-dtf',                'out', 'main', 'index.js'),
+  'titan-engrave':            path.join(APPS_ROOT, 'titan-engrave',            'out', 'main', 'index.js'),
+  'titan-sign':               path.join(APPS_ROOT, 'titan-sign',               'out', 'main', 'index.js'),
+  'titan-web':                path.join(APPS_ROOT, 'titan-web',                'out', 'main', 'index.js'),
+  'titan-workflow':           path.join(APPS_ROOT, 'titan-workflow',           'out', 'main', 'index.js'),
+  'titan-admin':              path.join(APPS_ROOT, 'titan-admin',              'out', 'main', 'index.js'),
   'titan-production-manager': path.join(APPS_ROOT, 'titan-production-manager', 'out', 'main', 'index.js'),
   'titan-webportal':          path.join(APPS_ROOT, 'titan-webportal',          'out', 'main', 'index.js'),
+  'titan-cloudsync':          path.join(APPS_ROOT, 'titan-cloudsync',          'out', 'main', 'index.js'),
 };
 
 const WINDOW_CONFIG = {
@@ -91,22 +296,54 @@ async function createWindow(): Promise<BrowserWindow> {
     titleBarStyle:    process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 16, y: 14 },
     frame:            process.platform !== 'darwin',
-    show:             false,  // Show once ready-to-show fires
+    // Keep the desktop shell visible while the renderer finishes loading.
+    // In development, waiting exclusively for ready-to-show can leave the
+    // Electron process alive with no visible window when Chromium is warming
+    // up or the Vite renderer is reconnecting.
+    show:             true,
     webPreferences: {
       preload:          path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration:  false,
-      sandbox:          true,
+      // Chromium's Windows sandbox cannot start in this development
+      // environment (it fails the renderer navigation with ERR_FAILED).
+      // DEV_MODE is explicitly opt-in and uses the electron-vite --no-sandbox
+      // flag from scripts/launcher-dev.mjs; packaged/production builds remain
+      // sandboxed.
+      sandbox:          !DEV_MODE,
       webSecurity:      true,
       allowRunningInsecureContent: false,
     },
   });
 
-  // Enforce CSP (relaxed in dev for Vite HMR + inline scripts)
+  // Enforce CSP (relaxed in dev for Vite HMR + inline scripts, but more restrictive than before)
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    const csp = (DEV_MODE || DEV_SERVER)
-      ? "default-src 'self' http://localhost:*; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' http://localhost:* https://auth.titan-suite.com https://api.titan-suite.com wss://api.titan-suite.com"
-      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://auth.titan-suite.com https://api.titan-suite.com wss://api.titan-suite.com";
+    let csp: string;
+    
+    if (DEV_MODE || DEV_SERVER) {
+      // Harden dev mode CSP - only allow necessary Vite HMR features
+      csp = "default-src 'self' http://localhost:*; " +
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:*; " +
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com http://localhost:*; " +
+            "font-src 'self' https://fonts.gstatic.com http://localhost:*; " +
+            "img-src 'self' data: https: http://localhost:*; " +
+            "connect-src 'self' http://localhost:* ws://localhost:* wss://localhost:*; " +
+            "object-src 'none'; " +
+            "base-uri 'self'; " +
+            "form-action 'self';";
+    } else {
+      // Production CSP - strict
+      csp = "default-src 'self'; " +
+            "script-src 'self'; " +
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+            "font-src 'self' https://fonts.gstatic.com; " +
+            "img-src 'self' data: https:; " +
+            "connect-src 'self' https://auth.titan-suite.com https://api.titan-suite.com wss://api.titan-suite.com; " +
+            "object-src 'none'; " +
+            "base-uri 'self'; " +
+            "form-action 'self';";
+    }
+    
     callback({
       responseHeaders: {
         ...details.responseHeaders,
@@ -117,8 +354,34 @@ async function createWindow(): Promise<BrowserWindow> {
 
   win.once('ready-to-show', () => {
     win.show();
-    log.info('Launcher window shown', { version: TITAN_VERSION });
+    win.focus();
+    win.moveTop();
+    // A dev launch from a terminal can otherwise leave the window behind the
+    // terminal or the in-app browser. This only raises the window at startup;
+    // it does not keep Titan permanently on top.
+    if (DEV_MODE) app.focus({ steal: true });
+    log.info('Launcher window shown', {
+      version: TITAN_VERSION,
+      visible: win.isVisible(),
+      bounds: win.getBounds(),
+      windowCount: BrowserWindow.getAllWindows().length,
+    });
   });
+
+  // A renderer can report ready before the Windows compositor has attached
+  // the native HWND. Re-assert visibility once after startup so a detached
+  // dev launch cannot leave Electron running without a desktop window.
+  setTimeout(() => {
+    if (win.isDestroyed()) return;
+    if (!win.isVisible()) win.show();
+    win.focus();
+    if (DEV_MODE) app.focus({ steal: true });
+    log.info('Launcher visibility check', {
+      visible: win.isVisible(),
+      bounds: win.getBounds(),
+      windowCount: BrowserWindow.getAllWindows().length,
+    });
+  }, 1200);
 
   // Capture renderer console errors for debugging
   win.webContents.on('console-message', (_event, level, message, line, sourceId) => {
@@ -180,12 +443,24 @@ app.on('open-url', (event, url) => {
 function registerIpcHandlers(): void {
   // ── Auth ──────────────────────────────────────────────────────────────────
   ipcMain.handle('auth:get-login-url', () => {
-    if (DEV_MODE) return 'dev://localhost/dev-login';
+    if (DEV_MODE) {
+      if (!checkRateLimit('auth:get-login-url')) {
+        return { error: 'Rate limit exceeded' };
+      }
+      auditDevModeOperation('auth:get-login-url');
+      return 'dev://localhost/dev-login';
+    }
     return authClient.buildAuthUrl();
   });
 
   ipcMain.handle('auth:open-login', async () => {
-    if (DEV_MODE) return { opened: true };
+    if (DEV_MODE) {
+      if (!checkRateLimit('auth:open-login')) {
+        return { opened: false, error: 'Rate limit exceeded' };
+      }
+      auditDevModeOperation('auth:open-login');
+      return { opened: true };
+    }
     const url = authClient.buildAuthUrl();
     await shell.openExternal(url);
     return { opened: true };
@@ -193,14 +468,18 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('auth:get-token', async () => {
     if (DEV_MODE) {
-      return {
-        token: 'dev.' + Buffer.from(JSON.stringify({
-          sub: 'dev-user-001',
-          email: 'dev@titan.local',
-          name: 'Developer',
-          exp: Math.floor(Date.now() / 1000) + 86400,
-        })).toString('base64') + '.dev-signature',
-      };
+      if (!checkRateLimit('auth:get-token')) {
+        auditDevModeOperation('auth:get-token', { success: false, error: 'Rate limit exceeded' });
+        return { token: null, error: 'Rate limit exceeded' };
+      }
+      try {
+        const token = generateDevToken();
+        auditDevModeOperation('auth:get-token', { success: true });
+        return { token };
+      } catch (error) {
+        auditDevModeOperation('auth:get-token', { success: false, error: String(error) });
+        return { token: null, error: String(error) };
+      }
     }
     try {
       if (!authClient.isAuthenticated) return { token: null };
@@ -213,12 +492,16 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('auth:logout', () => {
     if (!DEV_MODE) authClient.logout();
+    auditDevModeOperation('auth:logout');
     return { success: true };
   });
 
-  ipcMain.handle('auth:is-authenticated', () => ({
-    isAuthenticated: DEV_MODE ? true : authClient.isAuthenticated,
-  }));
+  ipcMain.handle('auth:is-authenticated', () => {
+    if (DEV_MODE) {
+      auditDevModeOperation('auth:is-authenticated');
+    }
+    return { isAuthenticated: DEV_MODE ? true : authClient.isAuthenticated };
+  });
 
   // ── System ────────────────────────────────────────────────────────────────
   ipcMain.handle('system:get-info', () => ({
@@ -227,10 +510,15 @@ function registerIpcHandlers(): void {
     arch:     process.arch,
     nodeVersion: process.versions.node,
     electronVersion: process.versions.electron,
+    devMode: DEV_MODE,
   }));
 
   ipcMain.handle('system:open-external', async (_event, url: string) => {
     if (url.startsWith('https://') || url.startsWith('http://localhost')) {
+      // Apply network restrictions in dev mode
+      if (!isUrlAllowedInDevMode(url)) {
+        return { success: false, error: 'External URLs not allowed in dev mode' };
+      }
       await shell.openExternal(url);
       return { success: true };
     }
@@ -272,6 +560,14 @@ function registerIpcHandlers(): void {
       return { success: false, error: `Unknown app: ${appId}` };
     }
 
+    if (!fs.existsSync(appPath)) {
+      log.warn('App binary/entry not found', { appId, appPath });
+      return {
+        success: false,
+        error: `App '${appId}' is not built yet. Run build first.`,
+      };
+    }
+
     // If already running, focus it
     const existing = childProcesses.get(appId);
     if (existing && !existing.killed) {
@@ -281,7 +577,9 @@ function registerIpcHandlers(): void {
 
     // Get auth token to pass to child app
     let authToken: string | null = null;
-    if (!DEV_MODE && authClient.isAuthenticated) {
+    if (DEV_MODE) {
+      authToken = generateDevToken();
+    } else if (authClient.isAuthenticated) {
       try { authToken = authClient.getAccessToken() as unknown as string; } catch { /* ignore */ }
     }
 
@@ -295,7 +593,12 @@ function registerIpcHandlers(): void {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         ...childEnv,
-        NODE_ENV: 'production',
+        NODE_ENV: DEV_MODE ? 'development' : 'production',
+        TITAN_DEV_MODE: DEV_MODE ? '1' : '0',
+        // PlotSync opts into its isolated cache/GPU profile in dev mode so it
+        // can be launched from this launcher without inheriting a broken
+        // installed-app profile.
+        ...(appId === 'titan-plotsync' && DEV_MODE ? { TITAN_PLOTSYNC_SAFE_MODE: '1', NO_SANDBOX: '1' } : {}),
         ...(authToken ? { TITAN_AUTH_TOKEN: authToken } : {}),
       },
     });
@@ -314,14 +617,20 @@ function registerIpcHandlers(): void {
 
     child.on('error', (err) => {
       log.error('Failed to launch app', err, { appId });
-      childProcesses.delete(appId);
-      mainWindow?.webContents.send('app:launch-error', { appId, error: err.message });
+      // A previous instance can finish after a replacement has launched.
+      // Never let that stale event remove the replacement from the status map.
+      if (childProcesses.get(appId) === child) {
+        childProcesses.delete(appId);
+        mainWindow?.webContents.send('app:launch-error', { appId, error: err.message });
+      }
     });
 
     child.on('exit', (code) => {
       log.info('App exited', { appId, code });
-      childProcesses.delete(appId);
-      mainWindow?.webContents.send('app:exited', { appId, code });
+      if (childProcesses.get(appId) === child) {
+        childProcesses.delete(appId);
+        mainWindow?.webContents.send('app:exited', { appId, code });
+      }
     });
 
     childProcesses.set(appId, child);
@@ -347,38 +656,41 @@ function registerIpcHandlers(): void {
 }
 
 // ── App lifecycle ─────────────────────────────────────────────────────────────
-app.whenReady().then(async () => {
-  // Register titan:// protocol to serve local files (not http)
-  // Electron 43+: protocol.handle replaces deprecated registerFileProtocol
-  protocol.handle('titan', (request) => {
-    const filePath = request.url.replace('titan://', '');
-    const baseDir = path.resolve(__dirname, '..');
-    const fullPath = path.resolve(baseDir, filePath);
-    if (!fullPath.startsWith(baseDir)) {
-      return new Response('Forbidden', { status: 403 });
-    }
-    return net.fetch(`file://${fullPath}`);
+if (gotLock) {
+  app.whenReady().then(async () => {
+    // Register titan:// protocol to serve local files (not http)
+    // Electron 43+: protocol.handle replaces deprecated registerFileProtocol
+    protocol.handle('titan', (request) => {
+      const filePath = request.url.replace('titan://', '');
+      const baseDir = path.resolve(__dirname, '..');
+      const fullPath = path.resolve(baseDir, filePath);
+      if (!fullPath.startsWith(baseDir)) {
+        return new Response('Forbidden', { status: 403 });
+      }
+      return net.fetch(`file://${fullPath}`);
+    });
+
+    registerIpcHandlers();
+    mainWindow = await createWindow();
+
+    if (DEV_MODE) log.info('Running in DEV MODE — auth bypassed');
+    else log.info('Running in PRODUCTION MODE — auth required');
+
+    app.on('activate', async () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        mainWindow = await createWindow();
+      }
+    });
+  }).catch((e: unknown) => {
+    log.error('App failed to start', e instanceof Error ? e : new Error(String(e)));
+    app.quit();
   });
 
-  registerIpcHandlers();
-  mainWindow = await createWindow();
-
-  if (DEV_MODE) log.info('Running in DEV MODE — auth bypassed');
-  else log.info('Running in PRODUCTION MODE — auth required');
-
-  app.on('activate', async () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      mainWindow = await createWindow();
-    }
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
   });
-}).catch((e: unknown) => {
-  log.error('App failed to start', e instanceof Error ? e : new Error(String(e)));
-  app.quit();
-});
+}
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
 
 // Prevent navigation to external URLs entirely
 app.on('web-contents-created', (_event, contents) => {

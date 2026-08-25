@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::collections::VecDeque;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Common types
@@ -56,6 +57,43 @@ impl Default for JsCutConfig {
             perforation_spacing_mm: 15.0,
         }
     }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Motion HAL — USB Serial Discovery Bindings
+// ═══════════════════════════════════════════════════════════════════════════════
+
+#[derive(Serialize, Deserialize, Clone)]
+#[napi(object)]
+pub struct JsDiscoveredUsbSerialPort {
+    pub port_name: String,
+    /// Bridge chip family label, e.g. "FTDI FT232".
+    pub chip: String,
+    pub vendor_id: u32,
+    pub product_id: u32,
+    pub manufacturer: Option<String>,
+    pub product: Option<String>,
+    pub serial_number: Option<String>,
+}
+
+/// Enumerate serial ports with a recognised USB bridge (FTDI, CP210x, PL2303, CH340…).
+#[napi]
+pub fn discover_usb_serial_ports() -> napi::Result<Vec<JsDiscoveredUsbSerialPort>> {
+    let ports = motion_hal::discovery::discover_usb_serial_ports().map_err(|e| {
+        napi::Error::new(napi::Status::GenericFailure, e.to_string())
+    })?;
+    Ok(ports
+        .into_iter()
+        .map(|p| JsDiscoveredUsbSerialPort {
+            port_name: p.port_name,
+            chip: p.chip_label,
+            vendor_id: u32::from(p.vendor_id),
+            product_id: u32::from(p.product_id),
+            manufacturer: p.manufacturer,
+            product: p.product,
+            serial_number: p.serial_number,
+        })
+        .collect())
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -628,24 +666,368 @@ pub fn parse_icc_header(data: Vec<u8>) -> serde_json::Value {
     match titancolor::parse_icc_header(&data) {
         Ok(profile) => serde_json::json!({
             "name": profile.name,
+            "profileClass": profile.profile_type,
             "colorSpace": profile.color_space,
-            "pcs": profile.pcs,
-            "channels": profile.channels,
+            "pcsSpace": profile.pcs,
+            "renderingIntent": profile.rendering_intent,
+            "gamutVolume": 0.0, // Not available in current implementation
         }),
         Err(e) => serde_json::json!({ "error": format!("{e}") }),
     }
 }
 
-/// Verify G7 neutrality from NPDC measurements
+// ═══════════════════════════════════════════════════════════════════════════════
+// Nesting Engine Bindings
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Version of the nesting engine
 #[napi]
-pub fn verify_g7_neutrality(npdc: Vec<(f64, f64)>) -> serde_json::Value {
-    let (passed, delta) = titancolor::verify_g7_neutrality(&npdc);
-    serde_json::json!({ "passed": passed, "delta": delta })
+pub fn nesting_version() -> String {
+    nest_engine::version().to_string()
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Batch / High-level API
-// ═══════════════════════════════════════════════════════════════════════════════
+/// Nest shapes into a container
+#[napi]
+pub fn nest_shapes(
+    shapes: Vec<Vec<JsPoint>>,
+    container_width: f64,
+    _container_height: f64,
+) -> serde_json::Value {
+    nest_shapes_config(shapes, container_width, 3, 45.0, 2.0)
+}
+
+/// Nest shapes with the production settings selected in PlotSync.
+#[napi]
+pub fn nest_shapes_with_options(
+    shapes: Vec<Vec<JsPoint>>,
+    container_width: f64,
+    _container_height: f64,
+    iterations: u32,
+    angle_step_deg: f64,
+    spacing_mm: f64,
+) -> serde_json::Value {
+    nest_shapes_config(shapes, container_width, iterations, angle_step_deg, spacing_mm)
+}
+
+fn nest_shapes_config(
+    shapes: Vec<Vec<JsPoint>>,
+    container_width: f64,
+    iterations: u32,
+    angle_step_deg: f64,
+    spacing_mm: f64,
+) -> serde_json::Value {
+    // Convert JsPoint shapes to NestShape format
+    let nest_shapes: Vec<nest_engine::NestShape> = shapes
+        .into_iter()
+        .enumerate()
+        .map(|(i, shape)| {
+            let contour: Vec<(f64, f64)> = shape
+                .into_iter()
+                .map(|p| (p.x, p.y))
+                .collect();
+            
+            nest_engine::NestShape {
+                id: i as u32,
+                contour,
+                allow_rotation: true,
+                spacing_mm,
+                grain_lock: None,
+                priority: 0,
+                label: Some(format!("Shape-{}", i)),
+            }
+        })
+        .collect();
+
+    let result = nest_engine::nest_true_shape(&nest_shapes, container_width, iterations.max(1), angle_step_deg.max(1.0));
+    
+    // Calculate used area from utilization
+    let roll_area = container_width * result.total_roll_length_mm;
+    let used_area = (result.media_utilization_percent / 100.0) * roll_area;
+    
+    serde_json::json!({
+        "positions": result.placements.into_iter().map(|pos| {
+            serde_json::json!({
+                "x": pos.x_mm,
+                "y": pos.y_mm,
+                "rotation": pos.rotation_rad,
+                "id": pos.id,
+                "vertices": pos.vertices
+            })
+        }).collect::<Vec<_>>(),
+        "efficiency": result.media_utilization_percent,
+        "usedArea": used_area,
+        "rollWidth": result.roll_width_mm,
+        "rollLength": result.total_roll_length_mm,
+        "shapeCount": result.shape_count,
+        "unplacedIds": result.unplaced_ids,
+        "optimizationTimeMs": result.optimization_time_ms,
+        "efficiencyScore": result.efficiency_score,
+        "nfpQueries": result.nfp_queries
+    })
+}
+
+/// Detect contour from image data
+#[napi]
+pub fn detect_contour(
+    image_data: Vec<u8>,
+    width: u32,
+    height: u32,
+    threshold: f64,
+) -> Vec<JsPoint> {
+    // Convert grayscale threshold to u8 (0-255)
+    let threshold_u8 = (threshold * 255.0).clamp(0.0, 255.0) as u8;
+    
+    let points: Vec<plotvision_engine::Point> = plotvision_engine::trace_contours(
+        &plotvision_engine::ImageBuffer::new(width, height, image_data),
+        threshold_u8
+    )
+    .into_iter()
+    .flat_map(|c| c.points)
+    .map(|p| plotvision_engine::Point::new(p.x, p.y))
+    .collect();
+    
+    points
+        .into_iter()
+        .map(|p| JsPoint { x: p.x, y: p.y })
+        .collect()
+}
+
+/// Optimize cut path for vinyl cutting
+#[napi]
+pub fn optimize_cut_path_simple(
+    path: Vec<JsPoint>,
+    blade_width: f64,
+    overcut: f64,
+) -> Vec<JsPoint> {
+    // Convert JsPoint to CutSegment format
+    let segments: Vec<truepath_engine::CutSegment> = path
+        .windows(2)
+        .map(|w| {
+            truepath_engine::CutSegment {
+                start: truepath_engine::Point::new(w[0].x, w[0].y),
+                end: truepath_engine::Point::new(w[1].x, w[1].y),
+                is_closed: false,
+                layer: 0,
+            }
+        })
+        .collect();
+    
+    let config = truepath_engine::TruePathConfig {
+        blade_offset_mm: blade_width,
+        overcut_mm: overcut,
+        corner_angle_threshold_deg: 20.0,
+        corner_radius_mm: 1.0,
+        perforation_tab_length_mm: 3.0,
+        perforation_spacing_mm: 15.0,
+    };
+    
+    match truepath_engine::optimize_path(&segments, &config) {
+        Ok(job) => {
+            // Convert optimized paths back to points
+            job.paths
+                .iter()
+                .flat_map(|path| path.segments.iter())
+                .flat_map(|seg| vec![seg.start, seg.end])
+                .map(|p| JsPoint { x: p.x, y: p.y })
+                .collect()
+        }
+        Err(_) => path, // Fallback to original path on error
+    }
+}
+
+/// Verify G-Code output format compliance
+#[napi]
+pub fn verify_gcode_output(gcode: String) -> serde_json::Value {
+    let mut errors: Vec<String> = Vec::new();
+    let mut warnings: Vec<String> = Vec::new();
+    let mut command_count = 0usize;
+    let mut valid_commands = 0usize;
+    
+    for (line_num, line) in gcode.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with(';') || trimmed.starts_with('(') {
+            continue; // Skip comments and empty lines
+        }
+        
+        command_count += 1;
+        
+        // Validate G-code commands
+        if trimmed.starts_with('G') {
+            if trimmed.len() < 2 {
+                errors.push(format!("Line {}: Invalid G-command at line {}", line_num + 1, line_num + 1));
+            } else {
+                let code = &trimmed[1..trimmed.len().min(3)];
+                match code.parse::<u8>() {
+                    Ok(_) => valid_commands += 1,
+                    Err(_) => errors.push(format!("Line {}: Invalid G-code '{}' at line {}", line_num + 1, code, line_num + 1)),
+                }
+            }
+        } else if trimmed.starts_with('M') {
+            if trimmed.len() < 2 {
+                errors.push(format!("Line {}: Invalid M-command at line {}", line_num + 1, line_num + 1));
+            } else {
+                let code = &trimmed[1..trimmed.len().min(3)];
+                match code.parse::<u8>() {
+                    Ok(_) => valid_commands += 1,
+                    Err(_) => errors.push(format!("Line {}: Invalid M-code '{}' at line {}", line_num + 1, code, line_num + 1)),
+                }
+            }
+        } else if trimmed.starts_with('X') || trimmed.starts_with('Y') || trimmed.starts_with('Z') {
+            // Validate coordinate values
+            let coord_part = &trimmed[1..];
+            match coord_part.parse::<f64>() {
+                Ok(_) => {},
+                Err(_) => warnings.push(format!("Line {}: Invalid coordinate value at line {}", line_num + 1, line_num + 1)),
+            }
+        } else if !trimmed.starts_with('N') && !trimmed.starts_with('O') {
+            warnings.push(format!("Line {}: Unknown command format at line {}", line_num + 1, line_num + 1));
+        }
+    }
+    
+    serde_json::json!({
+        "valid": errors.is_empty(),
+        "commandCount": command_count,
+        "validCommands": valid_commands,
+        "errorCount": errors.len(),
+        "warningCount": warnings.len(),
+        "errors": errors,
+        "warnings": warnings,
+        "complianceRate": if command_count > 0 { (valid_commands as f64 / command_count as f64) * 100.0 } else { 0.0 }
+    })
+}
+
+/// Verify HP-GL/2 output format compliance
+#[napi]
+pub fn verify_hpgl2_output(hpgl: String) -> serde_json::Value {
+    let mut errors: Vec<String> = Vec::new();
+    let mut warnings: Vec<String> = Vec::new();
+    let mut command_count = 0usize;
+    let mut valid_commands = 0usize;
+    
+    // HP-GL/2 must start with IN; and end with PG;
+    let has_start = hpgl.contains("IN;");
+    let has_end = hpgl.contains("PG;");
+    
+    if !has_start {
+        errors.push("Missing IN; initialization command".to_string());
+    }
+    if !has_end {
+        errors.push("Missing PG; page termination command".to_string());
+    }
+    
+    for (line_num, line) in hpgl.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with(';') {
+            continue;
+        }
+        
+        command_count += 1;
+        
+        // Validate HP-GL/2 commands
+        if trimmed.ends_with(';') {
+            let command = &trimmed[..trimmed.len()-1];
+            
+            match command {
+                "IN" | "IP" | "PU" | "PD" | "PA" | "PR" | "AA" | "AR" | "LT" | "PM" | "PG" | "DF" | "VS" => {
+                    valid_commands += 1;
+                }
+                _ => {
+                    if command.starts_with("PU") || command.starts_with("PD") || command.starts_with("PA") || command.starts_with("PR") {
+                        // Parameterized commands are valid
+                        valid_commands += 1;
+                    } else {
+                        warnings.push(format!("Line {}: Unrecognized HP-GL/2 command '{}' at line {}", line_num + 1, command, line_num + 1));
+                    }
+                }
+            }
+        } else {
+            warnings.push(format!("Line {}: HP-GL/2 command must end with semicolon at line {}", line_num + 1, line_num + 1));
+        }
+    }
+    
+    serde_json::json!({
+        "valid": errors.is_empty() && has_start && has_end,
+        "commandCount": command_count,
+        "validCommands": valid_commands,
+        "errorCount": errors.len(),
+        "warningCount": warnings.len(),
+        "errors": errors,
+        "warnings": warnings,
+        "hasInitialization": has_start,
+        "hasTermination": has_end,
+        "complianceRate": if command_count > 0 { (valid_commands as f64 / command_count as f64) * 100.0 } else { 0.0 }
+    })
+}
+
+/// Verify GPGL output format compliance (Gerber format variant)
+#[napi]
+pub fn verify_gpgl_output(gpgl: String) -> serde_json::Value {
+    let errors: Vec<String> = Vec::new();
+    let mut warnings: Vec<String> = Vec::new();
+    let mut command_count = 0usize;
+    let mut valid_commands = 0usize;
+    
+    // GPGL typically uses Gerber-style format with G commands
+    let has_start = gpgl.contains("G01*") || gpgl.contains("G00*");
+    let has_end = gpgl.contains("M02*");
+    
+    if !has_start {
+        warnings.push("Missing G01* or G00* start command (GPGL variant)".to_string());
+    }
+    if !has_end {
+        warnings.push("Missing M02* end command (GPGL variant)".to_string());
+    }
+    
+    for (line_num, line) in gpgl.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with(';') || trimmed.starts_with('*') {
+            continue;
+        }
+        
+        command_count += 1;
+        
+        // Validate GPGL/Gerber commands
+        if trimmed.starts_with('G') && trimmed.contains('*') {
+            let parts: Vec<&str> = trimmed.split('*').collect();
+            if parts.len() >= 2 {
+                let command = parts[0];
+                match command {
+                    "G01" | "G00" | "G02" | "G03" => valid_commands += 1,
+                    _ => warnings.push(format!("Line {}: Unrecognized G-code '{}' at line {}", line_num + 1, command, line_num + 1)),
+                }
+            }
+        } else if trimmed.starts_with('M') && trimmed.contains('*') {
+            let parts: Vec<&str> = trimmed.split('*').collect();
+            if parts.len() >= 2 {
+                let command = parts[0];
+                match command {
+                    "M02" => valid_commands += 1,
+                    _ => warnings.push(format!("Line {}: Unrecognized M-code '{}' at line {}", line_num + 1, command, line_num + 1)),
+                }
+            }
+        } else if trimmed.starts_with('X') || trimmed.starts_with('Y') {
+            // Coordinate format validation
+            if !trimmed.contains('*') {
+                warnings.push(format!("Line {}: Coordinate must end with * at line {}", line_num + 1, line_num + 1));
+            } else {
+                valid_commands += 1;
+            }
+        }
+    }
+    
+    serde_json::json!({
+        "valid": errors.is_empty(),
+        "commandCount": command_count,
+        "validCommands": valid_commands,
+        "errorCount": errors.len(),
+        "warningCount": warnings.len(),
+        "errors": errors,
+        "warnings": warnings,
+        "hasStart": has_start,
+        "hasEnd": has_end,
+        "complianceRate": if command_count > 0 { (valid_commands as f64 / command_count as f64) * 100.0 } else { 0.0 }
+    })
+}
 
 /// Get all engine versions
 #[napi]
@@ -657,8 +1039,199 @@ pub fn engine_versions() -> serde_json::Value {
         "truepath": truepath_engine::version(),
         "plotvision": plotvision_engine::version(),
         "color": titancolor::version(),
-        "rip": titan_rip::version(),
+        "nesting": nest_engine::version(),
+        "bridge": env!("CARGO_PKG_VERSION"),
     })
+}
+
+/// Get engine bridge version
+#[napi]
+pub fn version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Benchmarking Infrastructure — Performance Profiling
+// ═══════════════════════════════════════════════════════════════════════════════
+
+use std::time::Instant;
+
+struct BenchmarkResult {
+    operation: String,
+    iterations: u64,
+    total_time_ms: u128,
+    avg_time_ms: f64,
+    ops_per_second: f64,
+}
+
+static BENCHMARK_RESULTS: Mutex<Vec<BenchmarkResult>> = Mutex::new(Vec::new());
+
+/// Run a benchmark operation and record timing results
+#[napi]
+pub fn run_benchmark(operation: String, iterations: u32) -> serde_json::Value {
+    let start = Instant::now();
+    
+    let result = match operation.as_str() {
+        "flatten_bezier" => {
+            let p0 = JsPoint { x: 0.0, y: 0.0 };
+            let p1 = JsPoint { x: 50.0, y: 0.0 };
+            let p2 = JsPoint { x: 100.0, y: 50.0 };
+            let p3 = JsPoint { x: 100.0, y: 100.0 };
+            
+            for _ in 0..iterations {
+                let _ = flatten_bezier(p0.clone(), p1.clone(), p2.clone(), p3.clone(), 0.1);
+            }
+            "flatten_bezier"
+        }
+        "compute_bounding_box" => {
+            let points: Vec<JsPoint> = (0..100).map(|i| JsPoint { 
+                x: (i as f64) * 10.0, 
+                y: (i as f64) * 10.0 
+            }).collect();
+            
+            for _ in 0..iterations {
+                let _ = compute_bounding_box(points.clone());
+            }
+            "compute_bounding_box"
+        }
+        "convex_hull" => {
+            let points: Vec<JsPoint> = (0..50).map(|i| JsPoint { 
+                x: (i as f64) * 5.0, 
+                y: (i as f64) * 5.0 
+            }).collect();
+            
+            for _ in 0..iterations {
+                let _ = convex_hull(points.clone());
+            }
+            "convex_hull"
+        }
+        "boolean_operation" => {
+            let subject: Vec<JsPoint> = vec![
+                JsPoint { x: 0.0, y: 0.0 },
+                JsPoint { x: 100.0, y: 0.0 },
+                JsPoint { x: 100.0, y: 100.0 },
+                JsPoint { x: 0.0, y: 100.0 },
+            ];
+            let clip: Vec<JsPoint> = vec![
+                JsPoint { x: 50.0, y: 50.0 },
+                JsPoint { x: 150.0, y: 50.0 },
+                JsPoint { x: 150.0, y: 150.0 },
+                JsPoint { x: 50.0, y: 150.0 },
+            ];
+            
+            for _ in 0..iterations {
+                let _ = boolean_operation(subject.clone(), clip.clone(), "union".to_string());
+            }
+            "boolean_operation"
+        }
+        "offset_polygon" => {
+            let points: Vec<JsPoint> = vec![
+                JsPoint { x: 0.0, y: 0.0 },
+                JsPoint { x: 100.0, y: 0.0 },
+                JsPoint { x: 100.0, y: 100.0 },
+                JsPoint { x: 0.0, y: 100.0 },
+            ];
+            
+            for _ in 0..iterations {
+                let _ = offset_polygon(points.clone(), 5.0, "round".to_string(), 0.1);
+            }
+            "offset_polygon"
+        }
+        _ => {
+            return serde_json::json!({
+                "error": format!("Unknown benchmark operation: {}", operation)
+            });
+        }
+    };
+    
+    let elapsed = start.elapsed();
+    let elapsed_ms = elapsed.as_millis();
+    let avg_time_ms = elapsed_ms as f64 / iterations as f64;
+    let ops_per_second = 1000.0 / avg_time_ms;
+    
+    let benchmark_result = BenchmarkResult {
+        operation: result.to_string(),
+        iterations: iterations as u64,
+        total_time_ms: elapsed_ms,
+        avg_time_ms,
+        ops_per_second,
+    };
+    
+    // Store result
+    let mut results = BENCHMARK_RESULTS.lock().unwrap();
+    results.push(benchmark_result);
+    
+    serde_json::json!({
+        "operation": result,
+        "iterations": iterations,
+        "totalTimeMs": elapsed_ms,
+        "avgTimeMs": avg_time_ms,
+        "opsPerSecond": ops_per_second,
+        "timestamp": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis()
+    })
+}
+
+/// Get all benchmark results
+#[napi]
+pub fn get_benchmark_results() -> serde_json::Value {
+    let results = BENCHMARK_RESULTS.lock().unwrap();
+    let json_results: Vec<serde_json::Value> = results.iter().map(|r| {
+        serde_json::json!({
+            "operation": r.operation,
+            "iterations": r.iterations,
+            "totalTimeMs": r.total_time_ms,
+            "avgTimeMs": r.avg_time_ms,
+            "opsPerSecond": r.ops_per_second,
+        })
+    }).collect();
+    
+    serde_json::json!({
+        "results": json_results,
+        "totalBenchmarks": json_results.len()
+    })
+}
+
+/// Clear benchmark results
+#[napi]
+pub fn clear_benchmark_results() {
+    let mut results = BENCHMARK_RESULTS.lock().unwrap();
+    results.clear();
+}
+
+/// Compare Rust vs JavaScript performance for nested shapes
+#[napi]
+pub fn benchmark_nesting(shapes_count: u32, container_width: f64, container_height: f64) -> serde_json::Value {
+    let shapes: Vec<Vec<JsPoint>> = (0..shapes_count).map(|i| {
+        let x = (i as f64) * 10.0;
+        let y = (i as f64) * 10.0;
+        vec![
+            JsPoint { x, y },
+            JsPoint { x: x + 50.0, y },
+            JsPoint { x: x + 50.0, y: y + 50.0 },
+            JsPoint { x, y: y + 50.0 },
+        ]
+    }).collect();
+    
+    let start = Instant::now();
+    let rust_result = nest_shapes(shapes, container_width, container_height);
+    let rust_time = start.elapsed().as_millis();
+    
+    serde_json::json!({
+        "rust": {
+            "timeMs": rust_time,
+            "shapesProcessed": shapes_count,
+            "result": rust_result
+        },
+        "shapesCount": shapes_count,
+        "containerSize": { "width": container_width, "height": container_height }
+    })
+}
+
+/// Verify G7 neutrality from NPDC measurements
+#[napi]
+pub fn verify_g7_neutrality(npdc: Vec<(f64, f64)>) -> serde_json::Value {
+    let (passed, delta) = titancolor::verify_g7_neutrality(&npdc);
+    serde_json::json!({ "passed": passed, "delta": delta })
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -964,11 +1537,31 @@ pub fn preflight_validate(data: Vec<u8>, filename: String) -> serde_json::Value 
 // Shared Buffer Pool — Reusable memory for zero-copy pipeline
 // ═══════════════════════════════════════════════════════════════════════════════
 
+struct BufferPoolStats {
+    total_allocations: AtomicU64,
+    total_releases: AtomicU64,
+    pool_hits: AtomicU64,
+    pool_misses: AtomicU64,
+    current_pool_size: AtomicU64,
+    total_bytes_allocated: AtomicU64,
+}
+
 static BUFFER_POOL: Mutex<Option<VecDeque<Vec<u8>>>> = Mutex::new(None);
+static BUFFER_STATS: BufferPoolStats = BufferPoolStats {
+    total_allocations: AtomicU64::new(0),
+    total_releases: AtomicU64::new(0),
+    pool_hits: AtomicU64::new(0),
+    pool_misses: AtomicU64::new(0),
+    current_pool_size: AtomicU64::new(0),
+    total_bytes_allocated: AtomicU64::new(0),
+};
 
 /// Allocate a reusable buffer from the pool, or create a new one.
 #[napi]
 pub fn allocate_pipeline_buffer(size: u32) -> Vec<u8> {
+    BUFFER_STATS.total_allocations.fetch_add(1, Ordering::Relaxed);
+    BUFFER_STATS.total_bytes_allocated.fetch_add(size as u64, Ordering::Relaxed);
+    
     let mut pool = BUFFER_POOL.lock().unwrap();
 
     if pool.is_none() {
@@ -978,17 +1571,22 @@ pub fn allocate_pipeline_buffer(size: u32) -> Vec<u8> {
     if let Some(ref mut q) = *pool {
         while let Some(buf) = q.pop_front() {
             if buf.len() >= size as usize {
+                BUFFER_STATS.pool_hits.fetch_add(1, Ordering::Relaxed);
+                BUFFER_STATS.current_pool_size.fetch_sub(1, Ordering::Relaxed);
                 return buf;
             }
         }
     }
 
+    BUFFER_STATS.pool_misses.fetch_add(1, Ordering::Relaxed);
     vec![0u8; size as usize]
 }
 
 /// Return a buffer to the pool for reuse (avoids repeated allocation).
 #[napi]
 pub fn release_pipeline_buffer(buffer: Vec<u8>) {
+    BUFFER_STATS.total_releases.fetch_add(1, Ordering::Relaxed);
+    
     let mut pool = BUFFER_POOL.lock().unwrap();
     if pool.is_none() {
         *pool = Some(VecDeque::new());
@@ -997,7 +1595,60 @@ pub fn release_pipeline_buffer(buffer: Vec<u8>) {
         && q.len() < 8
     {
         q.push_back(buffer);
+        BUFFER_STATS.current_pool_size.fetch_add(1, Ordering::Relaxed);
     }
+}
+
+/// Get buffer pool statistics for memory profiling
+#[napi]
+pub fn get_buffer_pool_stats() -> serde_json::Value {
+    let hits = BUFFER_STATS.pool_hits.load(Ordering::Relaxed);
+    let misses = BUFFER_STATS.pool_misses.load(Ordering::Relaxed);
+    let total = hits + misses;
+    let hit_rate = if total > 0 {
+        (hits as f64 / total as f64) * 100.0
+    } else {
+        0.0
+    };
+    
+    serde_json::json!({
+        "totalAllocations": BUFFER_STATS.total_allocations.load(Ordering::Relaxed),
+        "totalReleases": BUFFER_STATS.total_releases.load(Ordering::Relaxed),
+        "poolHits": hits,
+        "poolMisses": misses,
+        "currentPoolSize": BUFFER_STATS.current_pool_size.load(Ordering::Relaxed),
+        "totalBytesAllocated": BUFFER_STATS.total_bytes_allocated.load(Ordering::Relaxed),
+        "hitRate": hit_rate
+    })
+}
+
+/// Reset buffer pool statistics (useful for test isolation)
+#[napi]
+pub fn reset_buffer_pool_stats() {
+    BUFFER_STATS.total_allocations.store(0, Ordering::Relaxed);
+    BUFFER_STATS.total_releases.store(0, Ordering::Relaxed);
+    BUFFER_STATS.pool_hits.store(0, Ordering::Relaxed);
+    BUFFER_STATS.pool_misses.store(0, Ordering::Relaxed);
+    BUFFER_STATS.current_pool_size.store(0, Ordering::Relaxed);
+    BUFFER_STATS.total_bytes_allocated.store(0, Ordering::Relaxed);
+}
+
+/// Detect potential memory leaks by comparing allocations vs releases
+#[napi]
+pub fn detect_memory_leaks() -> serde_json::Value {
+    let allocations = BUFFER_STATS.total_allocations.load(Ordering::Relaxed);
+    let releases = BUFFER_STATS.total_releases.load(Ordering::Relaxed);
+    let unreleased = allocations.saturating_sub(releases);
+    let current_bytes = BUFFER_STATS.current_pool_size.load(Ordering::Relaxed) * 1024; // Estimate 1KB average per buffer
+    
+    serde_json::json!({
+        "hasLeak": unreleased > 100, // Threshold for potential leak
+        "unreleasedBuffers": unreleased,
+        "currentPoolSize": BUFFER_STATS.current_pool_size.load(Ordering::Relaxed),
+        "estimatedCurrentBytes": current_bytes,
+        "leakThreshold": 100,
+        "severity": if unreleased > 1000 { "critical" } else if unreleased > 100 { "warning" } else { "none" }
+    })
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

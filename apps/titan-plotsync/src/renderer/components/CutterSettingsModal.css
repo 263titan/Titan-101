@@ -1,0 +1,170 @@
+// PlotSync — Cutter & ARMS Registration Settings modal styles
+
+.ps-cs-root {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+}
+
+.ps-cs-panel {
+  pointer-events: auto;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(92vw, 560px);
+  max-height: min(88vh, 720px);
+  display: flex;
+  flex-direction: column;
+  background: var(--ps-bg-panel);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--ps-border-strong);
+  border-radius: var(--ps-radius-lg);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  animation: ps-cutter-dock-in 0.2s var(--ps-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-cs-panel { animation: none; }
+}
+
+.ps-cs-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--ps-border);
+  background: rgba(255, 255, 255, 0.02);
+}
+.ps-cs-header h2 {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #f1f5f9;
+  margin: 0;
+}
+.ps-cs-header span {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.ps-cs-body {
+  overflow-y: auto;
+  padding: 12px 16px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ps-cs-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ps-cs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ps-cs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ps-cs-field.span-2 { grid-column: span 2; }
+.ps-cs-field > span {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ps-cs-field.disabled { opacity: 0.45; }
+.ps-cs-field input[type='number'],
+.ps-cs-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid var(--ps-border);
+  border-radius: 6px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.ps-cs-field input:focus,
+.ps-cs-field select:focus {
+  border-color: rgba(34, 211, 238, 0.55);
+}
+.ps-cs-field input:disabled {
+  cursor: not-allowed;
+  color: #64748b;
+}
+
+.ps-cs-check-row {
+  justify-content: flex-end;
+}
+
+.ps-cs-note {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 10px;
+  color: #6ee7b7;
+  background: rgba(31, 138, 109, 0.1);
+  border: 1px solid rgba(31, 138, 109, 0.3);
+  border-radius: 6px;
+}
+
+.ps-cs-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--ps-border);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.ps-cs-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.ps-cs-button.ghost {
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--ps-border);
+}
+.ps-cs-button.ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.ps-cs-button.primary {
+  color: #020617;
+  background: #10b981;
+  border: 1px solid transparent;
+}
+.ps-cs-button.primary:hover {
+  background: #34d399;
+}
+
+@media (max-width: 520px) {
+  .ps-cs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ps-cs-field.span-2 { grid-column: span 2; }
+}

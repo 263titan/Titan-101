@@ -1,19 +1,37 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// Titan MobileSync — Electron Main Process
+﻿// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Titan MobileSync â€” Electron Main Process
 // Mobile device discovery, printer sync, job push to devices, QR code access.
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 import {
   app, BrowserWindow, ipcMain, shell, protocol, net,
   session, nativeTheme,
 } from 'electron';
 import path from 'path';
+import os from 'os';
 import { fileURLToPath } from 'url';
+import { mkdirSync } from 'fs';
 import { createLogger, TITAN_VERSION } from '@titan/common';
 
 const log = createLogger('mobilesync:main');
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// ── Types ────────────────────────────────────────────────────────────────────
+const DEV_MODE = process.env['TITAN_DEV_MODE'] === '1';
+if (DEV_MODE) {
+  const dataDir = path.join(os.tmpdir(), 'TitanMobileSync', 'dev', String(process.pid), 'user-data');
+  const cacheDir = path.join(dataDir, 'cache');
+  const sessionDir = path.join(dataDir, 'session');
+  try { mkdirSync(cacheDir, { recursive: true }); mkdirSync(sessionDir, { recursive: true }); } catch { /* Electron reports failures if unavailable. */ }
+  app.setPath('userData', dataDir);
+  app.setPath('sessionData', sessionDir);
+  app.setPath('cache', cacheDir);
+  app.commandLine.appendSwitch('disable-gpu');
+  app.commandLine.appendSwitch('disable-gpu-compositing');
+  app.commandLine.appendSwitch('in-process-gpu');
+  app.commandLine.appendSwitch('disk-cache-dir', cacheDir);
+  app.disableHardwareAcceleration();
+}
+
+// â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface MobileDevice {
   deviceId: string;
@@ -59,7 +77,7 @@ interface MobileSyncState {
   autoDiscoveryEnabled: boolean;
 }
 
-// ── Persistence ──────────────────────────────────────────────────────────────
+// â”€â”€ Persistence â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const STATE_PATH = path.join(app.getPath('userData'), 'mobilesync-state.json');
 
@@ -84,7 +102,7 @@ async function saveState(state: MobileSyncState): Promise<void> {
   await fs.writeFile(STATE_PATH, JSON.stringify(state, null, 2));
 }
 
-// ── Simulated device discovery ──────────────────────────────────────────────
+// â”€â”€ Simulated device discovery â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function simulateDiscovery(): MobileDevice[] {
   const now = new Date().toISOString();
@@ -147,7 +165,7 @@ function simulatePrinters(): PrinterDevice[] {
     {
       printerId: 'prt-003',
       name: 'Graphtec CE7000',
-      model: 'CE7000-130',
+      model: 'CE7000',
       status: 'idle',
       connectedVia: 'usb',
       queueDepth: 0,
@@ -157,7 +175,7 @@ function simulatePrinters(): PrinterDevice[] {
   ];
 }
 
-// ── Window creation ──────────────────────────────────────────────────────────
+// â”€â”€ Window creation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -177,7 +195,7 @@ async function createWindow(): Promise<BrowserWindow> {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
+      sandbox: !DEV_MODE,
     },
   });
 
@@ -206,10 +224,10 @@ async function createWindow(): Promise<BrowserWindow> {
   return win;
 }
 
-// ── IPC handlers ─────────────────────────────────────────────────────────────
+// â”€â”€ IPC handlers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function registerIpcHandlers(): void {
-  // ── Device discovery ─────────────────────────────────────────────────────
+  // â”€â”€ Device discovery â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('device:discover', async () => {
     const state = await loadState();
     state.devices = simulateDiscovery();
@@ -250,7 +268,7 @@ function registerIpcHandlers(): void {
     return { success: true };
   });
 
-  // ── Printer sync ──────────────────────────────────────────────────────────
+  // â”€â”€ Printer sync â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('printer:list', async () => {
     const printers = simulatePrinters();
     return { printers };
@@ -305,7 +323,7 @@ function registerIpcHandlers(): void {
     return { success: true };
   });
 
-  // ── QR code access ────────────────────────────────────────────────────────
+  // â”€â”€ QR code access â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('qr:generate', async () => {
     const crypto = require('crypto');
     const token = crypto.randomBytes(32).toString('hex');
@@ -318,7 +336,7 @@ function registerIpcHandlers(): void {
     };
   });
 
-  // ── Settings ──────────────────────────────────────────────────────────────
+  // â”€â”€ Settings â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('settings:get', async () => {
     const state = await loadState();
     return { autoDiscoveryEnabled: state.autoDiscoveryEnabled };
@@ -331,7 +349,7 @@ function registerIpcHandlers(): void {
     return { success: true };
   });
 
-  // ── System ────────────────────────────────────────────────────────────────
+  // â”€â”€ System â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('system:get-info', () => ({
     version: TITAN_VERSION,
     platform: process.platform,
@@ -346,7 +364,7 @@ function registerIpcHandlers(): void {
     return { success: false };
   });
 
-  // ── Window ────────────────────────────────────────────────────────────────
+  // â”€â”€ Window â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('window:minimize', () => mainWindow?.minimize());
   ipcMain.handle('window:maximize', () => {
     if (mainWindow?.isMaximized()) mainWindow.unmaximize();
@@ -355,7 +373,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('window:close', () => mainWindow?.close());
 }
 
-// ── Protocol ─────────────────────────────────────────────────────────────────
+// â”€â”€ Protocol â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 if (process.defaultApp && process.argv.length >= 2) {
   app.setAsDefaultProtocolClient('titan', process.execPath, [path.resolve(process.argv[1]!)]);
@@ -363,7 +381,7 @@ if (process.defaultApp && process.argv.length >= 2) {
   app.setAsDefaultProtocolClient('titan');
 }
 
-// ── App lifecycle ────────────────────────────────────────────────────────────
+// â”€â”€ App lifecycle â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 app.whenReady().then(async () => {
   protocol.handle('titan', (request) => {
@@ -401,3 +419,4 @@ app.on('web-contents-created', (_event, contents) => {
     }
   });
 });
+

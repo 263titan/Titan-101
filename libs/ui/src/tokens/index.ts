@@ -151,6 +151,32 @@ export const zIndex = {
 } as const;
 
 // ── CSS custom properties injected into :root ─────────────────────────────────
+export const typographyVariables = {
+  '--titan-font-sans':      typography.fontFamily.sans,
+  '--titan-font-mono':      typography.fontFamily.mono,
+  '--titan-text-xs':        typography.fontSize.xs,
+  '--titan-text-sm':        typography.fontSize.sm,
+  '--titan-text-base':      typography.fontSize.base,
+  '--titan-text-md':        typography.fontSize.md,
+  '--titan-text-lg':        typography.fontSize.lg,
+  '--titan-text-xl':        typography.fontSize.xl,
+  '--titan-text-2xl':       typography.fontSize['2xl'],
+  '--titan-text-3xl':       typography.fontSize['3xl'],
+  '--titan-weight-normal':   String(typography.fontWeight.normal),
+  '--titan-weight-medium':   String(typography.fontWeight.medium),
+  '--titan-weight-semibold': String(typography.fontWeight.semibold),
+  '--titan-weight-bold':     String(typography.fontWeight.bold),
+  '--titan-leading-tight':   String(typography.lineHeight.tight),
+  '--titan-leading-snug':    String(typography.lineHeight.snug),
+  '--titan-leading-normal':  String(typography.lineHeight.normal),
+  '--titan-leading-relaxed': String(typography.lineHeight.relaxed),
+  '--titan-tracking-tight':  typography.letterSpacing.tight,
+  '--titan-tracking-normal': typography.letterSpacing.normal,
+  '--titan-tracking-wide':   typography.letterSpacing.wide,
+  '--titan-tracking-wider':  typography.letterSpacing.wider,
+  '--titan-tracking-widest': typography.letterSpacing.widest,
+} as const;
+
 export const cssVariables = {
   light: {
     '--titan-bg':           colors.surface.base,

@@ -1,0 +1,28 @@
+.ps-preferences-modal { width: min(560px, calc(100vw - 32px)); padding: 0; overflow: hidden; }
+.ps-preferences-modal .ps-modal-header { align-items: flex-start; }
+.ps-preferences-modal .ps-modal-header strong { display: block; color: #f2f8fa; font-size: 15px; }
+.ps-preferences-modal .ps-modal-header span { display: block; margin-top: 3px; color: #82939b; font-size: 10px; }
+.ps-preferences-body { max-height: min(590px, calc(100vh - 220px)); overflow: auto; padding: 2px 16px 14px; background: #12171c; color: #d9e3e8; font-family: Inter, "Segoe UI", system-ui, sans-serif; font-size: 11px; }
+.ps-preferences-section { padding: 15px 0; border-bottom: 1px solid #2b363c; }
+.ps-preferences-section-title { display: flex; gap: 8px; margin-bottom: 11px; color: #eef5f7; font-size: 10px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.ps-preferences-section-title span { color: #4dcfb3; font-family: Consolas, monospace; }
+.ps-preferences-field { display: grid; grid-template-columns: 1fr 190px; align-items: center; gap: 14px; min-height: 34px; color: #aebcc2; }
+.ps-preferences-field select { width: 100%; box-sizing: border-box; padding: 7px 8px; border: 1px solid #3a474e; border-radius: 4px; background: #1b2227; color: #e0e8eb; font: inherit; outline: none; }
+.ps-preferences-field select:focus { border-color: #2fc6aa; }
+.ps-preferences-toggle { display: flex; align-items: center; gap: 9px; min-height: 39px; cursor: pointer; }
+.ps-preferences-toggle input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ps-preferences-toggle > span { display: grid; width: 25px; height: 14px; flex: 0 0 25px; place-items: center; border: 1px solid #596971; border-radius: 8px; background: #20282d; }
+.ps-preferences-toggle > span::after { width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; background: #82919a; content: ''; transition: .15s; }
+.ps-preferences-toggle input:checked + span { border-color: #2fc6aa; background: #216b5a; }
+.ps-preferences-toggle input:checked + span::after { margin-right: -9px; background: #eafff9; }
+.ps-preferences-toggle strong, .ps-preferences-toggle small { display: block; }
+.ps-preferences-toggle strong { color: #cbd7db; font-size: 10px; font-weight: 650; }
+.ps-preferences-toggle small { margin-top: 2px; color: #74848c; font-size: 9px; }
+.ps-preferences-callout { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 11px; border: 1px solid rgba(47, 198, 170, .25); border-radius: 5px; background: rgba(47, 198, 170, .07); }
+.ps-preferences-callout strong, .ps-preferences-callout span { display: block; }
+.ps-preferences-callout strong { color: #bdeee3; font-size: 10px; }
+.ps-preferences-callout span { margin-top: 3px; color: #839a9d; font-size: 9px; }
+.ps-preferences-callout button { flex: 0 0 auto; padding: 6px 8px; border: 1px solid #2b9e83; border-radius: 4px; background: #207c68; color: #effffb; cursor: pointer; font: inherit; font-weight: 700; }
+.ps-preferences-modal .ps-modal-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 11px 16px; background: #101519; }
+.ps-preferences-saved { margin-right: auto; color: #64dec5; font-size: 9px; }
+@media (max-width: 520px) { .ps-preferences-field { grid-template-columns: 1fr; gap: 5px; padding: 5px 0; } .ps-preferences-callout { align-items: flex-start; flex-direction: column; } }

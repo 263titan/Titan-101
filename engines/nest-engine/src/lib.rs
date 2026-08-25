@@ -6,6 +6,7 @@
 
 pub mod nest;
 pub mod nfp;
+pub mod parametric;
 pub mod polygon;
 
 pub use nest::{NestShape, PlacedShape, TrueShapeNestResult, nest_true_shape};

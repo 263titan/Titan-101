@@ -6,7 +6,7 @@
   "author": "263Titan",
   "main": "./out/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "node ../../scripts/launcher-dev.mjs",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "package": "electron-builder",

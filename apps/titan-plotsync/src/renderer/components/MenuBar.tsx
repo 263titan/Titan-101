@@ -22,12 +22,23 @@ interface MenuDef {
   items: MenuItem[];
 }
 
-export function MenuBar() {
+interface MenuBarProps {
+  onImport?: () => void;
+  onContour?: () => void;
+  onNest?: () => void;
+  onPlotCut?: () => void;
+  onPreferences?: () => void;
+  onCutterSetup?: () => void;
+}
+
+export function MenuBar({ onImport, onContour, onNest, onPlotCut, onPreferences, onCutterSetup }: MenuBarProps) {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
   const menuBarRef = useRef<HTMLDivElement>(null);
 
   const shapes = useCanvasStore((s) => s.shapes);
   const selectedIds = useCanvasStore((s) => s.selectedIds);
+  const newDocument = useCanvasStore((s) => s.newDocument);
   const store = useCanvasStore.getState;
 
   const menus: MenuDef[] = [
@@ -35,7 +46,7 @@ export function MenuBar() {
       id: 'file',
       label: 'File',
       items: [
-        { label: 'New', shortcut: 'Ctrl+N', action: () => { if (confirm('Clear canvas?')) { store().clearSelection(); useCanvasStore.setState({ shapes: [] }); } } },
+        { label: 'New', shortcut: 'Ctrl+N', action: newDocument },
         { label: 'Open...', shortcut: 'Ctrl+O', disabled: true },
         { label: 'Open Recent', disabled: true, submenu: [] },
         { divider: true, label: '' },
@@ -43,20 +54,20 @@ export function MenuBar() {
         { label: 'Save As...', shortcut: 'Ctrl+Shift+S', disabled: true },
         { label: 'Save as Template...', disabled: true },
         { divider: true, label: '' },
-        { label: 'Import...', shortcut: 'Ctrl+I', disabled: true },
+        { label: 'Import Vector...', shortcut: 'Ctrl+I', action: onImport },
         { label: 'Export...', shortcut: 'Ctrl+E', action: () => exportSVG(shapes) },
         { label: 'Export As...', disabled: true },
         { divider: true, label: '' },
-        { label: 'Print...', shortcut: 'Ctrl+P', disabled: true },
+        { label: 'Plot & Cut Job...', shortcut: 'Ctrl+P', action: onPlotCut },
         { label: 'Print Setup...', disabled: true },
         { divider: true, label: '' },
         { label: 'Send to...', disabled: true },
         { label: 'Publish to PDF', disabled: true },
         { divider: true, label: '' },
         { label: 'Document Properties...', disabled: true },
-        { label: 'Preferences...', shortcut: 'Ctrl+J', disabled: true },
+        { label: 'Preferences...', shortcut: 'Ctrl+J', action: onPreferences },
         { divider: true, label: '' },
-        { label: 'Close', shortcut: 'Ctrl+W', action: () => {} },
+        { label: 'Close', shortcut: 'Ctrl+W', action: () => { void window.titanPlotsync?.window.close(); } },
       ],
     },
     {
@@ -99,14 +110,14 @@ export function MenuBar() {
         { label: 'Pan', disabled: true },
         { label: 'Scroll', disabled: true },
         { divider: true, label: '' },
-        { label: 'Show Grid', action: () => {} },
-        { label: 'Show Rulers', action: () => {} },
-        { label: 'Show Guidelines', action: () => {} },
+        { label: 'Show Grid', disabled: true },
+        { label: 'Show Rulers', disabled: true },
+        { label: 'Show Guidelines', disabled: true },
         { label: 'Show Guides Object', disabled: true },
         { divider: true, label: '' },
-        { label: 'Snap to Grid', action: () => {} },
-        { label: 'Snap to Guidelines', action: () => {} },
-        { label: 'Snap to Objects', action: () => {} },
+        { label: 'Snap to Grid', action: () => store().toggleSnapToGrid() },
+        { label: 'Snap to Guidelines', disabled: true },
+        { label: 'Snap to Objects', disabled: true },
         { divider: true, label: '' },
         { label: 'Wireframe', disabled: true },
         { label: 'Enhanced', disabled: true },
@@ -138,7 +149,7 @@ export function MenuBar() {
         { label: 'Master Layer...', disabled: true },
         { divider: true, label: '' },
         { label: 'Guidelines Setup...', disabled: true },
-        { label: 'Snap to Guidelines', action: () => {} },
+        { label: 'Snap to Guidelines', disabled: true },
         { divider: true, label: '' },
         { label: 'Color Management...', disabled: true },
       ],
@@ -166,6 +177,7 @@ export function MenuBar() {
         { divider: true, label: '' },
         { label: 'Combine', shortcut: 'Ctrl+L', action: () => store().combineSelected() },
         { label: 'Break Apart', shortcut: 'Ctrl+K', action: () => store().breakApartSelected() },
+        { label: 'Reverse Direction', action: () => { const s = store(); s.selectedIds.forEach(id => s.reversePath(id)); } },
         { divider: true, label: '' },
         { label: 'Boolean', disabled: true, submenu: [
           { label: 'Union', action: () => store().booleanOperation('union') },
@@ -239,6 +251,21 @@ export function MenuBar() {
         { divider: true, label: '' },
         { label: 'Clone Effect', disabled: true },
         { label: 'Copy Effect', disabled: true },
+      ],
+    },
+    {
+      id: 'cut',
+      label: 'Cut',
+      items: [
+        { label: 'Generate Contour Cutline', shortcut: 'C', action: onContour },
+        { label: 'Registration Marks', disabled: true },
+        { divider: true, label: '' },
+        { label: 'True-Shape Nest...', action: onNest },
+        { label: 'Cut Path Optimization', disabled: true },
+        { divider: true, label: '' },
+        { label: 'Plot & Cut Job...', shortcut: 'Ctrl+P', action: onPlotCut },
+        { divider: true, label: '' },
+        { label: 'Cutter Setup...', action: onCutterSetup },
       ],
     },
     {
@@ -326,7 +353,7 @@ export function MenuBar() {
       id: 'tools',
       label: 'Tools',
       items: [
-        { label: 'Options...', shortcut: 'Ctrl+J', disabled: true },
+        { label: 'Options...', shortcut: 'Ctrl+J', action: onPreferences },
         { label: 'Customization...', disabled: true },
         { divider: true, label: '' },
         { label: 'Color Styles...', disabled: true },
@@ -391,7 +418,7 @@ export function MenuBar() {
         { label: 'Customer Support', disabled: true },
         { label: 'Technical Support', disabled: true },
         { divider: true, label: '' },
-        { label: 'About PlotSync...', action: () => {} },
+        { label: 'About PlotSync...', disabled: true },
       ],
     },
   ];
@@ -408,11 +435,17 @@ export function MenuBar() {
 
   const handleMenuClick = useCallback((id: string) => {
     setOpenMenu((prev) => (prev === id ? null : id));
+    setOpenSubmenu(null);
   }, []);
 
   const handleMenuHover = useCallback((id: string) => {
-    if (openMenu) setOpenMenu(id);
+    if (openMenu) {
+      setOpenMenu(id);
+      setOpenSubmenu(null);
+    }
   }, [openMenu]);
+
+  const renderable = (item: MenuItem) => !item.disabled && (Boolean(item.divider) || Boolean(item.action) || Boolean(item.submenu?.some((subitem) => !subitem.disabled && (subitem.action || subitem.submenu))));
 
   return (
     <div className="ps-menu-bar" ref={menuBarRef}>
@@ -427,21 +460,40 @@ export function MenuBar() {
           </button>
           {openMenu === menu.id && (
             <div className="ps-menu-dropdown">
-              {menu.items.map((item, i) =>
+              {menu.items.filter(renderable).map((item, i) =>
                 item.divider ? (
                   <div key={i} className="ps-menu-divider" />
                 ) : (
-                  <button
-                    key={i}
-                    className={`ps-menu-entry${item.disabled ? ' disabled' : ''}`}
-                    onClick={() => {
-                      if (!item.disabled) item.action?.();
-                      setOpenMenu(null);
-                    }}
-                  >
-                    <span>{item.label}</span>
-                    {item.shortcut && <span className="ps-menu-shortcut">{item.shortcut}</span>}
-                  </button>
+                  <React.Fragment key={i}>
+                    <button
+                      className="ps-menu-entry"
+                      aria-haspopup={item.submenu ? 'menu' : undefined}
+                      aria-expanded={item.submenu ? openSubmenu === `${menu.id}:${i}` : undefined}
+                      onClick={() => {
+                        if (item.submenu) {
+                          setOpenSubmenu((current) => current === `${menu.id}:${i}` ? null : `${menu.id}:${i}`);
+                          return;
+                        }
+                        item.action?.();
+                        setOpenMenu(null);
+                      }}
+                    >
+                      <span>{item.label}{item.submenu && <span className="ps-menu-submenu-arrow">›</span>}</span>
+                      {item.shortcut && <span className="ps-menu-shortcut">{item.shortcut}</span>}
+                    </button>
+                    {item.submenu && openSubmenu === `${menu.id}:${i}` && (
+                      <div className="ps-menu-submenu" role="menu">
+                        {item.submenu.filter(renderable).map((subitem, subindex) => subitem.divider ? (
+                          <div key={subindex} className="ps-menu-divider" />
+                        ) : (
+                          <button key={subindex} type="button" className="ps-menu-entry" role="menuitem" onClick={() => { subitem.action?.(); setOpenMenu(null); setOpenSubmenu(null); }}>
+                            <span>{subitem.label}</span>
+                            {subitem.shortcut && <span className="ps-menu-shortcut">{subitem.shortcut}</span>}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </React.Fragment>
                 )
               )}
             </div>

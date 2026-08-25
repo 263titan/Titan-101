@@ -1,36 +1,25 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// PlotSync Design Studio — Canvas Store
+﻿// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// PlotSync Design Studio â€” Canvas Store
 // Zustand store for all canvas state. Uses canvas-operations for real tool logic.
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 import { create } from 'zustand';
-import type { CanvasShape, PathSegment, Point2D, SelectionHandle, DragState } from '../engine/canvas-operations.js';
+import type { CanvasShape, PathSegment, Point2D, DragState, Subpath, BooleanOpType, TextTypography } from '../engine/canvas-operations.js';
 import {
   hitTestAll, hitTestHandle,
-  createPathShape,
-  resizeShape, rotateShape,
-  booleanOp, contourShape, simplifyShape, convexHullShape,
-  smoothPath,
-  type BooleanOpType,
+  createPathShape, createGroupShape, createTextShape, applyTextTypography,
+  moveShapes, resizeShape, rotateShape, updateShapeGeometry, bakeGroupTransform,
+  booleanOp, contourShape, simplifyShape, convexHullShape, smoothPath,
+  nextShapeId,
 } from '../engine/canvas-operations.js';
-import {
-  createPenToolState,
-  computeHandleOut,
-  computeHandleIn,
-  constrainAngle,
-  moveAnchor,
-  type PenToolState,
-} from '../engine/pen-tool.js';
 import { getToolEngine } from '../engine/tool-engine.js';
+import type { PenToolState } from '../engine/pen-tool.js';
+import { createPenToolState, computeHandleIn, computeHandleOut, constrainAngle, moveAnchor } from '../engine/pen-tool.js';
+import type { BooleanOp } from '../engine/path-ops-engine.js';
+import { executePathOperationOnShapes } from '../engine/path-ops-engine.js';
 
-let _shapeCounter = 0;
-
-function nextShapeId(): string {
-  return `shape-${Date.now()}-${(++_shapeCounter).toString(36)}`;
-}
-
-export type { CanvasShape, PathSegment, Point2D, SelectionHandle };
-
+/** A named layer in the document. */
 export interface Layer {
   id: string;
   name: string;
@@ -43,7 +32,39 @@ export interface UndoEntry {
   shapes: CanvasShape[];
 }
 
+export type DocumentUnit = 'millimeters' | 'inches';
+
+/** Persisted workspace data for one open PlotSync document tab. */
+export interface DocumentSession {
+  id: string;
+  name: string;
+  number: number;
+  layers: Layer[];
+  activeLayerId: string;
+  shapes: CanvasShape[];
+  selectedIds: string[];
+  zoom: number;
+  panX: number;
+  panY: number;
+  artboardW: number;
+  artboardH: number;
+  documentUnit: DocumentUnit;
+  nudgeDistance: number;
+  duplicateOffsetX: number;
+  duplicateOffsetY: number;
+  strokeColor: string;
+  fillColor: string;
+  strokeWidth: number;
+  clipboard: CanvasShape[];
+  undoStack: UndoEntry[];
+  redoStack: UndoEntry[];
+}
+
 interface CanvasState {
+  // Open document workspaces
+  documents: DocumentSession[];
+  activeDocumentId: string;
+
   // Layers
   layers: Layer[];
   activeLayerId: string;
@@ -58,6 +79,12 @@ interface CanvasState {
   panY: number;
   artboardW: number;
   artboardH: number;
+  documentUnit: DocumentUnit;
+  documentName: string;
+  documentNumber: number;
+  nudgeDistance: number;
+  duplicateOffsetX: number;
+  duplicateOffsetY: number;
 
   // Cursor (canvas-space)
   cursorX: number;
@@ -99,12 +126,30 @@ interface CanvasState {
   addShape: (shape: CanvasShape) => void;
   addShapes: (shapes: CanvasShape[]) => void;
   updateShape: (id: string, patch: Partial<CanvasShape>) => void;
+  updateSelectedShapes: (patch: Partial<CanvasShape>) => void;
+  /** Create a text shape at a canvas point (mm-authoritative typography), select it, return it. */
+  addTextShape: (input: {
+    pos: Point2D; text: string; fontSizePx?: number; fontFamily?: string;
+    typography?: Partial<TextTypography>; fill?: string;
+  }) => CanvasShape | null;
+  /** Live-edit typography on the selected text shape; recomputes bbox + preview px. */
+  updateSelectedTextTypography: (patch: Partial<TextTypography>) => void;
+  /** Replace the string content of the selected text shape; recomputes bbox + preview px. */
+  updateSelectedTextContent: (text: string) => void;
   removeShape: (id: string) => void;
   removeShapes: (ids: string[]) => void;
   selectShape: (id: string, additive?: boolean) => void;
   selectShapes: (ids: string[], additive?: boolean) => void;
   clearSelection: () => void;
   setZoom: (z: number) => void;
+  setArtboardSize: (width: number, height: number) => void;
+  setDocumentUnit: (unit: DocumentUnit) => void;
+  setDocumentName: (name: string) => void;
+  newDocument: () => void;
+  switchDocument: (id: string) => void;
+  closeDocument: (id: string) => void;
+  setNudgeDistance: (distance: number) => void;
+  setDuplicateOffset: (x: number, y: number) => void;
   zoomAtPoint: (delta: number, cx: number, cy: number) => void;
   setPan: (x: number, y: number) => void;
   setStrokeColor: (c: string) => void;
@@ -166,6 +211,10 @@ interface CanvasState {
 
   // Simplify
   simplifySelected: (tolerance: number) => void;
+  /** Simplify all selected shapes (multi-select aware) */
+  simplifySelectedPaths: (tolerance: number) => void;
+  /** Apply a vector path op (combine/weld/intersect/trim/frontMinusBack/backMinusFront) to the selection */
+  applyPathOp: (op: BooleanOp) => void;
 
   // Smooth
   smoothSelected: () => void;
@@ -187,11 +236,106 @@ interface CanvasState {
   // Preview
   setPreviewShape: (shape: CanvasShape | null) => void;
 
-  /** Screen → canvas coords */
+  /** Screen â†’ canvas coords */
   screenToCanvas: (sx: number, sy: number, viewportRect: DOMRect) => Point2D;
 }
 
+let _documentCounter = 1;
+
+function createDocumentSession(number: number): DocumentSession {
+  const id = `document-${Date.now()}-${(++_documentCounter).toString(36)}`;
+  // A4 sheet at 96 dpi: 210mm Ã— 297mm â†’ pixels
+  const PX_PER_MM = 96 / 25.4; // â‰ˆ 3.7795 px/mm
+  const defaultW = Math.round(210 * PX_PER_MM); // 794px
+  const defaultH = Math.round(297 * PX_PER_MM); // 1123px
+  return {
+    id,
+    name: `Untitled-${number}`,
+    number,
+    layers: [{ id: 'layer-1', name: 'Layer 1', visible: true, locked: false, color: '#1f8a6d' }],
+    activeLayerId: 'layer-1',
+    shapes: [],
+    selectedIds: [],
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    artboardW: defaultW,
+    artboardH: defaultH,
+    documentUnit: 'millimeters',
+    nudgeDistance: 1 * PX_PER_MM,          // 1mm nudge
+    duplicateOffsetX: 5 * PX_PER_MM,       // 5mm offset
+    duplicateOffsetY: 5 * PX_PER_MM,
+    strokeColor: '#1a1a2e',
+    fillColor: 'transparent',
+    strokeWidth: 1,
+    clipboard: [],
+    undoStack: [],
+    redoStack: [],
+  };
+}
+
+function snapshotDocument(state: CanvasState): DocumentSession {
+  return {
+    id: state.activeDocumentId,
+    name: state.documentName,
+    number: state.documentNumber,
+    layers: state.layers,
+    activeLayerId: state.activeLayerId,
+    shapes: state.shapes,
+    selectedIds: state.selectedIds,
+    zoom: state.zoom,
+    panX: state.panX,
+    panY: state.panY,
+    artboardW: state.artboardW,
+    artboardH: state.artboardH,
+    documentUnit: state.documentUnit,
+    nudgeDistance: state.nudgeDistance,
+    duplicateOffsetX: state.duplicateOffsetX,
+    duplicateOffsetY: state.duplicateOffsetY,
+    strokeColor: state.strokeColor,
+    fillColor: state.fillColor,
+    strokeWidth: state.strokeWidth,
+    clipboard: state.clipboard,
+    undoStack: state.undoStack,
+    redoStack: state.redoStack,
+  };
+}
+
+function stateFromDocument(session: DocumentSession): Partial<CanvasState> {
+  return {
+    documentName: session.name,
+    documentNumber: session.number,
+    layers: session.layers,
+    activeLayerId: session.activeLayerId,
+    shapes: session.shapes,
+    selectedIds: session.selectedIds,
+    zoom: session.zoom,
+    panX: session.panX,
+    panY: session.panY,
+    artboardW: session.artboardW,
+    artboardH: session.artboardH,
+    documentUnit: session.documentUnit,
+    nudgeDistance: session.nudgeDistance,
+    duplicateOffsetX: session.duplicateOffsetX,
+    duplicateOffsetY: session.duplicateOffsetY,
+    strokeColor: session.strokeColor,
+    fillColor: session.fillColor,
+    strokeWidth: session.strokeWidth,
+    clipboard: session.clipboard,
+    undoStack: session.undoStack,
+    redoStack: session.redoStack,
+    dragState: null,
+    previewShape: null,
+    penState: createPenToolState(),
+    marqueeRect: null,
+  };
+}
+
+const initialDocument = createDocumentSession(1);
+
 export const useCanvasStore = create<CanvasState>((set, get) => ({
+  documents: [initialDocument],
+  activeDocumentId: initialDocument.id,
   layers: [{ id: 'layer-1', name: 'Layer 1', visible: true, locked: false, color: '#1f8a6d' }],
   activeLayerId: 'layer-1',
   shapes: [],
@@ -199,8 +343,14 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   zoom: 1,
   panX: 0,
   panY: 0,
-  artboardW: 800,
-  artboardH: 560,
+  artboardW: Math.round(210 * (96 / 25.4)), // A4 width: 210mm at 96dpi = 794px
+  artboardH: Math.round(297 * (96 / 25.4)), // A4 height: 297mm at 96dpi = 1123px
+  documentUnit: 'millimeters',
+  documentName: 'Untitled-1',
+  documentNumber: 1,
+  nudgeDistance: 96 / 25.4,           // 1mm in px
+  duplicateOffsetX: 5 * (96 / 25.4),  // 5mm in px
+  duplicateOffsetY: 5 * (96 / 25.4),  // 5mm in px
   cursorX: 0,
   cursorY: 0,
   dragState: null,
@@ -210,7 +360,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   strokeColor: '#1a1a2e',
   fillColor: 'transparent',
   strokeWidth: 1,
-  activeToolId: 'select',
+  activeToolId: 'pick',
   activeFamilyId: 'selection',
   clipboard: [],
   snapToGrid: false,
@@ -254,8 +404,68 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   updateShape: (id, patch) =>
     set((s) => ({
-      shapes: s.shapes.map((sh) => (sh.id === id ? { ...sh, ...patch } : sh)),
+      shapes: s.shapes.map((sh) => (sh.id === id ? updateShapeGeometry(sh, patch) : sh)),
     })),
+
+  updateSelectedShapes: (patch) => {
+    const s = get();
+    if (s.selectedIds.length === 0) return;
+    get().pushUndo();
+    const idSet = new Set(s.selectedIds);
+    set((prev) => ({
+      shapes: prev.shapes.map((sh) => (idSet.has(sh.id) ? updateShapeGeometry(sh, patch) : sh)),
+    }));
+  },
+
+  addTextShape: ({ pos, text, fontSizePx, fontFamily, typography, fill }) => {
+    const s = get();
+    if (!text.trim()) return null;
+    get().pushUndo();
+    const shape = createTextShape(
+      pos, text, s.activeLayerId,
+      'transparent', fill ?? s.strokeColor,
+      fontSizePx ?? 24, fontFamily ?? 'Inter, sans-serif',
+      typography,
+    );
+    set((prev) => ({
+      shapes: [...prev.shapes, shape],
+      selectedIds: [shape.id],
+    }));
+    return shape;
+  },
+
+  updateSelectedTextTypography: (patch) => {
+    const s = get();
+    if (s.selectedIds.length === 0) return;
+    get().pushUndo();
+    const idSet = new Set(s.selectedIds);
+    set((prev) => ({
+      shapes: prev.shapes.map((sh) => {
+        if (!idSet.has(sh.id)) return sh;
+        if (sh.type !== 'text') return sh;
+        // applyTextTypography mutates; clone first so Zustand sees a new ref.
+        const clone: CanvasShape = JSON.parse(JSON.stringify(sh));
+        applyTextTypography(clone, patch);
+        return clone;
+      }),
+    }));
+  },
+
+  updateSelectedTextContent: (text) => {
+    const s = get();
+    if (s.selectedIds.length !== 1) return;
+    get().pushUndo();
+    const id = s.selectedIds[0]!;
+    set((prev) => ({
+      shapes: prev.shapes.map((sh) => {
+        if (sh.id !== id || sh.type !== 'text') return sh;
+        const clone: CanvasShape = JSON.parse(JSON.stringify(sh));
+        clone.text = text;
+        applyTextTypography(clone, {});
+        return clone;
+      }),
+    }));
+  },
 
   removeShape: (id) =>
     set((s) => ({
@@ -289,6 +499,73 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   setZoom: (z) => set({ zoom: Math.max(0.05, Math.min(20, z)) }),
 
+  setArtboardSize: (width, height) => set({
+    artboardW: Math.max(10, width),
+    artboardH: Math.max(10, height),
+  }),
+
+  setDocumentUnit: (unit) => set({ documentUnit: unit }),
+  setDocumentName: (name) => set((state) => {
+    const normalized = name.trim().slice(0, 120) || `Untitled-${state.documentNumber}`;
+    return {
+      documentName: normalized,
+      documents: state.documents.map((document) =>
+        document.id === state.activeDocumentId ? { ...document, name: normalized } : document,
+      ),
+    };
+  }),
+  newDocument: () => set((state) => {
+    const current = snapshotDocument(state);
+    const savedDocuments = state.documents.map((document) =>
+      document.id === state.activeDocumentId ? current : document,
+    );
+    const nextNumber = Math.max(state.documentNumber, ...savedDocuments.map((document) => document.number)) + 1;
+    const next = createDocumentSession(nextNumber);
+    return {
+      ...stateFromDocument(next),
+      documents: [...savedDocuments, next],
+      activeDocumentId: next.id,
+      cursorX: 0,
+      cursorY: 0,
+    };
+  }),
+  switchDocument: (id) => set((state) => {
+    if (id === state.activeDocumentId) return {};
+    const target = state.documents.find((document) => document.id === id);
+    if (!target) return {};
+    const current = snapshotDocument(state);
+    return {
+      ...stateFromDocument(target),
+      documents: state.documents.map((document) =>
+        document.id === state.activeDocumentId ? current : document,
+      ),
+      activeDocumentId: target.id,
+      cursorX: 0,
+      cursorY: 0,
+    };
+  }),
+  closeDocument: (id) => set((state) => {
+    if (state.documents.length <= 1) return {};
+    const current = snapshotDocument(state);
+    const savedDocuments = state.documents.map((document) =>
+      document.id === state.activeDocumentId ? current : document,
+    );
+    const closingIndex = savedDocuments.findIndex((document) => document.id === id);
+    if (closingIndex < 0) return {};
+    const remaining = savedDocuments.filter((document) => document.id !== id);
+    if (id !== state.activeDocumentId) return { documents: remaining };
+    const next = remaining[Math.min(closingIndex, remaining.length - 1)]!;
+    return {
+      ...stateFromDocument(next),
+      documents: remaining,
+      activeDocumentId: next.id,
+      cursorX: 0,
+      cursorY: 0,
+    };
+  }),
+  setNudgeDistance: (distance) => set({ nudgeDistance: Math.max(0.01, distance) }),
+  setDuplicateOffset: (x, y) => set({ duplicateOffsetX: x, duplicateOffsetY: y }),
+
   zoomAtPoint: (delta, cx, cy) => {
     const s = get();
     const oldZoom = s.zoom;
@@ -307,7 +584,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   setFillColor: (c) => set({ fillColor: c }),
   setStrokeWidth: (w) => set({ strokeWidth: w }),
 
-  // ── Apply style to selected ─────────────────────────────────────────────
+  // â”€â”€ Apply style to selected â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   applyStyleToSelected: () => {
     const s = get();
@@ -323,13 +600,14 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     }));
   },
 
-  // ── Duplicate ────────────────────────────────────────────────────────────
+  // â”€â”€ Duplicate â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   duplicateSelected: () => {
     const s = get();
     if (s.selectedIds.length === 0) return;
     get().pushUndo();
-    const offset = 20;
+    const offsetX = s.duplicateOffsetX;
+    const offsetY = s.duplicateOffsetY;
     const newIds: string[] = [];
     const newShapes: CanvasShape[] = [];
     for (const id of s.selectedIds) {
@@ -337,15 +615,15 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       if (!orig) continue;
       const clone: CanvasShape = {
         ...orig,
-        id: `shape-${Date.now()}-${(++_shapeCounter).toString(36)}`,
-        x: orig.x + offset,
-        y: orig.y + offset,
-        points: orig.points.map((p) => ({ x: p.x + offset, y: p.y + offset })),
+        id: nextShapeId(),
+        x: orig.x + offsetX,
+        y: orig.y + offsetY,
+        points: orig.points.map((p) => ({ x: p.x + offsetX, y: p.y + offsetY })),
         pathSegments: orig.pathSegments.map((seg) => ({
           ...seg,
-          anchor: { x: seg.anchor.x + offset, y: seg.anchor.y + offset },
-          handleIn: seg.handleIn ? { x: seg.handleIn.x + offset, y: seg.handleIn.y + offset } : null,
-          handleOut: seg.handleOut ? { x: seg.handleOut.x + offset, y: seg.handleOut.y + offset } : null,
+          anchor: { x: seg.anchor.x + offsetX, y: seg.anchor.y + offsetY },
+          handleIn: seg.handleIn ? { x: seg.handleIn.x + offsetX, y: seg.handleIn.y + offsetY } : null,
+          handleOut: seg.handleOut ? { x: seg.handleOut.x + offsetX, y: seg.handleOut.y + offsetY } : null,
         })),
       };
       newShapes.push(clone);
@@ -357,29 +635,16 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     }));
   },
 
-  // ── Nudge ────────────────────────────────────────────────────────────────
+  // â”€â”€ Nudge â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   nudgeSelected: (dx, dy) => {
     const s = get();
     if (s.selectedIds.length === 0) return;
     get().pushUndo();
-    const idSet = new Set(s.selectedIds);
-    set((prev) => ({
-      shapes: prev.shapes.map((sh) => {
-        if (!idSet.has(sh.id)) return sh;
-        const newPts = sh.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
-        const newSegs = sh.pathSegments.map((seg) => ({
-          ...seg,
-          anchor: { x: seg.anchor.x + dx, y: seg.anchor.y + dy },
-          handleIn: seg.handleIn ? { x: seg.handleIn.x + dx, y: seg.handleIn.y + dy } : null,
-          handleOut: seg.handleOut ? { x: seg.handleOut.x + dx, y: seg.handleOut.y + dy } : null,
-        }));
-        return { ...sh, x: sh.x + dx, y: sh.y + dy, points: newPts, pathSegments: newSegs };
-      }),
-    }));
+    set((prev) => ({ shapes: moveShapes(prev.shapes, s.selectedIds, dx, dy) }));
   },
 
-  // ── Rotate ────────────────────────────────────────────────────────────────
+  // â”€â”€ Rotate â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   rotateSelected: (angleRad) => {
     const s = get();
@@ -393,7 +658,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     }));
   },
 
-  // ── Drag Operations ──────────────────────────────────────────────────────
+  // â”€â”€ Drag Operations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   startDrag: (state) => set({ dragState: state }),
 
@@ -435,7 +700,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
         return newShapes;
       }
 
-      // Restore originals first, then apply delta — prevents compounding
+      // Restore originals first, then apply delta â€” prevents compounding
       let snapDx = dx;
       let snapDy = dy;
       // Grid snapping: snap the first selected shape's position
@@ -455,14 +720,25 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
         if (!idSet.has(sh.id)) return sh;
         const orig = ds.startShapes.get(sh.id);
         if (!orig) return sh;
-        const newPts = orig.points.map((p) => ({ x: p.x + snapDx, y: p.y + snapDy }));
-        const newSegs = orig.pathSegments.map((seg) => ({
-          ...seg,
-          anchor: { x: seg.anchor.x + snapDx, y: seg.anchor.y + snapDy },
-          handleIn: seg.handleIn ? { x: seg.handleIn.x + snapDx, y: seg.handleIn.y + snapDy } : null,
-          handleOut: seg.handleOut ? { x: seg.handleOut.x + snapDx, y: seg.handleOut.y + snapDy } : null,
-        }));
-        return { ...sh, x: orig.x + snapDx, y: orig.y + snapDy, width: orig.width, height: orig.height, points: newPts, pathSegments: newSegs };
+        const restored: CanvasShape = {
+          ...sh,
+          x: orig.x,
+          y: orig.y,
+          width: orig.width,
+          height: orig.height,
+          points: orig.points.map((point) => ({ ...point })),
+          pathSegments: orig.pathSegments.map((segment) => ({
+            ...segment,
+            anchor: { ...segment.anchor },
+            handleIn: segment.handleIn ? { ...segment.handleIn } : null,
+            handleOut: segment.handleOut ? { ...segment.handleOut } : null,
+          })),
+          // Reset compound loops to drag-start too — keeping the current ones
+          // re-applies the frame delta on top of the previous frame (runaway).
+          subpaths: orig.subpaths ? JSON.parse(JSON.stringify(orig.subpaths)) as Subpath[] : undefined,
+          childShapes: orig.childShapes ? JSON.parse(JSON.stringify(orig.childShapes)) as CanvasShape[] : undefined,
+        };
+        return moveShapes([restored], [restored.id], snapDx, snapDy)[0] ?? sh;
       });
       set({ shapes: newShapes });
       return newShapes;
@@ -474,8 +750,11 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       if (orig) {
         const base = s.shapes.find((sh) => sh.id === id);
         if (base) {
-          const restored = { ...base, x: orig.x, y: orig.y, width: orig.width, height: orig.height, points: [...orig.points] };
-          const resized = resizeShape(restored, ds.handleId, dx, dy, ds.shiftKey, ds.altKey);
+          const restored = { ...base, x: orig.x, y: orig.y, width: orig.width, height: orig.height, points: [...orig.points], pathSegments: orig.pathSegments.map((segment) => ({ ...segment, anchor: { ...segment.anchor }, handleIn: segment.handleIn ? { ...segment.handleIn } : null, handleOut: segment.handleOut ? { ...segment.handleOut } : null })), subpaths: orig.subpaths ? JSON.parse(JSON.stringify(orig.subpaths)) as Subpath[] : undefined, childShapes: orig.childShapes ? JSON.parse(JSON.stringify(orig.childShapes)) as CanvasShape[] : undefined };
+          // Raster images keep their intrinsic aspect ratio while scaling —
+          // the visible pixels must stay glued to every edge of the box.
+          const proportional = ds.shiftKey || base.type === 'image';
+          const resized = resizeShape(restored, ds.handleId, dx, dy, proportional, ds.altKey);
           const newShapes = s.shapes.map((sh) => (sh.id === id ? resized : sh));
           set({ shapes: newShapes });
           return newShapes;
@@ -491,7 +770,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
         const base = s.shapes.find((sh) => sh.id === id);
         if (base) {
           // Restore to original position, then rotate by the angle delta
-          const restored = { ...base, x: orig.x, y: orig.y, width: orig.width, height: orig.height, rotation: 0, points: [...orig.points], pathSegments: orig.pathSegments.map((s) => ({ ...s, anchor: { ...s.anchor }, handleIn: s.handleIn ? { ...s.handleIn } : null, handleOut: s.handleOut ? { ...s.handleOut } : null })) };
+          const restored = { ...base, x: orig.x, y: orig.y, width: orig.width, height: orig.height, rotation: 0, points: [...orig.points], pathSegments: orig.pathSegments.map((s) => ({ ...s, anchor: { ...s.anchor }, handleIn: s.handleIn ? { ...s.handleIn } : null, handleOut: s.handleOut ? { ...s.handleOut } : null })), subpaths: orig.subpaths ? JSON.parse(JSON.stringify(orig.subpaths)) as Subpath[] : undefined, childShapes: orig.childShapes ? JSON.parse(JSON.stringify(orig.childShapes)) as CanvasShape[] : undefined };
           // Compute rotation from start mouse to current mouse around shape center
           const cx = orig.x + orig.width / 2;
           const cy = orig.y + orig.height / 2;
@@ -521,7 +800,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     return shapes;
   },
 
-  // ── Pen Tool ─────────────────────────────────────────────────────────────
+  // â”€â”€ Pen Tool â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   penStart: (pt) => {
     const newSeg: PathSegment = {
@@ -595,7 +874,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   penFinishDrag: (shift, alt) => {
     const s = get();
     if (!s.penState.active) return;
-    // Finalize the handle — recompute with final modifier state
+    // Finalize the handle â€” recompute with final modifier state
     const idx = s.penState.draggingIndex;
     if (idx >= 0 && idx < s.penState.points.length) {
       const segs = [...s.penState.points];
@@ -676,6 +955,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     });
   },
 
+
   finishPen: (closed) => {
     const s = get();
     const pts = s.penState.points;
@@ -695,7 +975,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     return shape;
   },
 
-  // ── Boolean Operations ──────────────────────────────────────────────────
+  // â”€â”€ Boolean Operations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   booleanOperation: (op) => {
     const s = get();
@@ -714,7 +994,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     return result;
   },
 
-  // ── Contour / Offset ────────────────────────────────────────────────────
+  // â”€â”€ Contour / Offset â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   applyContour: (distance) => {
     const s = get();
@@ -727,7 +1007,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     return contours;
   },
 
-  // ── Simplify ─────────────────────────────────────────────────────────────
+  // â”€â”€ Simplify â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   simplifySelected: (tolerance) => {
     const s = get();
@@ -741,7 +1021,33 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     }));
   },
 
-  // ── Smooth ───────────────────────────────────────────────────────────────
+  simplifySelectedPaths: (tolerance) => {
+    const s = get();
+    if (s.selectedIds.length === 0) return;
+    get().pushUndo();
+    const idSet = new Set(s.selectedIds);
+    set((prev) => ({
+      shapes: prev.shapes.map((sh) => (idSet.has(sh.id) ? simplifyShape(sh, tolerance) : sh)),
+    }));
+  },
+
+  // â”€â”€ Path Ops (weld / intersect / trim / subtract via path-ops-engine) â”€â”€â”€â”€
+
+  applyPathOp: (op) => {
+    const s = get();
+    if (s.selectedIds.length === 0) return;
+    const selected = s.shapes.filter((sh) => s.selectedIds.includes(sh.id));
+    const result = executePathOperationOnShapes(op, selected);
+    if (!result) return;
+    get().pushUndo();
+    const idSet = new Set(s.selectedIds);
+    set((prev) => ({
+      shapes: [...prev.shapes.filter((sh) => !idSet.has(sh.id)), result],
+      selectedIds: [result.id],
+    }));
+  },
+
+  // â”€â”€ Smooth â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   smoothSelected: () => {
     const s = get();
@@ -757,77 +1063,78 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     }));
   },
 
-  // ── Combine ─────────────────────────────────────────────────────────────
+  // â”€â”€ Combine â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   combineSelected: () => {
     const s = get();
     if (s.selectedIds.length < 2) return;
     get().pushUndo();
     const selected = s.shapes.filter((sh) => s.selectedIds.includes(sh.id));
-    // Merge all path segments into a single compound path
-    const allSegments: import('../engine/canvas-operations.js').PathSegment[] = [];
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const allSubpaths: Subpath[] = [];
+
     for (const shape of selected) {
-      if (shape.type === 'path' && shape.pathSegments.length > 0) {
-        allSegments.push(...shape.pathSegments);
-      } else {
-        // Convert non-path shapes to simple polygon segments
-        const pts: import('../engine/canvas-operations.js').Point2D[] = shape.type === 'rect'
-          ? [
-              { x: shape.x, y: shape.y },
-              { x: shape.x + shape.width, y: shape.y },
-              { x: shape.x + shape.width, y: shape.y + shape.height },
-              { x: shape.x, y: shape.y + shape.height },
-            ]
-          : shape.type === 'ellipse'
-            ? (() => {
-                const cx = shape.x + shape.width / 2;
-                const cy = shape.y + shape.height / 2;
-                const rx = shape.width / 2;
-                const ry = shape.height / 2;
-                return Array.from({ length: 32 }, (_, i) => {
-                  const a = (Math.PI * 2 * i) / 32;
-                  return { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) };
-                });
-              })()
-            : shape.points.length > 0
-              ? shape.points
-              : [{ x: shape.x, y: shape.y }];
-        for (const p of pts) {
-          if (p.x < minX) minX = p.x;
-          if (p.y < minY) minY = p.y;
-          if (p.x > maxX) maxX = p.x;
-          if (p.y > maxY) maxY = p.y;
-        }
-        allSegments.push(...pts.map((p) => ({ anchor: p, handleIn: null, handleOut: null })));
+      if (shape.subpaths && shape.subpaths.length > 0) {
+        allSubpaths.push(...shape.subpaths);
+      } else if (shape.type === 'path' && shape.pathSegments.length > 0) {
+        allSubpaths.push({ segments: shape.pathSegments, closed: shape.closed });
+      } else if (shape.type === 'rect') {
+        const segs: PathSegment[] = [
+          { anchor: { x: shape.x, y: shape.y }, handleIn: null, handleOut: null },
+          { anchor: { x: shape.x + shape.width, y: shape.y }, handleIn: null, handleOut: null },
+          { anchor: { x: shape.x + shape.width, y: shape.y + shape.height }, handleIn: null, handleOut: null },
+          { anchor: { x: shape.x, y: shape.y + shape.height }, handleIn: null, handleOut: null },
+        ];
+        allSubpaths.push({ segments: segs, closed: true });
+      } else if (shape.type === 'ellipse') {
+        const cx = shape.x + shape.width / 2;
+        const cy = shape.y + shape.height / 2;
+        const rx = shape.width / 2;
+        const ry = shape.height / 2;
+        const segs: PathSegment[] = Array.from({ length: 32 }, (_, i) => {
+          const a = (Math.PI * 2 * i) / 32;
+          return { anchor: { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) }, handleIn: null, handleOut: null };
+        });
+        allSubpaths.push({ segments: segs, closed: true });
+      } else if (shape.points.length >= 2) {
+        allSubpaths.push({
+          segments: shape.points.map((p) => ({ anchor: p, handleIn: null, handleOut: null })),
+          closed: shape.closed,
+        });
       }
     }
-    // Compute bbox from all segments
-    for (const seg of allSegments) {
-      if (seg.anchor.x < minX) minX = seg.anchor.x;
-      if (seg.anchor.y < minY) minY = seg.anchor.y;
-      if (seg.anchor.x > maxX) maxX = seg.anchor.x;
-      if (seg.anchor.y > maxY) maxY = seg.anchor.y;
-    }
+
+    if (allSubpaths.length === 0) return;
+
+    const allAnchors = allSubpaths.flatMap((sp) => sp.segments.map((s) => s.anchor));
+    const minX = Math.min(...allAnchors.map((p) => p.x));
+    const minY = Math.min(...allAnchors.map((p) => p.y));
+    const maxX = Math.max(...allAnchors.map((p) => p.x));
+    const maxY = Math.max(...allAnchors.map((p) => p.y));
+    const primary = allSubpaths[0]!;
+
     const combined: CanvasShape = {
       id: nextShapeId(),
       type: 'path',
       layerId: s.activeLayerId,
-      x: minX, y: minY,
-      width: maxX - minX || 1,
-      height: maxY - minY || 1,
+      x: Number.isFinite(minX) ? minX : 0,
+      y: Number.isFinite(minY) ? minY : 0,
+      width: Math.max(1, Number.isFinite(maxX - minX) ? maxX - minX : 1),
+      height: Math.max(1, Number.isFinite(maxY - minY) ? maxY - minY : 1),
       rotation: 0,
-      points: allSegments.map((seg) => seg.anchor),
-      pathSegments: allSegments,
-      closed: true,
+      points: allAnchors,
+      pathSegments: primary.segments,
+      subpaths: allSubpaths,
+      closed: primary.closed,
       text: `Combined (${selected.length})`,
       fontSize: 14,
       fontFamily: 'Inter, sans-serif',
       stroke: selected[0]?.stroke ?? '#1a1a2e',
-      fill: selected[0]?.fill ?? 'transparent',
+      fill: selected[0]?.fill && selected[0].fill !== 'transparent' ? selected[0].fill : '#1a1a2e',
+      fillRule: 'evenodd',
       strokeWidth: selected[0]?.strokeWidth ?? 1,
       opacity: 1,
     };
+
     const idSet = new Set(s.selectedIds);
     set((prev) => ({
       shapes: [...prev.shapes.filter((sh) => !idSet.has(sh.id)), combined],
@@ -835,7 +1142,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     }));
   },
 
-  // ── Break Apart ─────────────────────────────────────────────────────────
+  // â”€â”€ Break Apart â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   breakApartSelected: () => {
     const s = get();
@@ -843,16 +1150,34 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     const shape = s.shapes.find((sh) => sh.id === s.selectedIds[0]);
     if (!shape) return;
     get().pushUndo();
+    if (shape.type === 'group' && (shape.childShapes?.length ?? 0) > 0) {
+      const restoredChildren = bakeGroupTransform(shape);
+      set((prev) => ({
+        shapes: [...prev.shapes.filter((sh) => sh.id !== shape.id), ...restoredChildren],
+        selectedIds: restoredChildren.map((child) => child.id),
+      }));
+      return;
+    }
+    // If shape has compound subpaths, split each subpath into its own independent shape
+    if (shape.type === 'path' && shape.subpaths && shape.subpaths.length > 1) {
+      const subPaths: CanvasShape[] = shape.subpaths.map((subpath) =>
+        createPathShape(subpath.segments, subpath.closed, shape.layerId, shape.stroke, shape.fill, shape.strokeWidth)
+      );
+      set((prev) => ({
+        shapes: [...prev.shapes.filter((sh) => sh.id !== shape.id), ...subPaths],
+        selectedIds: subPaths.map((sp) => sp.id),
+      }));
+      return;
+    }
     // Split path segments into individual sub-paths at large gaps
-    if (shape.type === 'path' && shape.pathSegments.length > 0) {
+    if (shape.type === 'path' && shape.pathSegments.length >= 2) {
       const subPaths: CanvasShape[] = [];
-      let currentSegs: import('../engine/canvas-operations.js').PathSegment[] = [];
+      let currentSegs: PathSegment[] = [];
       for (let i = 0; i < shape.pathSegments.length; i++) {
         const seg = shape.pathSegments[i]!;
+        const next = shape.pathSegments[i + 1];
         currentSegs.push(seg);
-        // Check if next segment has a large gap (> 50px) — split here
-        const next = shape.pathSegments[(i + 1) % shape.pathSegments.length];
-        if (next && i < shape.pathSegments.length - 1) {
+        if (next) {
           const dx = next.anchor.x - seg.anchor.x;
           const dy = next.anchor.y - seg.anchor.y;
           if (Math.sqrt(dx * dx + dy * dy) > 50) {
@@ -882,7 +1207,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     }
   },
 
-  // ── Convex Hull ──────────────────────────────────────────────────────────
+  // â”€â”€ Convex Hull â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   convexHullSelected: () => {
     const s = get();
@@ -899,7 +1224,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     return result;
   },
 
-  // ── Undo / Redo ──────────────────────────────────────────────────────────
+  // â”€â”€ Undo / Redo â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   pushUndo: () => {
     const s = get();
@@ -936,7 +1261,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     });
   },
 
-  // ── Clipboard ─────────────────────────────────────────────────────────────
+  // â”€â”€ Clipboard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   copySelected: () => {
     const s = get();
@@ -968,19 +1293,11 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     for (const clip of s.clipboard) {
       const clone: CanvasShape = {
         ...JSON.parse(JSON.stringify(clip)),
-        id: `shape-${Date.now()}-${(++_shapeCounter).toString(36)}`,
-        x: clip.x + offset,
-        y: clip.y + offset,
-        points: clip.points.map((p) => ({ x: p.x + offset, y: p.y + offset })),
-        pathSegments: clip.pathSegments.map((seg) => ({
-          ...seg,
-          anchor: { x: seg.anchor.x + offset, y: seg.anchor.y + offset },
-          handleIn: seg.handleIn ? { x: seg.handleIn.x + offset, y: seg.handleIn.y + offset } : null,
-          handleOut: seg.handleOut ? { x: seg.handleOut.x + offset, y: seg.handleOut.y + offset } : null,
-        })),
+        id: nextShapeId(),
       };
-      newShapes.push(clone);
-      newIds.push(clone.id);
+      const movedClone = moveShapes([clone], [clone.id], offset, offset)[0] ?? clone;
+      newShapes.push(movedClone);
+      newIds.push(movedClone.id);
     }
     set((prev) => ({
       shapes: [...prev.shapes, ...newShapes],
@@ -988,16 +1305,16 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     }));
   },
 
-  // ── Grid ──────────────────────────────────────────────────────────────────
+  // â”€â”€ Grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   toggleSnapToGrid: () => set((s) => ({ snapToGrid: !s.snapToGrid })),
   setGridSize: (size) => set({ gridSize: Math.max(1, size) }),
 
-  // ── Preview ──────────────────────────────────────────────────────────────
+  // â”€â”€ Preview â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   setPreviewShape: (shape) => set({ previewShape: shape }),
 
-  // ── Align ────────────────────────────────────────────────────────────────
+  // â”€â”€ Align â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   alignSelected: (axis) => {
     const s = get();
@@ -1040,7 +1357,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     }));
   },
 
-  // ── Distribute ───────────────────────────────────────────────────────────
+  // â”€â”€ Distribute â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   distributeSelected: (axis) => {
     const s = get();
@@ -1088,7 +1405,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     }));
   },
 
-  // ── Reverse path ─────────────────────────────────────────────────────────
+  // â”€â”€ Reverse path â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   reversePath: (id) => {
     get().pushUndo();
@@ -1109,7 +1426,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     }));
   },
 
-  // ── Z-order ──────────────────────────────────────────────────────────────
+  // â”€â”€ Z-order â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   bringToFront: (id) => {
     get().pushUndo();
@@ -1151,26 +1468,14 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     });
   },
 
-  // ── Group / Ungroup ──────────────────────────────────────────────────────
+  // â”€â”€ Group / Ungroup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   groupSelected: () => {
     const s = get();
     if (s.selectedIds.length < 2) return;
     get().pushUndo();
     const selected = s.shapes.filter((sh) => s.selectedIds.includes(sh.id));
-    const minX = Math.min(...selected.map((sh) => sh.x));
-    const minY = Math.min(...selected.map((sh) => sh.y));
-    const maxX = Math.max(...selected.map((sh) => sh.x + sh.width));
-    const maxY = Math.max(...selected.map((sh) => sh.y + sh.height));
-    const childIds = selected.map((sh) => sh.id);
-    const groupShape: CanvasShape = {
-      id: nextShapeId(), type: 'group', layerId: s.activeLayerId,
-      x: minX, y: minY, width: maxX - minX, height: maxY - minY,
-      rotation: 0, points: [], pathSegments: [], closed: false,
-      text: `Group (${selected.length})`, fontSize: 12, fontFamily: 'Inter, sans-serif',
-      stroke: 'transparent', fill: 'transparent', strokeWidth: 0, opacity: 1,
-      children: childIds,
-    };
+    const groupShape: CanvasShape = createGroupShape(selected, s.activeLayerId, `Group (${selected.length})`);
     const idSet = new Set(s.selectedIds);
     set((prev) => ({
       shapes: [...prev.shapes.filter((sh) => !idSet.has(sh.id)), groupShape],
@@ -1184,8 +1489,18 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     const shape = s.shapes.find((sh) => sh.id === s.selectedIds[0]);
     if (!shape || shape.type !== 'group') return;
     get().pushUndo();
-    // Restore children — they were removed when grouped; recreate from group bounds
+    // Restore the exact child geometry captured by the group. Imported SVGs
+    // rely on this path so ungroup never falls back to placeholder rectangles.
     const childIds = shape.children ?? [];
+    const storedChildren = shape.childShapes ?? [];
+    if (storedChildren.length > 0) {
+      const restoredChildren = bakeGroupTransform(shape);
+      set((prev) => ({
+        shapes: [...prev.shapes.filter((sh) => sh.id !== shape.id), ...restoredChildren],
+        selectedIds: restoredChildren.map((child) => child.id),
+      }));
+      return;
+    }
     if (childIds.length > 0) {
       // Children were stored as references but removed from shapes array.
       // We need to recreate them from the group's data. Since we don't store
@@ -1198,7 +1513,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
           selectedIds: existingChildren.map((sh) => sh.id),
         }));
       } else {
-        // Children lost — create placeholder rects from group bounds
+        // Children lost â€” create placeholder rects from group bounds
         const placeholders: CanvasShape[] = childIds.map((cid, i) => ({
           id: cid,
           type: 'rect' as const,
@@ -1225,7 +1540,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
         }));
       }
     } else {
-      // No children tracked — just remove the group
+      // No children tracked â€” just remove the group
       set((prev) => ({
         shapes: prev.shapes.filter((sh) => sh.id !== shape.id),
         selectedIds: [],
@@ -1233,7 +1548,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     }
   },
 
-  // ── AI Layout ─────────────────────────────────────────────────────────────
+  // â”€â”€ AI Layout â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   analyzeLayout: () => {
     const s = get();
@@ -1291,7 +1606,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     }));
   },
 
-  // ── Coords ───────────────────────────────────────────────────────────────
+  // â”€â”€ Coords â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   screenToCanvas: (sx, sy, viewportRect) => {
     const s = get();
@@ -1308,6 +1623,6 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   },
 }));
 
-// ── Export helpers ────────────────────────────────────────────────────────────
+// â”€â”€ Export helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export { hitTestAll, hitTestHandle };

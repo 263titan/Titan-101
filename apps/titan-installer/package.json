@@ -5,11 +5,12 @@
   "main": "./src/main/index.ts",
   "scripts": {
     "start": "electron .",
-    "build": "tsc",
+    "build": "electron-vite build",
     "package": "electron-builder"
   },
   "dependencies": {
     "@titan/common": "workspace:*",
+    "@titan/ui": "workspace:*",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "zustand": "^5.0.14"

@@ -35,6 +35,14 @@ export default defineConfig({
   },
   renderer: {
     plugins: [react()],
+    // Bind explicitly to IPv4 so Electron can reach the renderer when
+    // another Titan app already occupies the default Vite port. Windows can
+    // resolve `localhost` to IPv6 while Vite is listening on IPv4, which
+    // produces ERR_FAILED before the launcher window is shown.
+    server: {
+      host: '127.0.0.1',
+      strictPort: false,
+    },
     build: {
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/renderer/index.html') },

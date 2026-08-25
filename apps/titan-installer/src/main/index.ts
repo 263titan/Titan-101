@@ -1,8 +1,8 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// Titan Installer — Electron Main Process
+﻿// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Titan Installer â€” Electron Main Process
 // Custom wizard: component selection, system check, silent install, license,
 // device discovery, service setup.
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 import {
   app, BrowserWindow, ipcMain, session, shell, dialog,
 } from 'electron';
@@ -15,7 +15,7 @@ import { createLogger, TITAN_VERSION } from '@titan/common';
 const log = createLogger('installer:main');
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// ── Installable components ───────────────────────────────────────────────────
+// â”€â”€ Installable components â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export interface InstallComponent {
   id: string;
   name: string;
@@ -65,7 +65,7 @@ const AVAILABLE_COMPONENTS: InstallComponent[] = [
   },
 ];
 
-// ── System check ─────────────────────────────────────────────────────────────
+// â”€â”€ System check â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export interface SystemCheck {
   platform: string;
   arch: string;
@@ -124,7 +124,7 @@ function performSystemCheck(): SystemCheck {
 
   // Disk space (estimated, rough check)
   // Node.js os doesn't expose disk space directly; we use a heuristic
-  const estimatedDiskFreeGB = 50; // Placeholder — real impl uses platform-specific APIs
+  const estimatedDiskFreeGB = 50; // Placeholder â€” real impl uses platform-specific APIs
 
   const totalSizeBytes = AVAILABLE_COMPONENTS
     .filter(c => c.selected)
@@ -154,7 +154,7 @@ function performSystemCheck(): SystemCheck {
   };
 }
 
-// ── Installation logic ───────────────────────────────────────────────────────
+// â”€â”€ Installation logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export interface InstallProgress {
   componentId: string;
   componentName: string;
@@ -269,7 +269,7 @@ async function installComponents(
   return { success: errors.length === 0, installedCount, errors };
 }
 
-// ── License activation ───────────────────────────────────────────────────────
+// â”€â”€ License activation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 async function activateLicense(licenseKey: string): Promise<{
   valid: boolean; licenseId: string; type: string; expiresAt: string; seats: number; error?: string;
 }> {
@@ -292,7 +292,7 @@ async function activateLicense(licenseKey: string): Promise<{
   };
 }
 
-// ── Device discovery ─────────────────────────────────────────────────────────
+// â”€â”€ Device discovery â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export interface DiscoveredDevice {
   id: string;
   name: string;
@@ -315,7 +315,7 @@ async function discoverDevices(): Promise<DiscoveredDevice[]> {
       type: 'printer', protocol: 'usb', address: 'USB001', status: 'online',
     },
     {
-      id: 'usb-002', name: 'Graphtec CE7000', vendor: 'Graphtec', model: 'CE7000-130',
+      id: 'usb-002', name: 'Graphtec CE7000', vendor: 'Graphtec', model: 'CE7000',
       type: 'cutter', protocol: 'usb', address: 'USB002', status: 'online',
     },
   ];
@@ -332,7 +332,7 @@ async function discoverDevices(): Promise<DiscoveredDevice[]> {
   return devices;
 }
 
-// ── Service setup ────────────────────────────────────────────────────────────
+// â”€â”€ Service setup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 async function setupDaemon(installDir: string): Promise<{
   success: boolean; serviceInstalled: boolean; serviceRunning: boolean; error?: string;
 }> {
@@ -375,7 +375,7 @@ async function setupDaemon(installDir: string): Promise<{
   }
 }
 
-// ── Window creation ──────────────────────────────────────────────────────────
+// â”€â”€ Window creation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 let mainWindow: BrowserWindow | null = null;
 
 async function createWindow(): Promise<BrowserWindow> {
@@ -384,7 +384,7 @@ async function createWindow(): Promise<BrowserWindow> {
     height: 620,
     minWidth: 700,
     minHeight: 560,
-    title: 'Titan Production Suite — Installer',
+    title: 'Titan Production Suite â€” Installer',
     backgroundColor: '#0D0D1A',
     frame: process.platform !== 'darwin',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
@@ -422,9 +422,9 @@ async function createWindow(): Promise<BrowserWindow> {
   return win;
 }
 
-// ── IPC handlers ─────────────────────────────────────────────────────────────
+// â”€â”€ IPC handlers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function registerIpcHandlers(): void {
-  // ── Components ────────────────────────────────────────────────────────────
+  // â”€â”€ Components â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('installer:get-components', () => {
     return { components: AVAILABLE_COMPONENTS };
   });
@@ -438,12 +438,12 @@ function registerIpcHandlers(): void {
     return { components: AVAILABLE_COMPONENTS };
   });
 
-  // ── System check ──────────────────────────────────────────────────────────
+  // â”€â”€ System check â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('installer:system-check', () => {
     return performSystemCheck();
   });
 
-  // ── Installation ──────────────────────────────────────────────────────────
+  // â”€â”€ Installation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('installer:get-install-dir', () => {
     if (process.platform === 'win32') {
       return path.join(process.env['PROGRAMFILES'] ?? 'C:\\Program Files', 'Titan Production Suite');
@@ -477,7 +477,7 @@ function registerIpcHandlers(): void {
     return result;
   });
 
-  // ── License ───────────────────────────────────────────────────────────────
+  // â”€â”€ License â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('installer:activate-license', async (_event, { licenseKey }: { licenseKey: string }) => {
     const result = await activateLicense(licenseKey);
     if (result.valid) {
@@ -490,7 +490,7 @@ function registerIpcHandlers(): void {
     return { valid: true, type: 'trial', licenseId: 'trial', expiresAt: null, seats: 1 };
   });
 
-  // ── Device discovery ──────────────────────────────────────────────────────
+  // â”€â”€ Device discovery â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('installer:discover-devices', async () => {
     const devices = await discoverDevices();
     return { devices };
@@ -501,12 +501,12 @@ function registerIpcHandlers(): void {
     return { success: true };
   });
 
-  // ── Service setup ─────────────────────────────────────────────────────────
+  // â”€â”€ Service setup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('installer:setup-service', async (_event, { installDir }: { installDir: string }) => {
     return setupDaemon(installDir);
   });
 
-  // ── CLI flags ─────────────────────────────────────────────────────────────
+  // â”€â”€ CLI flags â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('installer:get-cli-flags', () => {
     const args = process.argv.slice(2);
     const silent = args.includes('--silent') || args.includes('-s');
@@ -525,7 +525,7 @@ function registerIpcHandlers(): void {
     };
   });
 
-  // ── System ────────────────────────────────────────────────────────────────
+  // â”€â”€ System â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('system:get-info', () => ({
     version: TITAN_VERSION,
     platform: process.platform,
@@ -536,11 +536,11 @@ function registerIpcHandlers(): void {
     if (url.startsWith('https://')) await shell.openExternal(url);
   });
 
-  // ── Window ────────────────────────────────────────────────────────────────
+  // â”€â”€ Window â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   ipcMain.handle('window:close', () => mainWindow?.close());
 }
 
-// ── App lifecycle ────────────────────────────────────────────────────────────
+// â”€â”€ App lifecycle â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.whenReady().then(async () => {
   registerIpcHandlers();
   mainWindow = await createWindow();
@@ -581,3 +581,4 @@ app.on('web-contents-created', (_event, contents) => {
     return { action: 'deny' };
   });
 });
+

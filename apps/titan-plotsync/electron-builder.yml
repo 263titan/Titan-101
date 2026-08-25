@@ -1,0 +1,13 @@
+appId: com.titan.plotsync
+productName: Titan PlotSync
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64

@@ -1,0 +1,49 @@
+{
+  "name": "telemetry-engine",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "engines/telemetry-engine/src",
+  "projectType": "library",
+  "tags": ["scope:engine", "type:rust"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo build --release -p telemetry-engine",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml",
+        "sharedGlobals"
+      ],
+      "outputs": [
+        "{workspaceRoot}/target/release/libtelemetry_engine.*"
+      ],
+      "cache": true
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo test -p telemetry-engine",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml"
+      ],
+      "cache": true
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo clippy -p telemetry-engine -- -D warnings",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml"
+      ],
+      "cache": true
+    }
+  }
+}

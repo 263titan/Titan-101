@@ -19,7 +19,7 @@
   --danger: #c0392b;
   --danger-hover: #d94435;
   --warning: #d1892b;
-  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font: var(--titan-font-sans, 'Inter'), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --radius: 8px;
   --radius-lg: 12px;
 }

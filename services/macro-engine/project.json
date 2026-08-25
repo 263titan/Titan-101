@@ -1,0 +1,19 @@
+{
+  "name": "macro-engine",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "services/macro-engine/src",
+  "projectType": "application",
+  "tags": ["scope:service", "type:node"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc -b services/macro-engine/tsconfig.json",
+        "cwd": "."
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint"
+    }
+  }
+}

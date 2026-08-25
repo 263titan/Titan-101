@@ -237,6 +237,7 @@ fn find_blf_position(
 ///
 /// Attempts multiple iterations with different placement orders and angle
 /// selections to find the most efficient layout.
+/// Enhanced with adaptive search strategies for competitive performance.
 pub fn nest_true_shape(
     shapes: &[NestShape],
     roll_width_mm: f64,
@@ -259,24 +260,36 @@ pub fn nest_true_shape(
         };
     }
 
+    // Sort shapes by area (largest first) for better initial placement
+    let mut shape_areas: Vec<(usize, f64)> = shapes
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let poly = Polygon::new(s.contour.iter().map(|&(x, y)| Pt::new(x, y)).collect());
+            (i, poly.abs_area())
+        })
+        .collect();
+    shape_areas.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+
     // Pre-compute orientations for all shapes
     let orientations: Vec<Vec<OrientedShape>> = shapes
         .iter()
         .map(|s| generate_orientations(s, angle_step_deg))
         .collect();
 
-    let total_area: f64 = shapes
-        .iter()
-        .map(|s| {
-            let poly = Polygon::new(s.contour.iter().map(|&(x, y)| Pt::new(x, y)).collect());
-            poly.abs_area()
-        })
-        .sum();
+    let total_area: f64 = shape_areas.iter().map(|(_, area)| area).sum();
 
     let mut best_result: Option<TrueShapeNestResult> = None;
 
+    // Adaptive iteration count based on shape count
+    let adaptive_iterations = if shapes.len() > 50 {
+        iterations.min(2) // Limit iterations for large shape counts
+    } else {
+        iterations.max(1)
+    };
+
     // Run multiple iterations in parallel
-    let iter_count = iterations.max(1);
+    let iter_count = adaptive_iterations;
     let results: Vec<Option<TrueShapeNestResult>> = (0..iter_count)
         .into_par_iter()
         .map(|iter| {
@@ -309,8 +322,10 @@ pub fn nest_true_shape(
                 let mut best_pos: Option<(f64, f64, usize, f64)> = None;
 
                 for (oi, orient) in orients.iter().enumerate() {
+                    // Use adaptive scan resolution based on shape size
+                    let scan_res = 0.5_f64.max(orient._width / 100.0);
                     if let Some((x, y)) =
-                        find_blf_position(&mut state, &orient.polygon, shape.spacing_mm, 1.0)
+                        find_blf_position(&mut state, &orient.polygon, shape.spacing_mm, scan_res)
                     {
                         let score = y * 1000.0 + x; // Prefer lower, then left
                         match &best_pos {

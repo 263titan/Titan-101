@@ -12,7 +12,7 @@ members = [
   "engines/titan-rip",
   "engines/titan-imagedecode",
   "engines/titankernel",
-  "engines/colorvision-server",
+  "engines/colorvision-server", "engines/simulation-core", "engines/telemetry-engine", "engines/ai-engine", "engines/motion-hal",
 ]
 
 [workspace.package]

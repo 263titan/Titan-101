@@ -1,0 +1,177 @@
+syntax = "proto3";
+
+package titan.devicesync.v1;
+
+service DeviceSyncService {
+  // Bi-directional live stream for auto-detected hardware devices
+  rpc StreamConnectedDevices (DeviceStreamRequest) returns (stream DeviceStatusResponse);
+  
+  // Retrieve hardware profile & default capabilities by Model ID
+  rpc GetCutterProfile (CutterProfileRequest) returns (CutterProfileResponse);
+  
+  // Legacy methods for backward compatibility
+  rpc ListDevices (ListDevicesRequest) returns (ListDevicesResponse);
+  rpc GetDeviceStatus (DeviceStatusRequest) returns (DeviceStatusResponse);
+  rpc WatchDevice (DeviceStatusRequest) returns (stream DeviceStatusResponse);
+  rpc CancelJob (CancelJobRequest) returns (CancelJobResponse);
+  rpc SendJob (SendJobRequest) returns (SendJobResponse);
+  rpc LoadDriver (LoadDriverRequest) returns (LoadDriverResponse);
+  rpc StreamRasterTiles (RasterTileRequest) returns (stream RasterTileResponse);
+}
+
+enum ConnectionType {
+  CONNECTION_TYPE_UNSPECIFIED = 0;
+  CONNECTION_TYPE_SERIAL_USB = 1;
+  CONNECTION_TYPE_TCPIP = 2;
+  CONNECTION_TYPE_BLUETOOTH = 3;
+}
+
+enum DeviceState {
+  DEVICE_STATE_UNSPECIFIED = 0;
+  DEVICE_STATE_OFFLINE = 1;
+  DEVICE_STATE_IDLE = 2;
+  DEVICE_STATE_BUSY = 3;
+  DEVICE_STATE_ERROR = 4;
+}
+
+// Stream Requests
+message DeviceStreamRequest {
+  bool include_offline = 1;
+  int32 poll_interval_ms = 2; // Default 1000ms
+}
+
+message DeviceStatusResponse {
+  string device_id = 1;
+  string brand = 2;
+  string model = 3;
+  string port_address = 4; // e.g. "COM7" or "192.168.1.105:9100"
+  ConnectionType connection_type = 5;
+  bool is_connected = 6;
+  bool is_listening = 7;
+  uint32 baud_rate = 8;
+  DeviceState state = 9;
+  repeated InkLevel ink_levels = 10;
+  string current_job_id = 11;
+  double job_progress = 12;
+  repeated string error_codes = 13;
+  int64 last_seen_at = 14;
+}
+
+message InkLevel {
+  string color = 1; // "C", "M", "Y", "K", "LC", "LM", "W", "V", etc.
+  double percent_remaining = 2;
+  bool is_low = 3;
+}
+
+// Cutter Profile
+message CutterProfileRequest {
+  string profile_id = 1; // Can be driver ID or model identifier
+}
+
+message RegistrationMarkConfig {
+  string mark_type = 1; // "cross", "circle", "qr", "diamond"
+  double mark_size_mm = 2;
+  double mark_thickness_mm = 3;
+  double offset_around_design_mm = 4;
+  bool use_segment_marks = 5;
+  double max_y_step_mm = 6;
+  int32 min_marks_required = 7;
+  int32 max_marks_allowed = 8;
+}
+
+message CutterCapabilities {
+  repeated string protocols = 1; // ["HPGL", "GPGL", "DMPL"]
+  repeated string cut_modes = 2; // ["standard", "tangent", "crease", "perforate"]
+  bool supports_arms = 3;
+  bool supports_overcut = 4;
+  bool supports_weeding_lines = 5;
+  double max_speed_mms = 6;
+  double max_pressure_grams = 7;
+  int32 max_tool_positions = 8;
+}
+
+message CutterProfileResponse {
+  string profile_id = 1;
+  string brand = 2;
+  string model = 3;
+  string protocol = 4; // Primary protocol: HPGL, GPGL, DMPL
+  // Motor step resolution (steps/mm) — vector axis movement, NOT raster DPI.
+  // HPGL default = 40 steps/mm (1016 steps/inch); GPGL = 200 steps/mm.
+  double step_resolution_per_mm = 5;
+  double max_bed_width_mm = 6;
+  double max_bed_length_mm = 7;
+  bool supports_arms = 8;
+  double default_blade_offset_mm = 9;
+  double default_overcut_mm = 10;
+  RegistrationMarkConfig registration_defaults = 11;
+  CutterCapabilities capabilities = 12;
+  repeated string supported_media = 13;
+}
+
+// Legacy Messages
+message ListDevicesRequest {}
+message ListDevicesResponse {
+  repeated DeviceInfo devices = 1;
+}
+
+message DeviceInfo {
+  string device_id = 1;
+  string vendor = 2;
+  string model = 3;
+  string type = 4;
+  bool connected = 5;
+}
+
+message DeviceStatusRequest {
+  string device_id = 1;
+}
+
+message CancelJobRequest {
+  string job_id = 1;
+}
+
+message CancelJobResponse {
+  bool success = 1;
+}
+
+message SendJobRequest {
+  string device_id = 1;
+  string job_id = 2;
+  string data = 3; // Base64 encoded job data
+}
+
+message SendJobResponse {
+  bool success = 1;
+  string job_id = 2;
+}
+
+message LoadDriverRequest {
+  string vendor = 1;
+  string model = 2;
+}
+
+message LoadDriverResponse {
+  bool success = 1;
+}
+
+// Raster streaming
+message RasterTileRequest {
+  int32 total_tiles = 1;      // 0 = server default
+  int32 tile_width_px = 2;    // 0 = server default
+  int32 tile_height_px = 3;   // 0 = server default
+  int32 dpi = 4;              // 0 = server default
+}
+
+message RasterTileResponse {
+  string tile_id = 1;
+  string job_id = 2;
+  uint32 page_index = 3;
+  uint32 tile_index = 4;
+  uint32 width_px = 5;
+  uint32 height_px = 6;
+  uint32 channels = 7;
+  uint32 bits_per_sample = 8;
+  uint32 dpi = 9;
+  uint32 total_tiles = 10;
+  bytes data = 11;
+}

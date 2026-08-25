@@ -9,6 +9,7 @@ import {
 import path from 'path';
 import fs from 'fs/promises';
 import { existsSync, mkdirSync } from 'fs';
+import os from 'os';
 import { fileURLToPath } from 'url';
 import crypto from 'crypto';
 import { createLogger } from '@titan/common';
@@ -26,6 +27,22 @@ import { spectralToLab, estimateSpectral, type LabTriple } from './colorvision-b
 import { setupGoogleOAuthHandlers } from './auth/google-oauth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const DEV_MODE = process.env['TITAN_DEV_MODE'] === '1';
+if (DEV_MODE) {
+  const dataDir = path.join(os.tmpdir(), 'TitanPrintSync', 'dev', String(process.pid), 'user-data');
+  const cacheDir = path.join(dataDir, 'cache');
+  const sessionDir = path.join(dataDir, 'session');
+  try { mkdirSync(cacheDir, { recursive: true }); mkdirSync(sessionDir, { recursive: true }); } catch { /* Electron reports failures if unavailable. */ }
+  app.setPath('userData', dataDir);
+  app.setPath('sessionData', sessionDir);
+  app.setPath('cache', cacheDir);
+  app.commandLine.appendSwitch('disable-gpu');
+  app.commandLine.appendSwitch('disable-gpu-compositing');
+  app.commandLine.appendSwitch('in-process-gpu');
+  app.commandLine.appendSwitch('disk-cache-dir', cacheDir);
+  app.disableHardwareAcceleration();
+}
 
 let mainWindow: BrowserWindow | null = null;
 const hotFolders = new Map<string, { watcher: import('fs').FSWatcher; config: Record<string, unknown> }>();
@@ -164,7 +181,7 @@ function createWindow(): void {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
+      sandbox: !DEV_MODE,
     },
   });
 
@@ -490,6 +507,59 @@ function registerIpcHandlers(): void {
           quality: 'good',
         },
       };
+    }
+  });
+
+  // ── Memory Profiling ──────────────────────────────────────────────────────
+  
+  ipcMain.handle('memory:getBufferStats', async () => {
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const bridge = await import(bridgePath) as { get_buffer_pool_stats?: () => Record<string, unknown> };
+      
+      if (bridge?.get_buffer_pool_stats) {
+        const stats = bridge.get_buffer_pool_stats();
+        return { success: true, stats };
+      } else {
+        return { success: false, error: 'Buffer stats not available' };
+      }
+    } catch (error) {
+      console.error('Failed to get buffer stats:', error);
+      return { success: false, error: (error as Error).message };
+    }
+  });
+
+  ipcMain.handle('memory:detectLeaks', async () => {
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const bridge = await import(bridgePath) as { detect_memory_leaks?: () => Record<string, unknown> };
+      
+      if (bridge?.detect_memory_leaks) {
+        const leakInfo = bridge.detect_memory_leaks();
+        return { success: true, leakInfo };
+      } else {
+        return { success: false, error: 'Leak detection not available' };
+      }
+    } catch (error) {
+      console.error('Failed to detect memory leaks:', error);
+      return { success: false, error: (error as Error).message };
+    }
+  });
+
+  ipcMain.handle('memory:resetStats', async () => {
+    try {
+      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+      const bridge = await import(bridgePath) as { reset_buffer_pool_stats?: () => void };
+      
+      if (bridge?.reset_buffer_pool_stats) {
+        bridge.reset_buffer_pool_stats();
+        return { success: true };
+      } else {
+        return { success: false, error: 'Stats reset not available' };
+      }
+    } catch (error) {
+      console.error('Failed to reset buffer stats:', error);
+      return { success: false, error: (error as Error).message };
     }
   });
 

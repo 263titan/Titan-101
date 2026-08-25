@@ -15,18 +15,34 @@ The Titan Design System (`libs/ui`) is the single source of truth for Titan's vi
 import { colors, typography, spacing, radius } from '@titan/ui/tokens';
 ```
 
+### Typography
+
+The typography scale is executed as `--titan-*` CSS custom properties. `ThemeProvider` injects them into `:root` automatically; the base stylesheet (`Typography.css`) is loaded alongside it.
+
+```ts
+import { typographyVariables } from '@titan/ui/tokens';
+// --titan-font-sans / --titan-font-mono
+// --titan-text-xs … --titan-text-3xl
+// --titan-weight-* , --titan-leading-* , --titan-tracking-*
+```
+
+Apply `.titan-root` to your app container for base type styles (heading hierarchy, code font), or use utilities directly: `.titan-h1`–`.titan-h6`, `.titan-text-xs`–`.titan-text-3xl`, `.titan-weight-*`, `.titan-leading-*`, `.titan-mono`, `.titan-tabular`, `.titan-overline`.
+
+
 ### Components
 
-| Category | Components |
-|---|---|
-| Layout | `AppShell`, `Sidebar`, `Toolbar`, `SplitPane`, `Panel` |
-| Navigation | `TabBar`, `Breadcrumb`, `ContextMenu`, `CommandPalette` |
-| Inputs | `Button`, `IconButton`, `TextInput`, `Select`, `Checkbox`, `Toggle`, `Slider` |
-| Feedback | `Toast`, `Alert`, `Badge`, `Progress`, `Spinner`, `Skeleton` |
-| Overlay | `Modal`, `Dialog`, `Drawer`, `Tooltip`, `Popover` |
-| Data Display | `Table`, `DataGrid`, `Card`, `Stat`, `Tag`, `Avatar` |
-| Colour | `ColorSwatch`, `PaletteEditor`, `ProfilePicker` |
-| Job Queue | `JobCard`, `QueueList`, `StatusDot`, `JobProgress` |
+| Category              | Components                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------- |
+| Layout                | `AppShell`, `Sidebar`, `Toolbar`, `SplitPane`, `Panel`                                  |
+| Navigation            | `TabBar`, `Breadcrumb`, `ContextMenu`, `CommandPalette`                                 |
+| Inputs                | `Button`, `IconButton`, `TextInput`, `Select`, `Checkbox`, `Toggle`, `Slider`           |
+| Feedback              | `Toast`, `Alert`, `Badge`, `Progress`, `Spinner`, `Skeleton`                            |
+| Overlay               | `Modal`, `Dialog`, `Drawer`, `Tooltip`, `Popover`                                       |
+| Data Display          | `Table`, `DataGrid`, `Card`, `Stat`, `Tag`, `Avatar`                                    |
+| Colour                | `ColorSwatch`, `PaletteEditor`, `ProfilePicker`                                         |
+| Job Queue             | `JobCard`, `QueueList`, `StatusDot`, `JobProgress`                                      |
+| **Application Shell** | `MenuBar`, `ContextualRibbon`, `LeftToolbar`, `RightDocker`, `BottomPanel`, `StatusBar` |
+| **Workspace Shells**  | `PlotSyncShell`, `PrintSyncShell`                                                       |
 
 ### Icons
 
@@ -35,6 +51,8 @@ import { IconPrint, IconCut, IconCloud, IconDevice } from '@titan/ui/icons';
 ```
 
 ## Usage
+
+### Basic Components
 
 ```tsx
 import { Button, Panel, Toast } from '@titan/ui';
@@ -50,6 +68,67 @@ export function MyComponent() {
 }
 ```
 
+### Application Shell Components
+
+The Titan Production Suite includes a complete application shell system for PlotSync and PrintSync workspaces:
+
+```tsx
+import { PlotSyncShell } from '@titan/ui';
+
+export function PlotSyncApp() {
+  return (
+    <PlotSyncShell workspace="design" onToolSelect={(toolId) => console.log(toolId)}>
+      <YourCanvasComponent />
+    </PlotSyncShell>
+  );
+}
+```
+
+```tsx
+import { PrintSyncShell } from '@titan/ui';
+
+export function PrintSyncApp() {
+  return (
+    <PrintSyncShell workspace="dtf" onToolSelect={(toolId) => console.log(toolId)}>
+      <YourRIPCanvasComponent />
+    </PrintSyncShell>
+  );
+}
+```
+
+### Individual Shell Components
+
+You can also use individual shell components for custom layouts:
+
+```tsx
+import {
+  MenuBar,
+  getDefaultTitanMenus,
+  ContextualRibbon,
+  LeftToolbar,
+  getPlotSyncToolGroups,
+  RightDocker,
+  BottomPanel,
+  DefaultStatusBar,
+} from '@titan/ui';
+
+export function CustomShell() {
+  return (
+    <>
+      <MenuBar menus={getDefaultTitanMenus()} />
+      <ContextualRibbon sections={[]} actions={[]} />
+      <div style={{ display: 'flex', flex: 1 }}>
+        <LeftToolbar groups={getPlotSyncToolGroups()} activeToolId="select" />
+        <div style={{ flex: 1 }}>Your content</div>
+        <RightDocker tabs={[]} />
+      </div>
+      <BottomPanel />
+      <DefaultStatusBar {...statusProps} />
+    </>
+  );
+}
+```
+
 ## Development
 
 ```bash
@@ -61,6 +140,145 @@ pnpm run build
 
 # Run unit tests
 pnpm run test -- --testPathPatterns=libs\ui
+```
+
+## Engine Integration Guide
+
+The Titan UI shell components are designed to integrate with the Rust engine bindings. Here's how to connect the UI components to the backend engines:
+
+### Rust Engine Bindings
+
+The Titan Production Suite uses the following Rust engines (via N-API):
+
+- **nest-engine**: True-shape nesting optimization
+- **titancolor**: Color management and ICC profiles
+- **truepath-engine**: Cut-path optimization
+- **titan-rip**: Raster image processing
+- **titangeometry**: Vector geometry operations
+- **plotvision-engine**: Camera alignment and vision
+- **titandaemon**: Hardware communication
+
+### Integration Example
+
+```tsx
+import { PlotSyncShell, NestingDocker } from '@titan/ui';
+import { nestEngine } from '@titan/nest-engine';
+
+export function PlotSyncWithEngineIntegration() {
+  const [nestingResult, setNestingResult] = useState(null);
+
+  const handleRunNest = async () => {
+    // Call Rust engine via N-API binding
+    const result = await nestEngine.optimizeNest({
+      rollWidth: 1370,
+      clearance: 3,
+      margin: 10,
+      rotations: [0, 90],
+      engineMode: 'balanced',
+    });
+    setNestingResult(result);
+  };
+
+  return (
+    <PlotSyncShell workspace="cut">
+      <YourCanvas />
+      {/* Custom docker with engine integration */}
+      <RightDocker
+        tabs={[
+          {
+            id: 'nesting',
+            label: 'Nesting',
+            content: (
+              <NestingDocker
+                rollWidth={1370}
+                clearance={3}
+                margin={10}
+                rotations={['0', '90']}
+                engineMode="balanced"
+                yield={nestingResult?.yield || 0}
+                runtime={nestingResult?.runtime || 0}
+                partsPlaced={nestingResult?.partsPlaced || 0}
+                totalParts={nestingResult?.totalParts || 0}
+                onRunNest={handleRunNest}
+                onExportReport={() => exportNestingReport(nestingResult)}
+                onChange={(field, value) => updateNestingParams(field, value)}
+              />
+            ),
+          },
+        ]}
+      />
+    </PlotSyncShell>
+  );
+}
+```
+
+### Certification Authority Integration
+
+The UI components support certification checks via the `cert-authority` service:
+
+```tsx
+import { MenuBar } from '@titan/ui';
+import { certAuthority } from '@titan/cert-authority';
+
+// Add certification checks to menu actions
+const menus = {
+  Certification: [
+    {
+      id: 'dongle',
+      label: 'Dongle/Token Status',
+      badge: '🔒',
+      action: async () => {
+        const status = await certAuthority.checkDongle();
+        console.log('Dongle status:', status);
+      },
+    },
+  ],
+};
+```
+
+### Workspace-Specific Engine Bindings
+
+Each workspace has specific engine integrations:
+
+**PlotSync Design Workspace:**
+
+- `titangeometry`: Vector operations, node editing
+- `titancolor`: Color management for vector fills
+
+**PlotSync Cut Workspace:**
+
+- `nest-engine`: True-shape nesting
+- `truepath-engine`: Cut trajectory optimization
+- `plotvision-engine`: Registration mark detection
+
+**PlotSync Engrave Workspace:**
+
+- `truepath-engine`: Toolpath generation
+- `titandaemon`: CNC/laser hardware control
+
+**PrintSync Workspaces:**
+
+- `titan-rip`: Raster image processing
+- `titancolor`: Color profile management
+- `titandaemon`: Printer communication
+
+### CSS Custom Properties
+
+The UI components use CSS custom properties for theming. Ensure these are defined in your global stylesheet:
+
+```css
+:root {
+  --titan-bg: #141414;
+  --titan-bg-raised: #1e1e1e;
+  --titan-bg-overlay: #2a2a2a;
+  --titan-border: #333;
+  --titan-text: #e0e0e0;
+  --titan-text-muted: #888;
+  --titan-text-dim: #666;
+  --titan-brand: #10b981;
+  --titan-brand-light: #0d4d3f;
+  --titan-brand-dark: #0d9668;
+}
 ```
 
 ## Theming

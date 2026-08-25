@@ -1,0 +1,49 @@
+{
+  "name": "simulation-core",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "engines/simulation-core/src",
+  "projectType": "library",
+  "tags": ["scope:engine", "type:rust"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo build --release -p simulation-core",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml",
+        "sharedGlobals"
+      ],
+      "outputs": [
+        "{workspaceRoot}/target/release/libsimulation_core.*"
+      ],
+      "cache": true
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo test -p simulation-core",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml"
+      ],
+      "cache": true
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cargo clippy -p simulation-core -- -D warnings",
+        "cwd": "."
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/Cargo.toml"
+      ],
+      "cache": true
+    }
+  }
+}

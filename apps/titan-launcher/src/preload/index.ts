@@ -18,7 +18,7 @@ export interface TitanBridgeApi {
   system: {
     getInfo(): Promise<{
       version: string; platform: string; arch: string;
-      nodeVersion: string; electronVersion: string;
+      nodeVersion: string; electronVersion: string; devMode?: boolean;
     }>;
     openExternal(url: string): Promise<{ success: boolean; error?: string }>;
     notify(title: string, body: string): Promise<{ sent: boolean }>;
@@ -61,7 +61,7 @@ const titanApi: TitanBridgeApi = {
   },
   system: {
     getInfo:       () => ipcRenderer.invoke('system:get-info') as Promise<{
-      version: string; platform: string; arch: string; nodeVersion: string; electronVersion: string;
+      version: string; platform: string; arch: string; nodeVersion: string; electronVersion: string; devMode?: boolean;
     }>,
     openExternal:  (url) => ipcRenderer.invoke('system:open-external', url) as Promise<{ success: boolean; error?: string }>,
     notify:        (title, body) => ipcRenderer.invoke('system:notify', { title, body }) as Promise<{ sent: boolean }>,

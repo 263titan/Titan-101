@@ -9,24 +9,28 @@ import { getToolEngine } from '../engine/tool-engine.js';
 import {
   hitTestAll, hitTestHandle, hitTestRotationHandle, getRotationHandle,
   createRectShape, createEllipseShape, createLineShape,
-  createPolygonShape, createStarShape, createTextShape, createPathShape,
+  createPolygonShape, createStarShape, createPathShape, textShapeFontSizePx,
   pathToSvgD,
 } from '../engine/canvas-operations.js';
+
 import {
   createPenToolState, hitTestFirstAnchor, constrainAngle, computeHandleIn,
   hitTestAnchor, hitTestSegment, bendSegment, autoSmoothPath,
   computeGhostPath, computeSnapGuides,
   hitTestSegmentIndex, addAnchorPoint, deleteAnchorPoint, convertAnchorPoint,
 } from '../engine/pen-tool.js';
-import type { Point2D, SelectionHandle, CanvasShape, PathSegment } from '../engine/canvas-operations.js';
+import type { Point2D, SelectionHandle, CanvasShape, PathSegment, Subpath } from '../engine/canvas-operations.js';
 import type { PenToolState } from '../engine/pen-tool.js';
 import { PenOverlay } from './PenOverlay.js';
+import { TextEditorOverlay } from './TextEditorOverlay.js';
+import { ToolpathPreviewOverlay, type ToolpathPreviewSettings } from './ToolpathPreviewOverlay.js';
 
 export const GRID_PRIMARY = '#1f8a6d';
+const PX_PER_MM = 96 / 25.4;
 
-export function InteractiveCanvas() {
-  const svgRef = useRef<SVGSVGElement>(null);
+export function InteractiveCanvas({ showRegistrationMarks = false, toolpathPreview = null }: { showRegistrationMarks?: boolean; toolpathPreview?: ToolpathPreviewSettings | null }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
 
   // ── Zustand subscriptions ────────────────────────────────────────────────
   const zoom = useCanvasStore((s) => s.zoom);
@@ -61,6 +65,7 @@ export function InteractiveCanvas() {
   const updateDrag = useCanvasStore((s) => s.updateDrag);
   const endDrag = useCanvasStore((s) => s.endDrag);
   const pushUndo = useCanvasStore((s) => s.pushUndo);
+  const smoothSelected = useCanvasStore((s) => s.smoothSelected);
   const screenToCanvas = useCanvasStore((s) => s.screenToCanvas);
 
   const engine = getToolEngine();
@@ -72,10 +77,9 @@ export function InteractiveCanvas() {
   const isAnchorEditTool = isAddAnchorTool || isDeleteAnchorTool || isConvertAnchorTool;
 
   // ── Pen cursor indicator ────────────────────────────────────────────────
-  // 'circle' = hovering first anchor (close path), 'slash' = hovering terminal end, 'star' = new point
   const [penCursorIndicator, setPenCursorIndicator] = useState<'circle' | 'slash' | 'star' | null>(null);
 
-  // ── Pen tool local state (ref-based, no Zustand re-render storm) ─────────
+  // ── Pen tool local state ────────────────────────────────────────────────
   const penRef = useRef<PenToolState>(createPenToolState());
   const [, setPenRenderTick] = useState(0);
   const penRafRef = useRef(0);
@@ -91,12 +95,10 @@ export function InteractiveCanvas() {
     schedulePenRender();
   }, [schedulePenRender]);
 
-  // Cleanup RAF on unmount
   useEffect(() => () => {
     if (penRafRef.current) cancelAnimationFrame(penRafRef.current);
   }, []);
 
-  // Reset pen state when switching away from pen tool
   useEffect(() => {
     if (!isPenTool && penRef.current.active) {
       penRef.current = createPenToolState();
@@ -167,7 +169,6 @@ export function InteractiveCanvas() {
 
       const pen = penRef.current;
 
-      // ── Pen tool keys ──────────────────────────────────────────────────
       if (pen.active) {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -196,7 +197,6 @@ export function InteractiveCanvas() {
           }
           return;
         }
-        // 'A' key → toggle auto-smoothing
         if (e.key === 'a' && !e.ctrlKey && !e.metaKey) {
           e.preventDefault();
           const newSmooth = !pen.autoSmooth;
@@ -204,11 +204,9 @@ export function InteractiveCanvas() {
           commitPen({ ...pen, autoSmooth: newSmooth, points: smoothed });
           return;
         }
-        // Don't process other keys while pen is active
         return;
       }
 
-      // ── Global keys ────────────────────────────────────────────────────
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (selectedIds.length > 0) {
           pushUndo();
@@ -224,7 +222,7 @@ export function InteractiveCanvas() {
       if ((e.ctrlKey || e.metaKey) && e.key === 'd') { e.preventDefault(); useCanvasStore.getState().duplicateSelected(); return; }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && selectedIds.length > 0) {
         e.preventDefault();
-        const step = e.shiftKey ? 10 : 1;
+        const step = useCanvasStore.getState().nudgeDistance * (e.shiftKey ? 10 : 1);
         if (e.key === 'ArrowUp') useCanvasStore.getState().nudgeSelected(0, -step);
         if (e.key === 'ArrowDown') useCanvasStore.getState().nudgeSelected(0, step);
         if (e.key === 'ArrowLeft') useCanvasStore.getState().nudgeSelected(-step, 0);
@@ -246,13 +244,11 @@ export function InteractiveCanvas() {
   const onMouseDown = useCallback((e: React.MouseEvent) => {
     const pt = toCanvas(e);
 
-    // Middle-click or hand tool → pan
     if (e.button === 1 || (e.button === 0 && (activeToolId === 'pan' || activeToolId === 'hand'))) {
       startDrag({ type: 'pan', startMouse: { x: e.clientX, y: e.clientY }, startShapes: new Map(), initialPan: { x: panX, y: panY } });
       return;
     }
 
-    // Zoom tool
     if (e.button === 0 && activeToolId === 'zoom') {
       setZoom(zoom * (e.shiftKey ? 0.8 : 1.25));
       return;
@@ -260,12 +256,16 @@ export function InteractiveCanvas() {
 
     if (e.button !== 0) return;
 
+    if (activeToolId === 'smooth') {
+      if (selectedIds.length === 1) smoothSelected();
+      return;
+    }
+
     // ── Pen tool ───────────────────────────────────────────────────────────
     if (isPenTool) {
       const pen = penRef.current;
 
       if (!pen.active) {
-        // Start new path
         pushUndo();
         commitPen({
           ...createPenToolState(),
@@ -280,7 +280,6 @@ export function InteractiveCanvas() {
         return;
       }
 
-      // Check if hovering first anchor → close path
       if (pen.points.length > 2 && hitTestFirstAnchor(pt, pen.points[0]!.anchor, zoom)) {
         const closedPts = pen.autoSmooth ? autoSmoothPath(pen.points) : pen.points;
         const shape = createPathShape(closedPts, true, activeLayerId, strokeColor, fillColor, strokeWidth);
@@ -289,15 +288,12 @@ export function InteractiveCanvas() {
         return;
       }
 
-      // Check if hovering an existing anchor → toggle node smooth (double-click-like)
       const nodeIdx = pen.points.findIndex((s) => hitTestAnchor(pt, s.anchor, zoom));
       if (nodeIdx >= 0) {
-        // Click on existing node → start moving it (or toggle with double)
         commitPen({ ...pen, nodeDragIndex: nodeIdx, mousePos: { ...pt } });
         return;
       }
 
-      // Check if hovering a path segment → start bending
       if (pen.points.length >= 2) {
         const segHit = hitTestSegment(pt, pen.points, 12 / zoom);
         if (segHit) {
@@ -312,7 +308,6 @@ export function InteractiveCanvas() {
         }
       }
 
-      // Add new point
       const newSeg: PathSegment = { anchor: { ...pt }, handleIn: null, handleOut: null };
       const newPoints = [...pen.points, newSeg];
       commitPen({
@@ -328,9 +323,8 @@ export function InteractiveCanvas() {
       return;
     }
 
-    // ── Anchor edit tools (Add/Delete/Convert) ─────────────────────────────
+    // ── Anchor edit tools ─────────────────────────────────────────────────
     if (isAnchorEditTool) {
-      // Find which selected path was clicked
       const clickedShape = shapes.find((sh) =>
         selectedIds.includes(sh.id) && sh.type === 'path' && sh.pathSegments.length > 0
       );
@@ -339,7 +333,6 @@ export function InteractiveCanvas() {
       const segs = clickedShape.pathSegments;
 
       if (isAddAnchorTool) {
-        // Find closest segment to click point
         const hit = hitTestSegmentIndex(pt.x, pt.y, segs, 12 / zoom, clickedShape.closed);
         if (hit) {
           pushUndo();
@@ -350,7 +343,6 @@ export function InteractiveCanvas() {
       }
 
       if (isDeleteAnchorTool) {
-        // Find closest anchor to click point
         let bestIdx = -1;
         let bestDist = 10 / zoom;
         for (let i = 0; i < segs.length; i++) {
@@ -366,7 +358,6 @@ export function InteractiveCanvas() {
       }
 
       if (isConvertAnchorTool) {
-        // Find closest anchor to click point
         let bestIdx = -1;
         let bestDist = 10 / zoom;
         for (let i = 0; i < segs.length; i++) {
@@ -383,27 +374,25 @@ export function InteractiveCanvas() {
     }
 
     // ── Selection tools ────────────────────────────────────────────────────
-    if (activeToolId === 'pick' || activeToolId === 'freehand-pick') {
+    if (activeToolId === 'pick' || activeToolId === 'freehand-pick' || activeToolId === 'shape-edit' || activeToolId === 'free-transform') {
       if (selectedIds.length === 1) {
         const shape = shapes.find((s) => s.id === selectedIds[0]);
         if (shape) {
+          const snapSubpaths = () => shape.subpaths ? JSON.parse(JSON.stringify(shape.subpaths)) as Subpath[] : undefined;
           if (hitTestRotationHandle(pt.x, pt.y, shape, zoom)) {
             pushUndo();
-            const ss = new Map<string, { x: number; y: number; width: number; height: number; points: Point2D[]; pathSegments: PathSegment[] }>();
-            ss.set(shape.id, { x: shape.x, y: shape.y, width: shape.width, height: shape.height, points: shape.points.map((p) => ({ ...p })), pathSegments: shape.pathSegments.map((s) => ({ ...s, anchor: { ...s.anchor }, handleIn: s.handleIn ? { ...s.handleIn } : null, handleOut: s.handleOut ? { ...s.handleOut } : null })) });
+            const ss = new Map<string, { x: number; y: number; width: number; height: number; points: Point2D[]; pathSegments: PathSegment[]; subpaths?: Subpath[]; childShapes?: CanvasShape[] }>();
+            ss.set(shape.id, { x: shape.x, y: shape.y, width: shape.width, height: shape.height, points: shape.points.map((p) => ({ ...p })), pathSegments: shape.pathSegments.map((s) => ({ ...s, anchor: { ...s.anchor }, handleIn: s.handleIn ? { ...s.handleIn } : null, handleOut: s.handleOut ? { ...s.handleOut } : null })), subpaths: snapSubpaths(), childShapes: shape.childShapes ? JSON.parse(JSON.stringify(shape.childShapes)) as CanvasShape[] : undefined });
             startDrag({ type: 'rotate', startMouse: pt, startShapes: ss, shiftKey: e.shiftKey });
             return;
           }
-          // Direct Selection: check anchor points on path shapes
           if (shape.type === 'path' && shape.pathSegments.length > 0) {
             for (let ai = 0; ai < shape.pathSegments.length; ai++) {
               const seg = shape.pathSegments[ai]!;
               if (hitTestAnchor(pt, seg.anchor, zoom)) {
-                // Start node drag for this specific anchor
                 pushUndo();
-                const ss = new Map<string, { x: number; y: number; width: number; height: number; points: Point2D[]; pathSegments: PathSegment[] }>();
-                ss.set(shape.id, { x: shape.x, y: shape.y, width: shape.width, height: shape.height, points: shape.points.map((p) => ({ ...p })), pathSegments: shape.pathSegments.map((s) => ({ ...s, anchor: { ...s.anchor }, handleIn: s.handleIn ? { ...s.handleIn } : null, handleOut: s.handleOut ? { ...s.handleOut } : null })) });
-                // Store the anchor index in handleId for node drag
+                const ss = new Map<string, { x: number; y: number; width: number; height: number; points: Point2D[]; pathSegments: PathSegment[]; subpaths?: Subpath[]; childShapes?: CanvasShape[] }>();
+                ss.set(shape.id, { x: shape.x, y: shape.y, width: shape.width, height: shape.height, points: shape.points.map((p) => ({ ...p })), pathSegments: shape.pathSegments.map((s) => ({ ...s, anchor: { ...s.anchor }, handleIn: s.handleIn ? { ...s.handleIn } : null, handleOut: s.handleOut ? { ...s.handleOut } : null })), subpaths: snapSubpaths(), childShapes: shape.childShapes ? JSON.parse(JSON.stringify(shape.childShapes)) as CanvasShape[] : undefined });
                 startDrag({ type: 'move', startMouse: pt, startShapes: ss, handleId: `node-${ai}` });
                 return;
               }
@@ -412,8 +401,8 @@ export function InteractiveCanvas() {
           const handle = hitTestHandle(pt.x, pt.y, shape, zoom);
           if (handle) {
             pushUndo();
-            const ss = new Map<string, { x: number; y: number; width: number; height: number; points: Point2D[]; pathSegments: PathSegment[] }>();
-            ss.set(shape.id, { x: shape.x, y: shape.y, width: shape.width, height: shape.height, points: [...shape.points], pathSegments: shape.pathSegments.map((s) => ({ ...s, anchor: { ...s.anchor }, handleIn: s.handleIn ? { ...s.handleIn } : null, handleOut: s.handleOut ? { ...s.handleOut } : null })) });
+            const ss = new Map<string, { x: number; y: number; width: number; height: number; points: Point2D[]; pathSegments: PathSegment[]; subpaths?: Subpath[]; childShapes?: CanvasShape[] }>();
+            ss.set(shape.id, { x: shape.x, y: shape.y, width: shape.width, height: shape.height, points: [...shape.points], pathSegments: shape.pathSegments.map((s) => ({ ...s, anchor: { ...s.anchor }, handleIn: s.handleIn ? { ...s.handleIn } : null, handleOut: s.handleOut ? { ...s.handleOut } : null })), subpaths: snapSubpaths(), childShapes: shape.childShapes ? JSON.parse(JSON.stringify(shape.childShapes)) as CanvasShape[] : undefined });
             startDrag({ type: 'resize', startMouse: pt, startShapes: ss, handleId: handle.id, shiftKey: e.shiftKey, altKey: e.altKey });
             return;
           }
@@ -424,11 +413,11 @@ export function InteractiveCanvas() {
         const topId = hits[0]!;
         if (e.shiftKey) selectShape(topId, true);
         else if (!selectedIds.includes(topId)) selectShape(topId, false);
-        const ss = new Map<string, { x: number; y: number; width: number; height: number; points: Point2D[]; pathSegments: PathSegment[] }>();
+        const ss = new Map<string, { x: number; y: number; width: number; height: number; points: Point2D[]; pathSegments: PathSegment[]; subpaths?: Subpath[]; childShapes?: CanvasShape[] }>();
         const idsToMove = e.shiftKey ? [...selectedIds, topId] : [topId];
         for (const id of idsToMove) {
           const sh = shapes.find((s) => s.id === id);
-          if (sh) ss.set(sh.id, { x: sh.x, y: sh.y, width: sh.width, height: sh.height, points: sh.points.map((p) => ({ ...p })), pathSegments: sh.pathSegments.map((s) => ({ ...s, anchor: { ...s.anchor }, handleIn: s.handleIn ? { ...s.handleIn } : null, handleOut: s.handleOut ? { ...s.handleOut } : null })) });
+          if (sh) ss.set(sh.id, { x: sh.x, y: sh.y, width: sh.width, height: sh.height, points: sh.points.map((p) => ({ ...p })), pathSegments: sh.pathSegments.map((s) => ({ ...s, anchor: { ...s.anchor }, handleIn: s.handleIn ? { ...s.handleIn } : null, handleOut: s.handleOut ? { ...s.handleOut } : null })), subpaths: sh.subpaths ? JSON.parse(JSON.stringify(sh.subpaths)) as Subpath[] : undefined, childShapes: sh.childShapes ? JSON.parse(JSON.stringify(sh.childShapes)) as CanvasShape[] : undefined });
         }
         pushUndo();
         startDrag({ type: 'move', startMouse: pt, startShapes: ss });
@@ -464,11 +453,12 @@ export function InteractiveCanvas() {
 
     // ── Text tool ──────────────────────────────────────────────────────────
     if (activeToolId === 'text' || activeToolId === 'artistic-text') {
-      pushUndo();
       const text = prompt('Enter text:', 'Text');
       if (text) {
-        const shape = createTextShape(pt, text, activeLayerId, strokeColor, fillColor, 24, 'Inter, sans-serif');
-        addShape(shape); selectShape(shape.id);
+        useCanvasStore.getState().addTextShape({
+          pos: pt, text, fontSizePx: 24, fontFamily: 'Inter, sans-serif',
+          fill: strokeColor || fillColor,
+        });
       }
       return;
     }
@@ -482,11 +472,11 @@ export function InteractiveCanvas() {
 
     // ── Contour ────────────────────────────────────────────────────────────
     if (activeToolId === 'contour') {
-      const dist = parseFloat(prompt('Contour offset (px):', '10') ?? '10');
-      if (!isNaN(dist)) useCanvasStore.getState().applyContour(dist);
+      const dist = parseFloat(prompt('Contour offset (mm):', '2.5') ?? '2.5');
+      if (!isNaN(dist)) useCanvasStore.getState().applyContour(dist * PX_PER_MM);
       return;
     }
-  }, [activeToolId, shapes, selectedIds, zoom, activeLayerId, strokeColor, fillColor, strokeWidth, isPenTool, panX, panY,
+  }, [activeToolId, shapes, selectedIds, zoom, activeLayerId, strokeColor, fillColor, strokeWidth, isPenTool, panX, panY, smoothSelected,
       toCanvas, startDrag, selectShape, selectShapes, clearSelection, setZoom, setPan,
       addShape, removeShape, setFillColor, setStrokeColor, pushUndo, commitPen]);
 
@@ -526,7 +516,6 @@ export function InteractiveCanvas() {
       const velX = (pt.x - pen.lastMousePos.x) / dt * 16;
       const velY = (pt.y - pen.lastMousePos.y) / dt * 16;
 
-      // Moving an anchor node (spacebar-drag existing node)
       if (pen.nodeDragIndex >= 0 && pen.nodeDragIndex < pen.points.length) {
         const segs = pen.points.map((s, i) => i === pen.nodeDragIndex
           ? { ...s, anchor: { ...pt }, handleIn: s.handleIn ? { x: s.handleIn.x + (pt.x - s.anchor.x), y: s.handleIn.y + (pt.y - s.anchor.y) } : null, handleOut: s.handleOut ? { x: s.handleOut.x + (pt.x - s.anchor.x), y: s.handleOut.y + (pt.y - s.anchor.y) } : null }
@@ -536,7 +525,6 @@ export function InteractiveCanvas() {
         return;
       }
 
-      // Bending a path segment
       if (pen.bendSegmentIndex >= 0) {
         const segs = bendSegment(pen.points, pen.bendSegmentIndex, pen.bendT, pt);
         const ghost = computeGhostPath(segs, pt, { x: velX, y: velY });
@@ -545,7 +533,6 @@ export function InteractiveCanvas() {
         return;
       }
 
-      // Handle dragging (pulling out bezier handles after placing a point)
       if (pen.isDragging && pen.draggingIndex >= 0 && pen.draggingIndex < pen.points.length) {
         const segs = [...pen.points];
         const seg = { ...segs[pen.draggingIndex]! };
@@ -561,30 +548,26 @@ export function InteractiveCanvas() {
         return;
       }
 
-      // Node hover detection
       let nodeHover = -1;
       for (let i = 0; i < pen.points.length; i++) {
         if (hitTestAnchor(pt, pen.points[i]!.anchor, zoom)) { nodeHover = i; break; }
       }
 
-      // Hover first anchor check
       let hoveringFirst = pen.isHoveringFirst;
       if (pen.points.length > 2) {
         hoveringFirst = hitTestFirstAnchor(pt, pen.points[0]!.anchor, zoom);
       }
 
-      // Dynamic cursor indicator
       let indicator: 'circle' | 'slash' | 'star' | null = null;
       if (hoveringFirst && pen.points.length > 2) {
-        indicator = 'circle'; // hovering first anchor → close path
+        indicator = 'circle';
       } else if (nodeHover >= 0) {
-        indicator = 'slash'; // hovering existing node → resume/edit
+        indicator = 'slash';
       } else {
-        indicator = 'star'; // ready for new point
+        indicator = 'star';
       }
       setPenCursorIndicator(indicator);
 
-      // Update ghost path, snap guides, and micro-animation close progress (time-based)
       const ghost = computeGhostPath(pen.points, pt, { x: velX, y: velY });
       const snaps = computeSnapGuides(pt, pen.points, pen.points.length > 0 ? pen.points[pen.points.length - 1]!.anchor : null);
       const animDt = Math.min(32, now - (pen.anim.lastFrameTime ?? now));
@@ -649,27 +632,23 @@ export function InteractiveCanvas() {
     if (isPenTool && penRef.current.active) {
       const pen = penRef.current;
 
-      // Node drag end
       if (pen.nodeDragIndex >= 0) {
         commitPen({ ...pen, nodeDragIndex: -1 });
         return;
       }
 
-      // Segment bend end
       if (pen.bendSegmentIndex >= 0) {
         const smoothed = pen.autoSmooth ? autoSmoothPath(pen.points) : pen.points;
         commitPen({ ...pen, points: smoothed, bendSegmentIndex: -1, bendT: 0 });
         return;
       }
 
-      // Handle drag end
       if (pen.isDragging) {
         const idx = pen.draggingIndex;
         if (idx >= 0 && idx < pen.points.length) {
           const seg = pen.points[idx]!;
           const d = Math.hypot(pt.x - seg.anchor.x, pt.y - seg.anchor.y);
           if (d < 2 / zoom) {
-            // Click (no drag) → sharp corner, no handles
             const segs = [...pen.points];
             segs[idx] = { ...segs[idx]!, handleIn: null, handleOut: null };
             commitPen({ ...pen, points: segs, isDragging: false, ghostPath: [] });
@@ -753,11 +732,41 @@ export function InteractiveCanvas() {
     const rotDeg = (shape.rotation * 180) / Math.PI;
     const transform = shape.rotation !== 0 ? `rotate(${rotDeg} ${cx} ${cy})` : undefined;
 
+    if (shape.type === 'group') {
+      return (
+        <g key={key} opacity={opacity} transform={transform}>
+          {(shape.childShapes ?? []).map((child) => renderShape(child, isPreview))}
+        </g>
+      );
+    }
+
     if (shape.type === 'rect') return <g key={key} opacity={opacity} transform={transform}><rect x={shape.x} y={shape.y} width={shape.width} height={shape.height} stroke={sk} fill={shape.fill} strokeWidth={sw} /></g>;
     if (shape.type === 'ellipse') return <g key={key} opacity={opacity} transform={transform}><ellipse cx={cx} cy={cy} rx={shape.width / 2} ry={shape.height / 2} stroke={sk} fill={shape.fill} strokeWidth={sw} /></g>;
     if (shape.type === 'line' && shape.points.length === 2) return <g key={key} opacity={opacity} transform={transform}><line x1={shape.points[0]!.x} y1={shape.points[0]!.y} x2={shape.points[1]!.x} y2={shape.points[1]!.y} stroke={sk} strokeWidth={sw} strokeLinecap="round" /></g>;
-    if (shape.type === 'path') { const d = pathToSvgD(shape); return <g key={key} opacity={opacity} transform={transform}><path d={d} stroke={sk} fill={shape.fill} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" /></g>; }
-    if (shape.type === 'text') return <g key={key} opacity={opacity} transform={transform}><text x={shape.x} y={shape.y + shape.height} fontSize={shape.fontSize} fontFamily={shape.fontFamily} fill={shape.fill}>{shape.text}</text></g>;
+    if (shape.type === 'path') {
+      const d = pathToSvgD(shape);
+      const fillRule = shape.fillRule || 'evenodd';
+      return (
+        <g key={key} opacity={opacity} transform={transform}>
+          <path d={d} stroke={sk} fill={shape.fill} fillRule={fillRule} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      );
+    }
+    if (shape.type === 'text') {
+      const px = textShapeFontSizePx(shape);
+      const anchor = shape.typography?.textAlign === 'center' ? 'middle' : shape.typography?.textAlign === 'right' ? 'end' : undefined;
+      const baselineX = shape.typography?.textAlign === 'center' ? shape.x + shape.width / 2 : shape.typography?.textAlign === 'right' ? shape.x + shape.width : shape.x;
+      return (
+        <g key={key} opacity={opacity} transform={transform}>
+          <text x={baselineX} y={shape.y + shape.height} fontSize={px} fontFamily={shape.fontFamily}
+            letterSpacing={shape.typography ? shape.typography.letterSpacingMm * PX_PER_MM : undefined}
+            textAnchor={anchor} fill={shape.fill}>{shape.text}</text>
+        </g>
+      );
+    }
+    if (shape.type === 'image' && shape.asset) {
+      return <g key={key} opacity={opacity} transform={transform}><image href={shape.asset.dataUrl} x={shape.x} y={shape.y} width={shape.width} height={shape.height} preserveAspectRatio="none" /></g>;
+    }
     return null;
   };
 
@@ -786,7 +795,6 @@ export function InteractiveCanvas() {
   // ── Render ──────────────────────────────────────────────────────────────
   const pen = penRef.current;
 
-  // Dynamic cursor based on tool
   const getCursorClass = (): string | undefined => {
     if (dragState?.type === 'pan') return 'grabbing';
     if (isPenTool && penRef.current.active) {
@@ -796,7 +804,7 @@ export function InteractiveCanvas() {
     }
     if (isAnchorEditTool) return 'ps-cursor-node';
     if (isPenTool) return 'ps-cursor-crosshair';
-    if (activeToolId === 'pick') return undefined; // default
+    if (activeToolId === 'pick') return undefined;
     if (activeToolId === 'zoom') return 'ps-cursor-zoom';
     return undefined;
   };
@@ -823,6 +831,17 @@ export function InteractiveCanvas() {
             {pen.active && (
               <PenOverlay pen={pen} zoom={zoom} />
             )}
+            {showRegistrationMarks && (
+              <g aria-label="Registration marks" fill="none" stroke="#f59e0b" strokeWidth={1.2 / zoom} pointerEvents="none">
+                {([[18, 18], [artboardW - 18, 18], [artboardW - 18, artboardH - 18], [18, artboardH - 18]] as [number, number][]).map(([x, y], index) => (
+                  <g key={index}>
+                    <circle cx={x} cy={y} r={5 / zoom} />
+                    <path d={`M${x - 9 / zoom} ${y}h${18 / zoom}M${x} ${y - 9 / zoom}v${18 / zoom}`} />
+                  </g>
+                ))}
+              </g>
+            )}
+            {toolpathPreview && <ToolpathPreviewOverlay settings={toolpathPreview} />}
             {shapes.length === 0 && !pen.active && (
               <text x={artboardW / 2} y={artboardH / 2} textAnchor="middle" fill="rgba(0,0,0,0.15)" fontSize="14" fontFamily="Inter, sans-serif">
                 Select a tool and draw on the canvas
@@ -831,6 +850,14 @@ export function InteractiveCanvas() {
           </svg>
         </div>
       </div>
+      <TextEditorOverlay
+        canvasRect={containerRef.current?.getBoundingClientRect() ?? null}
+        zoom={zoom}
+        panX={panX}
+        panY={panY}
+        artboardW={artboardW}
+        artboardH={artboardH}
+      />
     </div>
   );
 }

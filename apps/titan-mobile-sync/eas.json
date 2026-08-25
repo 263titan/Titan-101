@@ -1,0 +1,73 @@
+{
+  "cli": {
+    "version": ">= 10.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "TITAN_ENV": "development",
+        "TITAN_DAEMON_WS_URL": "ws://localhost:50071",
+        "TITAN_PLOTVISION_URL": "ws://localhost:50120"
+      },
+      "ios": {
+        "simulator": true,
+        "resourceClass": "m-medium"
+      },
+      "android": {
+        "buildType": "apk",
+        "resourceClass": "medium"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "TITAN_ENV": "staging"
+      },
+      "android": {
+        "buildType": "apk",
+        "resourceClass": "medium"
+      },
+      "ios": {
+        "enterpriseProvisioning": "adhoc",
+        "resourceClass": "m-medium"
+      }
+    },
+    "production": {
+      "node": "20.11.0",
+      "pnpm": "9.0.0",
+      "env": {
+        "TITAN_ENV": "production"
+      },
+      "ios": {
+        "resourceClass": "m-medium",
+        "autoIncrement": true,
+        "image": "latest",
+        "buildConfiguration": "Release",
+        "schemeName": "TitanMobileSync"
+      },
+      "android": {
+        "resourceClass": "medium",
+        "autoIncrement": true,
+        "buildType": "app-bundle",
+        "gradleCommand": ":app:bundleRelease"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "appleId": "deploy@titanprintsync.com",
+        "ascAppId": "6470001122",
+        "groups": ["TestFlight-Internal", "TestFlight-Partners"]
+      },
+      "android": {
+        "serviceAccountKeyPath": "../../credentials/google-play-key.json",
+        "track": "internal",
+        "releaseStatus": "completed"
+      }
+    }
+  }
+}

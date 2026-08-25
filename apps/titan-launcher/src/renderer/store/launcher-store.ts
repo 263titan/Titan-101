@@ -22,6 +22,7 @@ interface SystemInfo {
   arch:            string;
   nodeVersion:     string;
   electronVersion: string;
+  devMode?:        boolean;
 }
 
 // ── Combined store ────────────────────────────────────────────────────────────
@@ -187,7 +188,7 @@ export const useLauncherStore = create<LauncherStore>((set, get) => ({
 
 // ── IPC listeners (app lifecycle) ─────────────────────────────────────────────
 // Set up once so runningApps stays in sync with actual child process state.
-{
+if (typeof window !== 'undefined' && typeof window.titan?.app?.onExited === 'function') {
   const unsubExit   = window.titan.app.onExited(({ appId }) => {
     useLauncherStore.setState(state => {
       const next = new Set(state.runningApps);

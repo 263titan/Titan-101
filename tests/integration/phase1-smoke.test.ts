@@ -176,7 +176,7 @@ describe('Phase 1 — libs/database', () => {
 });
 
 // ── services/cert-authority crypto ───────────────────────────────────────────
-import { CertAuthorityCrypto } from '../../services/cert-authority/src/crypto/license-crypto.js';
+import { CertAuthorityCrypto } from '../../services/cert-srv/src/crypto/license-crypto.js';
 
 describe('Phase 1 — CertAuthority crypto', () => {
   const keyDir = path.join(os.tmpdir(), `titan-ca-test-${Date.now()}`);

@@ -26,6 +26,31 @@ overrides:
   "brace-expansion@>=3.0.0 <5.0.7": "5.0.7"
   shell-quote: ">=1.8.5"
   qs: ">=6.15.2"
+  # Nx 23's @nx/js plugin uses tsModule.readConfigFile which was removed in TS 7.
+  # Pin the typescript version resolved by nx/* packages to 5.x to prevent graph crash.
+  "@nx/js>typescript": "~5.8.3"
+  "@nx/eslint>typescript": "~5.8.3"
+  # ── Deprecated transitive elimination (audit: 2026-08) ──────────────────────
+  # Expo plist parser ships @xmldom/xmldom@0.8 ("critical issues"); 0.9.12 is maintained.
+  "@xmldom/xmldom": ">=0.9.12"
+  # electron-builder exact-pins asar 3.4.1 (glob@7/inflight); v4 is API-compatible, glob@13-based.
+  "@electron/asar": "^4.3.0"
+  # No project uses the @nx/rollup executor; its plugin chain is what pulls glob@8.
+  "@rollup/plugin-commonjs": "^29.0.3"
+  # Packaging targets are NSIS/DMG/AppImage/deb only; squirrel branch carries temp→rimraf@2.
+  electron-builder-squirrel-windows: "-"
+  # http-server charset sniffing: v6 replaced deprecated whatwg-encoding with @exodus/bytes.
+  html-encoding-sniffer: "^6.0.0"
+  # Same single-function export shape as lodash.isequal; consumers compare plain data objects.
+  lodash.isequal: "npm:fast-deep-equal@^3.1.3"
+  # All remaining legacy globs (incl. jest reporters' ^10.5.0) forced onto the clean major line.
+  "glob@<13": "^13.0.6"
+
+# boolean@3.2.0 is the latest AND final published release (npm account takedown, not a
+# version defect). Parent chain global-agent <- @electron/get <- electron-builder 26 offers
+# no alternative. Accepted after review until upstream moves.
+allowedDeprecatedVersions:
+  boolean: "*"
 
 onlyBuiltDependencies:
   - "*"
@@ -34,10 +59,11 @@ allowBuilds:
   '@github/keytar': true
   better-sqlite3: true
   bufferutil: true
-  electron-winstaller: true
   esbuild: true
   nx: true
   protobufjs: true
   unrs-resolver: true
   electron: true
   cypress: true
+  '@swc/core': true
+  '@serialport/bindings-cpp': true

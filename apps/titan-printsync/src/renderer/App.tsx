@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
+import { PrintSyncShell } from '@titan/ui';
 import { HubDashboard } from './components/HubDashboard.js';
 import { WorkspaceView } from './components/WorkspaceView.js';
-import { TitleBar, getDefaultMenus } from './components/TitleBar.js';
 import { useWorkspaceStore } from './state/useWorkspaceStore.js';
 import type { WorkspaceId } from './workspace-config.js';
 import { WORKSPACES } from './workspace-config.js';
@@ -19,45 +19,38 @@ export function App() {
   const activeModuleConfig = WORKSPACES.find((w) => w.id === activeModule);
 
   useEffect(() => {
-    window.titanPrintsync?.app.getVersion().then((v) => setVersion(`v${v.version}`)).catch(() => {});
+    window.titanPrintsync?.app
+      .getVersion()
+      .then((v) => setVersion(`v${v.version}`))
+      .catch(() => {});
     initialize();
   }, [initialize]);
 
-  const handleLaunchModule = useCallback((ws: WorkspaceId) => {
-    setVisited((prev) => {
-      const next = new Set(prev);
-      next.add(ws);
-      return next;
-    });
-    setActiveMode(ws);
-    useHubStore.getState().launchWorkspaceModule(ws);
-  }, [setActiveMode]);
+  const handleLaunchModule = useCallback(
+    (ws: WorkspaceId) => {
+      setVisited((prev) => {
+        const next = new Set(prev);
+        next.add(ws);
+        return next;
+      });
+      setActiveMode(ws);
+      useHubStore.getState().launchWorkspaceModule(ws);
+    },
+    [setActiveMode],
+  );
 
   const handleBack = useCallback(() => {
     returnToDashboard();
   }, [returnToDashboard]);
 
-  const menus = getDefaultMenus(handleBack);
   const showDashboard = activeModule === null;
 
-  return (
-    <div className="ps-app-root">
-      {/* Custom Title Bar */}
-      <TitleBar menus={menus}>
-        {activeModule && (
-          <span className="ps-titlebar-workspace-badge">
-            {activeModuleConfig?.name ?? activeModule}
-          </span>
-        )}
-      </TitleBar>
-
-      {/* Main content */}
-      <div className="ps-app-content">
-        {/* Hub dashboard */}
-        <div style={{ position: 'absolute', inset: 0, zIndex: showDashboard ? 10 : -1, pointerEvents: showDashboard ? 'auto' : 'none' }}>
-          <HubDashboard version={version} onLaunchModule={handleLaunchModule} />
-        </div>
-
+  if (activeModule) {
+    return (
+      <PrintSyncShell
+        workspace={activeModule as any}
+        onToolSelect={(toolId) => console.log('Tool selected:', toolId)}
+      >
         {/* Each visited workspace stays mounted */}
         {ALL_WORKSPACE_IDS.map((ws) => {
           const isActive = activeModule === ws;
@@ -78,7 +71,9 @@ export function App() {
             </div>
           );
         })}
-      </div>
-    </div>
-  );
+      </PrintSyncShell>
+    );
+  }
+
+  return <HubDashboard version={version} onLaunchModule={handleLaunchModule} />;
 }

@@ -13,7 +13,19 @@ import { DashboardScreen } from './screens/DashboardScreen.js';
 function AppRouter() {
   const { auth, checkAuth } = useLauncherStore();
 
-  useEffect(() => { void checkAuth(); }, [checkAuth]);
+  // The renderer is also reachable from the Vite URL for development. A raw
+  // browser tab does not have Electron's preload bridge, so calling
+  // window.titan here would throw before React can paint anything. Render a
+  // useful diagnostic instead of leaving a white page; in Electron this also
+  // makes a failed preload immediately visible.
+  const bridgeAvailable = typeof window !== 'undefined'
+    && typeof window.titan?.auth?.isAuthenticated === 'function';
+
+  useEffect(() => {
+    if (bridgeAvailable) void checkAuth();
+  }, [bridgeAvailable, checkAuth]);
+
+  if (!bridgeAvailable) return <DesktopBridgeRequired />;
 
   if (auth.isCheckingAuth) {
     return (
@@ -53,6 +65,36 @@ function AppRouter() {
   }
 
   return auth.isAuthenticated ? <DashboardScreen /> : <LoginScreen />;
+}
+
+function DesktopBridgeRequired() {
+  return (
+    <div style={{
+      minHeight: '100vh',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      background: '#0a0b12',
+      color: '#e2e8f0',
+      fontFamily: 'Inter, system-ui, sans-serif',
+      padding: 32,
+      textAlign: 'center',
+    }}>
+      <div style={{ maxWidth: 560 }}>
+        <div style={{ fontSize: 34, marginBottom: 16 }}>⚠</div>
+        <h1 style={{ margin: '0 0 10px', fontSize: 22 }}>Titan Launcher desktop bridge unavailable</h1>
+        <p style={{ margin: '0 auto 18px', color: '#94a3b8', lineHeight: 1.6 }}>
+          This Vite page is running outside Electron, so it cannot launch Titan
+          applications. Start the launcher with <code>launch-dev.bat</code> to
+          load the Electron preload bridge.
+        </p>
+        <p style={{ margin: 0, color: '#64748b', fontSize: 12 }}>
+          If this message appears inside the desktop window, the preload script
+          did not load. Check the launcher terminal for its preload path.
+        </p>
+      </div>
+    </div>
+  );
 }
 
 export default function App() {

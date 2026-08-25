@@ -7,13 +7,31 @@ import {
   session, nativeTheme, dialog,
 } from 'electron';
 import path from 'path';
+import os from 'os';
 import { fileURLToPath } from 'url';
 import fs from 'fs/promises';
+import { mkdirSync } from 'fs';
 import { createLogger, TITAN_VERSION } from '@titan/common';
 import * as grpc from '@grpc/grpc-js';
 
 const log = createLogger('fontsync:main');
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const DEV_MODE = process.env['TITAN_DEV_MODE'] === '1';
+if (DEV_MODE) {
+  const dataDir = path.join(os.tmpdir(), 'TitanFontSync', 'dev', String(process.pid), 'user-data');
+  const cacheDir = path.join(dataDir, 'cache');
+  const sessionDir = path.join(dataDir, 'session');
+  try { mkdirSync(cacheDir, { recursive: true }); mkdirSync(sessionDir, { recursive: true }); } catch { /* Electron reports failures if unavailable. */ }
+  app.setPath('userData', dataDir);
+  app.setPath('sessionData', sessionDir);
+  app.setPath('cache', cacheDir);
+  app.commandLine.appendSwitch('disable-gpu');
+  app.commandLine.appendSwitch('disable-gpu-compositing');
+  app.commandLine.appendSwitch('in-process-gpu');
+  app.commandLine.appendSwitch('disk-cache-dir', cacheDir);
+  app.disableHardwareAcceleration();
+}
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface FontMetadata {
@@ -152,7 +170,7 @@ async function createWindow(): Promise<BrowserWindow> {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
+      sandbox: !DEV_MODE,
     },
   });
 

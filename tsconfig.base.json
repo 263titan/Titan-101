@@ -33,7 +33,9 @@
       "@titan/certification": ["./libs/certification/src/index.ts"],
       "@titan/certification/*": ["./libs/certification/src/*"],
       "@titan/framework": ["./libs/framework/src/index.ts"],
-      "@titan/framework/*": ["./libs/framework/src/*"]
+      "@titan/framework/*": ["./libs/framework/src/*"],
+      "@titan/motion-hal": ["./libs/motion-hal/src/index.ts"],
+      "@titan/motion-hal/*": ["./libs/motion-hal/src/*"]
     }
   },
   "exclude": ["node_modules", "tmp"]

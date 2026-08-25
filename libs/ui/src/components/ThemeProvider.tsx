@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { cssVariables, type Theme } from '../tokens/index.js';
+import { cssVariables, typographyVariables, type Theme } from '../tokens/index.js';
+import './Typography.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ThemeProvider & useTheme
@@ -47,6 +48,10 @@ export function ThemeProvider({
     const vars = resolved === 'dark' ? cssVariables.dark : cssVariables.light;
 
     for (const [key, value] of Object.entries(vars)) {
+      root.style.setProperty(key, value);
+    }
+    // Typography scale is theme-invariant — applied once.
+    for (const [key, value] of Object.entries(typographyVariables)) {
       root.style.setProperty(key, value);
     }
     root.setAttribute('data-theme', resolved);

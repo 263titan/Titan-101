@@ -10,9 +10,23 @@ const api = window.titanPlotsync;
 
 interface TitleBarProps {
   title?: string;
+  onImport?: () => void;
+  onContour?: () => void;
+  onNest?: () => void;
+  onPlotCut?: () => void;
+  onPreferences?: () => void;
+  onCutterSetup?: () => void;
 }
 
-export function TitleBar({ title = 'Titan Design' }: TitleBarProps) {
+export function TitleBar({
+  title = 'Untitled Artwork — PlotSync',
+  onImport,
+  onContour,
+  onNest,
+  onPlotCut,
+  onPreferences,
+  onCutterSetup,
+}: TitleBarProps) {
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -32,9 +46,21 @@ export function TitleBar({ title = 'Titan Design' }: TitleBarProps) {
       {/* macOS traffic light spacer */}
       {isMac && <div className="ps-titlebar-mac-spacer" />}
 
-      {/* Menu bar — left side, draggable */}
+      <div className="ps-titlebar-brand" aria-label="Titan PlotSync">
+        <span className="ps-titlebar-brand-mark">PS</span>
+        <span className="ps-titlebar-brand-name">PlotSync</span>
+      </div>
+
+      {/* Windows application menu */}
       <div className="ps-titlebar-menus">
-        <MenuBar />
+        <MenuBar
+          onImport={onImport}
+          onContour={onContour}
+          onNest={onNest}
+          onPlotCut={onPlotCut}
+          onPreferences={onPreferences}
+          onCutterSetup={onCutterSetup}
+        />
       </div>
 
       {/* Center spacer — draggable area */}

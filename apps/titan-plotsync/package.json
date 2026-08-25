@@ -4,15 +4,24 @@
   "private": true,
   "main": "./out/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "node ../../scripts/plotsync-dev.mjs",
     "build": "electron-vite build",
-    "preview": "electron-vite preview"
+    "preview": "electron-vite preview",
+    "benchmark:run": "node scripts/run-benchmarks.js",
+    "memory:leak-test": "node scripts/memory-leak-test.js",
+    "protocol:validate-hpgl2": "node scripts/validate-hpgl2.js",
+    "protocol:validate-gcode": "node scripts/validate-gcode.js",
+    "protocol:validate-gpgl": "node scripts/validate-gpgl.js"
   },
   "dependencies": {
-    "@titan/common": "workspace:*",
+      "@titan/common": "workspace:*",
+      "@titan/networking": "workspace:*",
+    "@titan/motion-hal": "workspace:*",
     "@titan/ui": "workspace:*",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "lucide-react": "^1.26.0",
+    "serialport": "^12.0.0",
     "zustand": "^5.0.14"
   },
   "devDependencies": {
@@ -20,6 +29,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.4",
     "electron": "^43.2.0",
+    "electron-builder": "^26.15.3",
     "electron-vite": "^5.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.1.5"

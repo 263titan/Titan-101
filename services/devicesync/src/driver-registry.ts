@@ -1,13 +1,13 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// DeviceSync — Certified Driver Registry
+﻿// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// DeviceSync â€” Certified Driver Registry
 // Manages the catalog of certified device drivers for the Titan ecosystem.
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 import { createLogger, generateId } from '@titan/common';
 
 const log = createLogger('devicesync:registry');
 
-// ── Types ──────────────────────────────────────────────────────────────────
+// â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export type DeviceCategory = 'printer' | 'cutter' | 'print-and-cut' | 'scanner' | 'laminator';
 
@@ -41,11 +41,11 @@ export interface DriverSearchResult {
   pageSize: number;
 }
 
-// ── Registry ───────────────────────────────────────────────────────────────
+// â”€â”€ Registry â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const registry: Map<string, DriverEntry> = new Map();
 
-// ── Seed with known manufacturers ──────────────────────────────────────────
+// â”€â”€ Seed with known manufacturers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const KNOWN_DRIVERS: Array<Omit<DriverEntry, 'driverId' | 'certId' | 'checksumSha256'>> = [
   // Printers
@@ -56,8 +56,8 @@ const KNOWN_DRIVERS: Array<Omit<DriverEntry, 'driverId' | 'certId' | 'checksumSh
   { vendor: 'Mimaki', model: 'JFX200-2513', category: 'printer', version: '2.1.0', apiVersion: '2.0', certifiedAt: '2026-05-01', validUntil: '2027-05-01', certGrade: 'Titan-Device-Certified-Print', downloadUrl: '', minSdkVersion: '2.0', capabilities: ['print', 'white-ink', 'primer'], supportedMedia: ['rigid', 'vinyl', 'film', 'wood', 'glass'], maxSpeedMmPerSec: 200, maxWidthMm: 2500, dpi: 1200, colorChannels: 7, status: 'active' },
 
   // Cutters
-  { vendor: 'Roland', model: 'CAMM-1 GR-640', category: 'cutter', version: '2.3.0', apiVersion: '2.0', certifiedAt: '2026-01-20', validUntil: '2027-01-20', certGrade: 'Titan-Device-Certified-Cut', downloadUrl: '', minSdkVersion: '2.0', capabilities: ['cut', 'crease', 'perforate'], supportedMedia: ['vinyl', 'paper', 'cardstock', 'foil'], maxSpeedMmPerSec: 1400, maxWidthMm: 1600, dpi: 0, colorChannels: 0, status: 'active' },
-  { vendor: 'Graphtec', model: 'CE7000-130', category: 'cutter', version: '3.0.1', apiVersion: '2.0', certifiedAt: '2026-02-28', validUntil: '2027-02-28', certGrade: 'Titan-Device-Certified-Cut', downloadUrl: '', minSdkVersion: '2.0', capabilities: ['cut', 'crease', 'tangent', 'bezier'], supportedMedia: ['vinyl', 'paper', 'cardstock', 'rubber', 'magnetic'], maxSpeedMmPerSec: 1500, maxWidthMm: 1300, dpi: 0, colorChannels: 0, status: 'active' },
+  { vendor: 'Roland', model: 'GR', category: 'cutter', version: '2.3.0', apiVersion: '2.0', certifiedAt: '2026-01-20', validUntil: '2027-01-20', certGrade: 'Titan-Device-Certified-Cut', downloadUrl: '', minSdkVersion: '2.0', capabilities: ['cut', 'crease', 'perforate'], supportedMedia: ['vinyl', 'paper', 'cardstock', 'foil'], maxSpeedMmPerSec: 1400, maxWidthMm: 1600, dpi: 0, colorChannels: 0, status: 'active' },
+  { vendor: 'Graphtec', model: 'CE7000', category: 'cutter', version: '3.0.1', apiVersion: '2.0', certifiedAt: '2026-02-28', validUntil: '2027-02-28', certGrade: 'Titan-Device-Certified-Cut', downloadUrl: '', minSdkVersion: '2.0', capabilities: ['cut', 'crease', 'tangent', 'bezier'], supportedMedia: ['vinyl', 'paper', 'cardstock', 'rubber', 'magnetic'], maxSpeedMmPerSec: 1500, maxWidthMm: 1300, dpi: 0, colorChannels: 0, status: 'active' },
   { vendor: 'Summa', model: 'S Class III T180', category: 'cutter', version: '1.5.0', apiVersion: '2.0', certifiedAt: '2026-06-01', validUntil: '2027-06-01', certGrade: 'Titan-Device-Certified-Cut', downloadUrl: '', minSdkVersion: '2.0', capabilities: ['cut', 'crease', 'print-and-cut'], supportedMedia: ['vinyl', 'paper', 'cardstock', 'thick-board'], maxSpeedMmPerSec: 1400, maxWidthMm: 1800, dpi: 0, colorChannels: 0, status: 'active' },
 
   // Print-and-Cut
@@ -79,7 +79,7 @@ function seedRegistry(): void {
 
 seedRegistry();
 
-// ── Registry API ───────────────────────────────────────────────────────────
+// â”€â”€ Registry API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export function searchDrivers(query: {
   vendor?: string;
@@ -156,7 +156,7 @@ export function revokeDriver(driverId: string): boolean {
   return true;
 }
 
-// ── Tests ──────────────────────────────────────────────────────────────────
+// â”€â”€ Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 describe('DeviceSync Driver Registry', () => {
   it('seeds with known drivers', () => {
@@ -211,3 +211,4 @@ describe('DeviceSync Driver Registry', () => {
     }
   });
 });
+

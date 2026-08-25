@@ -25,6 +25,7 @@ titancolor = { path = "../titancolor" }
 nest-engine = { path = "../nest-engine" }
 titan-rip = { path = "../titan-rip" }
 titan-imagedecode = { path = "../titan-imagedecode" }
+motion-hal = { path = "../motion-hal" }
 
 [build-dependencies]
 napi-build = "2"

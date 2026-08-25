@@ -3,6 +3,7 @@ import { RolandDriver } from './drivers/roland-driver.js';
 import { MimakiDriver } from './drivers/mimaki-driver.js';
 import { HpLatexDriver } from './drivers/hp-latex-driver.js';
 import { DeviceRegistry } from './drivers/device-registry.js';
+import { now } from '@titan/common';
 
 describe('MockRasterStream', () => {
   it('emits the correct number of tiles', async () => {
@@ -82,23 +83,36 @@ describe('Mock Drivers', () => {
 });
 
 describe('DeviceRegistry', () => {
-  it('registers mock devices in non-production', () => {
+  it('starts empty — no seeded demo devices, only live discovery', () => {
     const registry = new DeviceRegistry();
-    const devices = registry.list();
-    expect(devices.length).toBeGreaterThanOrEqual(3);
+    expect(registry.list()).toEqual([]);
   });
 
-  it('gets device by id', () => {
+  it('registers and resolves discovered devices', () => {
     const registry = new DeviceRegistry();
-    const device = registry.get('mimaki-cjv150-001');
+    registry.register({
+      id: 'test-cutter-001', name: 'AM.CO.ZA V-Smart V3-1660', vendor: 'AM.CO.ZA', model: 'V-Smart V3-1660',
+      type: 'cutter', protocol: 'usb', address: 'COM4', driverVersion: '1.0.0', state: 'idle',
+      inkLevels: [], errorCodes: [],
+      capabilities: { maxWidthMm: 1660, colorChannels: [], maxDpi: 0, supportsCut: true, supportsPrint: false },
+      connectedAt: now(), lastSeenAt: now(),
+    });
+    const device = registry.get('test-cutter-001');
     expect(device).toBeDefined();
-    expect(device?.vendor).toBe('Mimaki');
+    expect(device?.vendor).toBe('AM.CO.ZA');
   });
 
   it('updates device status', () => {
     const registry = new DeviceRegistry();
-    registry.updateStatus('hp-latex-315-001', { state: 'busy', jobProgress: 45 });
-    const device = registry.get('hp-latex-315-001');
+    registry.register({
+      id: 'test-cutter-002', name: 'GCC Jaguar V', vendor: 'GCC', model: 'Jaguar V LX',
+      type: 'cutter', protocol: 'usb', address: 'COM5', driverVersion: '1.0.0', state: 'idle',
+      inkLevels: [], errorCodes: [],
+      capabilities: { maxWidthMm: 1300, colorChannels: [], maxDpi: 0, supportsCut: true, supportsPrint: false },
+      connectedAt: now(), lastSeenAt: now(),
+    });
+    registry.updateStatus('test-cutter-002', { state: 'busy', jobProgress: 45 });
+    const device = registry.get('test-cutter-002');
     expect(device?.state).toBe('busy');
     expect(device?.jobProgress).toBe(45);
   });

@@ -1,9 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-// ─────────────────────────────────────────────────────────────────────────────
-// Titan Production Manager — Job Lifecycle Management Dashboard
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Titan Production Manager â€” Job Lifecycle Management Dashboard
 // The COO's command center for the entire print operation.
 // REST API + WebSocket server providing the backend for the production dashboard.
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 import express, {
   type NextFunction,
@@ -29,11 +29,11 @@ import {
   type PaginatedResponse,
 } from '@titan/common';
 
-// ── Logger ────────────────────────────────────────────────────────────────────
+// â”€â”€ Logger â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const log = createLogger('production-manager');
 
-// ── Constants ─────────────────────────────────────────────────────────────────
+// â”€â”€ Constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const PORT = 3001;
 
@@ -51,7 +51,7 @@ const VALID_STATUS_TRANSITIONS: Record<JobStatus, readonly JobStatus[]> = {
 
 const TERMINAL_STATUSES: readonly JobStatus[] = ['completed', 'cancelled'];
 
-// ── In-memory data stores ─────────────────────────────────────────────────────
+// â”€â”€ In-memory data stores â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const jobs = new Map<string, Job>();
 const devices = new Map<string, Device>();
@@ -59,7 +59,7 @@ const substrates = new Map<string, Substrate>();
 const deviceUtilization = new Map<string, { busyMs: number; idleMs: number; errorMs: number }>();
 const jobHistory: { jobId: string; from: JobStatus; to: JobStatus; timestamp: string }[] = [];
 
-// ── WebSocket state ───────────────────────────────────────────────────────────
+// â”€â”€ WebSocket state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const wsClients = new Set<WebSocket>();
 
@@ -72,7 +72,7 @@ function broadcastWSEvent(event: string, data: unknown): void {
   }
 }
 
-// ── Response helpers ──────────────────────────────────────────────────────────
+// â”€â”€ Response helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function respondSuccess<T>(res: any, data: T, status = 200): void {
   res.status(status).json({ success: true, data });
@@ -82,7 +82,7 @@ function respondError(res: any, message: string, status = 400): void {
   res.status(status).json({ success: false, error: message });
 }
 
-// ── Seed data helpers ─────────────────────────────────────────────────────────
+// â”€â”€ Seed data helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function daysAgo(days: number): string {
   const d = new Date();
@@ -106,7 +106,7 @@ function pickRandom<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)]!;
 }
 
-// ── Seed devices ──────────────────────────────────────────────────────────────
+// â”€â”€ Seed devices â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function seedDevices(): void {
   const deviceList: Device[] = [
@@ -239,9 +239,9 @@ function seedDevices(): void {
     },
     {
       id: 'dev-graphtec-ce7000',
-      name: 'Graphtec CE7000-130',
+      name: 'Graphtec CE7000',
       vendor: 'Graphtec',
-      model: 'CE7000-130',
+      model: 'CE7000',
       type: 'cutter',
       protocol: 'ethernet',
       address: '192.168.1.105',
@@ -278,7 +278,7 @@ function seedDevices(): void {
   log.info('Seeded devices', { count: deviceList.length });
 }
 
-// ── Seed substrates ───────────────────────────────────────────────────────────
+// â”€â”€ Seed substrates â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function seedSubstrates(): void {
   const substrateList: Substrate[] = [
@@ -301,7 +301,7 @@ function seedSubstrates(): void {
   log.info('Seeded substrates', { count: substrateList.length });
 }
 
-// ── Seed jobs ─────────────────────────────────────────────────────────────────
+// â”€â”€ Seed jobs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const JOB_TITLES: readonly string[] = [
   'Banner_BeachClub_2025', 'VehicleWrap_FleetUnit12', 'BusinessCards_MikeChen',
@@ -508,7 +508,7 @@ function seedJobs(): void {
   log.info('Seeded jobs', { count: jobs.size });
 }
 
-// ── Validation helpers ────────────────────────────────────────────────────────
+// â”€â”€ Validation helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function isValidStatusTransition(from: JobStatus, to: JobStatus): boolean {
   return VALID_STATUS_TRANSITIONS[from]!.includes(to);
@@ -559,7 +559,7 @@ function computeJobCost(job: Job): JobCost {
   };
 }
 
-// ── Seed on startup ───────────────────────────────────────────────────────────
+// â”€â”€ Seed on startup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function seedData(): void {
   seedDevices();
@@ -572,7 +572,7 @@ function seedData(): void {
   });
 }
 
-// ── Express app setup ─────────────────────────────────────────────────────────
+// â”€â”€ Express app setup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function createApp(): express.Express {
   const app = express();
@@ -580,7 +580,7 @@ function createApp(): express.Express {
   app.use(cors());
   app.use(express.json());
 
-  // ── Health ──────────────────────────────────────────────────────────────
+  // â”€â”€ Health â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   app.get('/health', (_req: any, res: any) => {
     respondSuccess(res, {
       status: 'ok',
@@ -591,7 +591,7 @@ function createApp(): express.Express {
     });
   });
 
-  // ── Dashboard summary ──────────────────────────────────────────────────
+  // â”€â”€ Dashboard summary â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   app.get('/api/dashboard', (_req: any, res: any) => {
     const today = new Date().toISOString().split('T')[0]!;
     let jobsToday = 0;
@@ -657,7 +657,7 @@ function createApp(): express.Express {
     });
   });
 
-  // ── Jobs ────────────────────────────────────────────────────────────────
+  // â”€â”€ Jobs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   // GET /api/jobs/stats (must be before /:id)
   app.get('/api/jobs/stats', (_req: any, res: any) => {
@@ -841,7 +841,7 @@ function createApp(): express.Express {
 
     if (newStatus && newStatus !== job.status) {
       if (!isValidStatusTransition(job.status, newStatus)) {
-        respondError(res, `Invalid status transition: ${job.status} → ${newStatus}`);
+        respondError(res, `Invalid status transition: ${job.status} â†’ ${newStatus}`);
         return;
       }
 
@@ -981,7 +981,7 @@ function createApp(): express.Express {
     respondSuccess(res, { created: created.length, jobs: created }, 201);
   });
 
-  // ── Devices ──────────────────────────────────────────────────────────────
+  // â”€â”€ Devices â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   app.get('/api/devices', (_req: any, res: any) => {
     respondSuccess(res, Array.from(devices.values()));
@@ -1036,7 +1036,7 @@ function createApp(): express.Express {
     respondSuccess(res, device);
   });
 
-  // ── Scheduling ──────────────────────────────────────────────────────────
+  // â”€â”€ Scheduling â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   app.get('/api/schedule', (_req: any, res: any) => {
     const queue = Array.from(jobs.values())
@@ -1110,7 +1110,7 @@ function createApp(): express.Express {
     respondSuccess(res, { reordered: true, jobIds });
   });
 
-  // ── Reports ─────────────────────────────────────────────────────────────
+  // â”€â”€ Reports â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   app.get('/api/reports/throughput', (_req: any, res: any) => {
     const nowTime = new Date();
@@ -1285,7 +1285,7 @@ function createApp(): express.Express {
     });
   });
 
-  // ── Inventory: Substrates ──────────────────────────────────────────────
+  // â”€â”€ Inventory: Substrates â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   app.get('/api/inventory/substrates', (_req: any, res: any) => {
     const result = Array.from(substrates.values()).map((sub) => ({
@@ -1321,7 +1321,7 @@ function createApp(): express.Express {
     respondSuccess(res, substrate, 201);
   });
 
-  // ── Inventory: Ink levels ──────────────────────────────────────────────
+  // â”€â”€ Inventory: Ink levels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   app.get('/api/inventory/inks', (_req: any, res: any) => {
     const inkData: Array<{
@@ -1403,7 +1403,7 @@ function createApp(): express.Express {
     respondSuccess(res, alerts);
   });
 
-  // ── Production flow visualization ──────────────────────────────────────
+  // â”€â”€ Production flow visualization â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   app.get('/api/production-flow', (_req: any, res: any) => {
     const nowTime = new Date();
@@ -1447,7 +1447,7 @@ function createApp(): express.Express {
     });
   });
 
-  // ── Job history ────────────────────────────────────────────────────────
+  // â”€â”€ Job history â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   app.get('/api/jobs/:id/history', (req: any, res: any) => {
     const jobId = req.params['id'] as string;
@@ -1459,13 +1459,13 @@ function createApp(): express.Express {
     respondSuccess(res, history);
   });
 
-  // ── 404 catch-all ──────────────────────────────────────────────────────
+  // â”€â”€ 404 catch-all â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   app.use((_req: any, res: any) => {
     respondError(res, 'Not found', 404);
   });
 
-  // ── Error handler ──────────────────────────────────────────────────────
+  // â”€â”€ Error handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   app.use((err: Error, _req: any, res: any, _next: NextFunction) => {
     log.error('Unhandled request error', err);
@@ -1475,7 +1475,7 @@ function createApp(): express.Express {
   return app;
 }
 
-// ── Main entry point ──────────────────────────────────────────────────────────
+// â”€â”€ Main entry point â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 async function main(): Promise<void> {
   log.info('Initializing Titan Production Manager');
@@ -1485,7 +1485,7 @@ async function main(): Promise<void> {
   const app = createApp();
   const server: HttpServer = createServer(app);
 
-  // ── WebSocket server ──────────────────────────────────────────────────
+  // â”€â”€ WebSocket server â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   const wss = new WebSocketServer({ server, path: '/ws' });
 
@@ -1508,7 +1508,7 @@ async function main(): Promise<void> {
           log.debug('WS client unsubscribed', { topic: msg.topic });
         }
       } catch {
-        // Malformed message — ignore
+        // Malformed message â€” ignore
       }
     });
 
@@ -1523,7 +1523,7 @@ async function main(): Promise<void> {
     });
   });
 
-  // ── Start server ───────────────────────────────────────────────────────
+  // â”€â”€ Start server â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   server.listen(PORT, () => {
     log.info('Production Manager listening', {
@@ -1533,7 +1533,7 @@ async function main(): Promise<void> {
     });
   });
 
-  // ── Graceful shutdown ──────────────────────────────────────────────────
+  // â”€â”€ Graceful shutdown â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   const shutdown = (): void => {
     log.info('Shutting down Production Manager');
@@ -1575,3 +1575,4 @@ main().catch((e: unknown) => {
   log.fatal('Production Manager failed to start', e instanceof Error ? e : new Error(String(e)));
   process.exit(1);
 });
+

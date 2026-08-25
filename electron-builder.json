@@ -1,0 +1,100 @@
+{
+  "appId": "com.titan.production-suite",
+  "productName": "Titan Production Suite",
+  "copyright": "Copyright © 2024 Titan Technologies",
+  "directories": {
+    "output": "dist",
+    "buildResources": "build"
+  },
+  "files": [
+    "apps/titan-plotsync/out/**/*",
+    "apps/titan-printsync/out/**/*",
+    "engines/titan-engine-bridge/**/*.node",
+    "node_modules/**/*"
+  ],
+  "extraFiles": [
+    {
+      "from": "engines/titan-engine-bridge",
+      "to": "engines/titan-engine-bridge"
+    }
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "build/icon.ico",
+    "artifactName": "${productName}-${version}-${arch}.${ext}",
+    "certificateFile": process.env.WIN_CERTIFICATE_FILE,
+    "certificatePassword": process.env.WIN_CERTIFICATE_PASSWORD,
+    "signAndEditExecutable": true,
+    "signDlls": true,
+    "publisherName": "Titan Technologies"
+  },
+  "mac": {
+    "target": [
+      {
+        "target": "dmg",
+        "arch": ["x64", "arm64"]
+      },
+      {
+        "target": "zip",
+        "arch": ["x64", "arm64"]
+      }
+    ],
+    "icon": "build/icon.icns",
+    "category": "public.app-category.graphics-design",
+    "hardenedRuntime": true,
+    "gatekeeperAssess": false,
+    "entitlements": "build/entitlements.mac.plist",
+    "entitlementsInherit": "build/entitlements.mac.plist",
+    "provisioningProfile": process.env.MAC_PROVISIONING_PROFILE,
+    "identity": process.env.MAC_IDENTITY || "Developer ID Application: Titan Technologies",
+    "notarize": {
+      "teamId": process.env.APPLE_TEAM_ID,
+      "appleId": process.env.APPLE_ID,
+      "appleIdPassword": process.env.APPLE_PASSWORD
+    }
+  },
+  "linux": {
+    "target": [
+      {
+        "target": "AppImage",
+        "arch": ["x64"]
+      },
+      {
+        "target": "deb",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "build/icon.png",
+    "category": "Graphics",
+    "maintainer": "Titan Technologies <support@titan.com>",
+    "vendor": "Titan Technologies"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Titan Production Suite",
+    "uninstallDisplayName": "Titan Production Suite",
+    "installerIcon": "build/icon.ico",
+    "uninstallerIcon": "build/icon.ico",
+    "installerHeader": "build/header.bmp",
+    "installerSidebar": "build/sidebar.bmp"
+  },
+  "publish": {
+    "provider": "github",
+    "owner": "titan-technologies",
+    "repo": "titan-production-suite"
+  },
+  "afterSign": "scripts/notarize.js",
+  "afterPack": "scripts/copy-native-modules.js"
+}

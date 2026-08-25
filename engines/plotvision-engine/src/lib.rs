@@ -1,3 +1,4 @@
+pub mod closed_loop;
 pub mod calibrate;
 pub mod contour;
 pub mod core;

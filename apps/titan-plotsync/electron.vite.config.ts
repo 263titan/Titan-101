@@ -6,11 +6,11 @@ export default defineConfig({
   main: {
     build: {
       externalizeDeps: {
-        exclude: ['@titan/common'],
+        exclude: ['@titan/common', '@titan/networking'],
       },
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/main/index.ts') },
-        external: ['titan-engine-bridge'],
+        external: ['titan-engine-bridge', 'electron', 'serialport'],
         output: {
           format: 'cjs',
           entryFileNames: '[name].js',
@@ -22,6 +22,7 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/preload/index.ts') },
+        external: ['electron'],
         output: {
           format: 'cjs',
           entryFileNames: '[name].js',

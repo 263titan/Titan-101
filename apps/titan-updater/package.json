@@ -8,8 +8,7 @@
     "test": "jest"
   },
   "dependencies": {
-    "@titan/common": "workspace:*",
-    "node-fetch": "^3.3.2"
+    "@titan/common": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.1.1",

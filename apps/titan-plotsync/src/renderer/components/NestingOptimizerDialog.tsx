@@ -5,6 +5,14 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import { useCanvasStore } from '../store/canvas-store.js';
+import { engineBridge } from '../engine/engine-bridge.js';
+import {
+  STANDARD_ROLL_WIDTHS_MM,
+  computeRollEfficiency,
+} from '@titan/motion-hal';
+import type { NestableShape, RollEfficiencyReport } from '@titan/motion-hal';
+
+const PX_PER_MM = 96 / 25.4;
 
 interface Props {
   visible: boolean;
@@ -30,28 +38,39 @@ interface NestResult {
 }
 
 function shapeToNestContour(
-  shape: { x: number; y: number; width: number; height: number; rotation?: number; type: string },
-): number[][] {
+  shape: { x: number; y: number; width: number; height: number; rotation?: number; type: string; points?: Array<{ x: number; y: number }>; pathSegments?: Array<{ anchor: { x: number; y: number } }> },
+): Array<{ x: number; y: number }> {
   const cx = shape.width / 2;
   const cy = shape.height / 2;
 
-  let verts: number[][];
+  let verts: Array<{ x: number; y: number }>;
   switch (shape.type) {
+    case 'path': {
+      const source = shape.pathSegments?.map((segment) => segment.anchor) ?? shape.points ?? [];
+      if (source.length >= 3) {
+        const minX = Math.min(...source.map((point) => point.x));
+        const minY = Math.min(...source.map((point) => point.y));
+        verts = source.map((point) => ({ x: point.x - minX, y: point.y - minY }));
+        break;
+      }
+      verts = [{ x: 0, y: 0 }, { x: shape.width, y: 0 }, { x: shape.width, y: shape.height }, { x: 0, y: shape.height }];
+      break;
+    }
     case 'ellipse': {
       const segs = 16;
       verts = [];
       for (let i = 0; i < segs; i++) {
         const a = (i / segs) * Math.PI * 2;
-        verts.push([cx + Math.cos(a) * cx, cy + Math.sin(a) * cy]);
+        verts.push({ x: cx + Math.cos(a) * cx, y: cy + Math.sin(a) * cy });
       }
       break;
     }
     default:
       verts = [
-        [0, 0],
-        [shape.width, 0],
-        [shape.width, shape.height],
-        [0, shape.height],
+        { x: 0, y: 0 },
+        { x: shape.width, y: 0 },
+        { x: shape.width, y: shape.height },
+        { x: 0, y: shape.height },
       ];
   }
 
@@ -60,13 +79,14 @@ function shapeToNestContour(
     const cos = Math.cos(shape.rotation);
     const sin = Math.sin(shape.rotation);
     verts = verts.map((v) => {
-      const dx = (v[0] ?? 0) - cx;
-      const dy = (v[1] ?? 0) - cy;
-      return [cx + dx * cos - dy * sin, cy + dx * sin + dy * cos];
+      const dx = v.x - cx;
+      const dy = v.y - cy;
+      return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
     });
   }
 
-  return verts;
+  // Canvas geometry is stored in CSS pixels; the nest engine contract is mm.
+  return verts.map((v) => ({ x: v.x / PX_PER_MM, y: v.y / PX_PER_MM }));
 }
 
 export const NestingOptimizerDialog: React.FC<Props> = ({ visible, onClose }) => {
@@ -80,16 +100,67 @@ export const NestingOptimizerDialog: React.FC<Props> = ({ visible, onClose }) =>
   const [running, setRunning] = useState(false);
 
   const nestableShapes = useMemo(
-    () => shapes.filter((s) => s.type !== 'text' && s.type !== 'group'),
+    () => shapes.filter((s) => s.type !== 'text' && s.type !== 'group' && s.type !== 'image'),
     [shapes],
   );
+
+  // Material-efficiency report: bounding boxes of the nestable shapes in mm.
+  const efficiencyReport: RollEfficiencyReport | null = useMemo(() => {
+    if (nestableShapes.length === 0) return null;
+    const nestables: NestableShape[] = nestableShapes.map((s, index) => {
+      const contour = shapeToNestContour(s);
+      const xs = contour.map((p) => p.x);
+      const ys = contour.map((p) => p.y);
+      return {
+        id: s.id || `shape-${index}`,
+        widthMm: Math.max(...xs) - Math.min(...xs),
+        heightMm: Math.max(...ys) - Math.min(...ys),
+      };
+    });
+    return computeRollEfficiency(nestables, {
+      rollWidthMm: rollWidth,
+      marginMm: spacing,
+      allowRotation: true,
+    });
+  }, [nestableShapes, rollWidth, spacing]);
 
   const runNesting = useCallback(async () => {
     if (nestableShapes.length === 0) return;
     setRunning(true);
 
     try {
-      const nestShapes = nestableShapes.map((s, i) => ({
+      const nestShapes = nestableShapes.map((s) => shapeToNestContour(s));
+
+      // Use the engine bridge through the proper API
+      // The production nest engine uses an unbounded roll length; only width,
+      // spacing, angle step, and iteration count are authoritative inputs.
+      const result = await engineBridge.nestShapes(nestShapes, rollWidth, 0, {
+        iterations,
+        angleStep,
+        spacing,
+      });
+
+      setResult({
+        placements: result.positions.map((p: any) => ({
+          id: p.id,
+          x_mm: p.x,
+          y_mm: p.y,
+          rotation_rad: p.rotation,
+          vertices: p.vertices,
+        })),
+        roll_width_mm: result.rollWidth,
+        total_roll_length_mm: result.rollLength,
+        media_utilization_percent: result.efficiency,
+        shape_count: result.shapeCount,
+        unplaced_ids: result.unplacedIds,
+        optimization_time_ms: result.optimizationTimeMs,
+        efficiency_score: result.efficiencyScore,
+        nfp_queries: result.nfpQueries,
+      });
+    } catch (error) {
+      console.error('Nesting failed:', error);
+      // Use fallback on error
+      const fallbackShapes = nestableShapes.map((s, i) => ({
         id: i,
         contour: shapeToNestContour(s),
         allow_rotation: true,
@@ -98,22 +169,7 @@ export const NestingOptimizerDialog: React.FC<Props> = ({ visible, onClose }) =>
         priority: 0,
         label: s.id,
       }));
-
-      // Try native engine bridge first, fall back to pure TS estimation
-      let res: NestResult;
-      try {
-        const bridge = await import('titan-engine-bridge' as string);
-        if (bridge.nest_true_shape) {
-          res = JSON.parse(
-            bridge.nest_true_shape(JSON.stringify(nestShapes), rollWidth, iterations, angleStep),
-          );
-        } else {
-          res = fallbackNest(nestShapes, rollWidth, spacing);
-        }
-      } catch {
-        res = fallbackNest(nestShapes, rollWidth, spacing);
-      }
-
+      const res = fallbackNest(fallbackShapes, rollWidth, spacing);
       setResult(res);
     } finally {
       setRunning(false);
@@ -129,8 +185,8 @@ export const NestingOptimizerDialog: React.FC<Props> = ({ visible, onClose }) =>
       if (!origShape) continue;
 
       store.updateShape(origShape.id, {
-        x: p.x_mm,
-        y: p.y_mm,
+        x: p.x_mm * PX_PER_MM,
+        y: p.y_mm * PX_PER_MM,
         rotation: (origShape.rotation ?? 0) + p.rotation_rad,
       });
     }
@@ -202,6 +258,66 @@ export const NestingOptimizerDialog: React.FC<Props> = ({ visible, onClose }) =>
           <div className="ps-export-info" style={{ marginTop: 12 }}>
             Shapes to nest: {nestableShapes.length}
           </div>
+
+          {efficiencyReport && (
+            <div style={{ marginTop: 12, padding: 12, background: '#1a1a2e', borderRadius: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span style={{ color: '#22d3ee', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Roll Material Efficiency
+                </span>
+                <span
+                  style={{
+                    fontSize: 10,
+                    padding: '2px 8px',
+                    borderRadius: 4,
+                    fontWeight: 700,
+                    background: efficiencyReport.fitsOnRoll ? 'rgba(74,222,128,0.15)' : 'rgba(248,113,113,0.15)',
+                    color: efficiencyReport.fitsOnRoll ? '#4ade80' : '#f87171',
+                  }}
+                >
+                  {efficiencyReport.fitsOnRoll ? 'Fits roll width' : `${efficiencyReport.unplacedIds.length} exceed width`}
+                </span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, textAlign: 'center' }}>
+                <div>
+                  <div style={{ color: '#888', fontSize: 10, textTransform: 'uppercase' }}>Yield</div>
+                  <div style={{ color: '#4ade80', fontWeight: 700, fontSize: 16 }}>{efficiencyReport.utilizationPercent}%</div>
+                </div>
+                <div>
+                  <div style={{ color: '#888', fontSize: 10, textTransform: 'uppercase' }}>Media Length</div>
+                  <div style={{ color: '#22d3ee', fontWeight: 700, fontSize: 16 }}>
+                    {(efficiencyReport.rollLengthUsedMm / 1000).toFixed(2)}m
+                  </div>
+                </div>
+                <div>
+                  <div style={{ color: '#888', fontSize: 10, textTransform: 'uppercase' }}>Waste</div>
+                  <div style={{ color: '#fbbf24', fontWeight: 700, fontSize: 16 }}>
+                    {(efficiencyReport.wasteAreaMm2 / 1_000_000).toFixed(3)}m²
+                  </div>
+                </div>
+              </div>
+              <label className="ps-export-label" style={{ marginTop: 8 }}>
+                Standard stock width
+                <select
+                  value={STANDARD_ROLL_WIDTHS_MM.some((r) => r.widthMm === rollWidth) ? rollWidth : ''}
+                  onChange={(e) => {
+                    const picked = STANDARD_ROLL_WIDTHS_MM.find((r) => r.widthMm === Number(e.target.value));
+                    if (picked) setRollWidth(picked.widthMm);
+                  }}
+                  style={{ width: '100%', marginTop: 4, padding: '4px 8px' }}
+                >
+                  <option value="" disabled>
+                    Custom ({rollWidth}mm)
+                  </option>
+                  {STANDARD_ROLL_WIDTHS_MM.map((r) => (
+                    <option key={r.widthMm} value={r.widthMm}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
 
           {result && (
             <div style={{ marginTop: 16, padding: 12, background: '#1a1a2e', borderRadius: 8 }}>
@@ -298,7 +414,7 @@ export const NestingOptimizerDialog: React.FC<Props> = ({ visible, onClose }) =>
 
 /** Pure-TS fallback nesting when native engine is unavailable. */
 function fallbackNest(
-  shapes: Array<{ id: number; contour: number[][]; spacing_mm: number }>,
+  shapes: Array<{ id: number; contour: Array<{ x: number; y: number }>; spacing_mm: number }>,
   rollWidth: number,
   spacing: number,
 ): NestResult {
@@ -307,9 +423,9 @@ function fallbackNest(
   let maxH = 0;
   const placements: NestResult['placements'] = [];
 
-  const contourXY = (contour: number[][]) => ({
-    xs: contour.map((p) => p[0] ?? 0),
-    ys: contour.map((p) => p[1] ?? 0),
+  const contourXY = (contour: Array<{ x: number; y: number }>) => ({
+    xs: contour.map((p) => p.x),
+    ys: contour.map((p) => p.y),
   });
 
   const sorted = [...shapes].sort((a, b) => {
@@ -341,7 +457,7 @@ function fallbackNest(
       x_mm: curX,
       y_mm: curY,
       rotation_rad: 0,
-      vertices: s.contour.map((p) => [(p[0] ?? 0) + offsetX, (p[1] ?? 0) + offsetY] as [number, number]),
+      vertices: s.contour.map((p) => [p.x + offsetX, p.y + offsetY] as [number, number]),
     });
 
     curX += w + spacing;

@@ -28,7 +28,50 @@ export interface PathSegment {
   handleOut: ControlPoint | null;
 }
 
-export type CanvasShapeType = 'rect' | 'ellipse' | 'line' | 'path' | 'text' | 'group';
+export interface Subpath {
+  segments: PathSegment[];
+  closed: boolean;
+}
+
+export type CanvasShapeType = 'rect' | 'ellipse' | 'line' | 'path' | 'text' | 'image' | 'group';
+
+/** Canvas pixels per world millimetre at 100% zoom (96dpi convention). */
+export const PX_PER_MM = 96 / 25.4;
+
+/**
+ * Millimetre-authoritative text metrics. When present on a text shape these
+ * values drive cut/spool output; `fontSize` stays as the px preview derived
+ * from them so legacy consumers keep rendering unchanged.
+ */
+export interface TextTypography {
+  /** Block height in millimetres — the number that reaches vinyl/paper. */
+  fontSizeMm: number;
+  /** Extra tracking between characters, millimetres. */
+  letterSpacingMm: number;
+  /** Multi-line leading factor (1 = single spacing). */
+  lineHeightMultiplier: number;
+  textAlign: 'left' | 'center' | 'right';
+}
+
+export const TEXT_TYPOGRAPHY_DEFAULTS: Omit<TextTypography, 'fontSizeMm'> = {
+  letterSpacingMm: 0,
+  lineHeightMultiplier: 1,
+  textAlign: 'left',
+};
+
+/** Preview px for a text shape, honouring mm-authoritative typography when present. */
+export function textShapeFontSizePx(shape: Pick<CanvasShape, 'fontSize' | 'typography'>): number {
+  return shape.typography ? shape.typography.fontSizeMm * PX_PER_MM : shape.fontSize;
+}
+
+export interface ArtworkAsset {
+  /** A self-contained data URL so imported work remains available after reopening the app session. */
+  dataUrl: string;
+  mimeType: string;
+  name: string;
+  sourceFormat: string;
+  renderedFrom?: string;
+}
 
 export interface CanvasShape {
   id: string;
@@ -43,6 +86,12 @@ export interface CanvasShape {
   points: Point2D[];
   /** For path shapes: sequence of anchor points with optional bezier handles */
   pathSegments: PathSegment[];
+  /** For compound path shapes: multiple subpaths (e.g. outer loop + inner counter holes for letters B, e, a, P, R, A) */
+  subpaths?: Subpath[];
+  /** Optional raw path data descriptor */
+  pathData?: string;
+  /** Fill rule: 'evenodd' (default for cutouts/holes) or 'nonzero' */
+  fillRule?: 'evenodd' | 'nonzero';
   /** Whether the path is closed */
   closed: boolean;
   text: string;
@@ -52,8 +101,21 @@ export interface CanvasShape {
   fill: string;
   strokeWidth: number;
   opacity: number;
+  /** Embedded artwork for SVG and raster imports. */
+  asset?: ArtworkAsset;
+  /** Marks machine-generated cutlines (e.g. traced contour paths) for cut-aware tooling. */
+  isCutPath?: boolean;
+  /** Marks optical registration fiducials (ARMS print-and-cut marks); excluded from cut files by default. */
+  isRegistrationMark?: boolean;
   /** For group shapes: child shape IDs */
   children?: string[];
+  /**
+   * Durable child geometry for groups. Keeping the full child snapshot on the
+   * group makes imported SVGs editable and lets Ungroup restore exact vectors.
+   */
+  childShapes?: CanvasShape[];
+  /** Millimetre-authoritative type metrics for text shapes (see TextTypography). */
+  typography?: TextTypography;
 }
 
 export interface SelectionHandle {
@@ -70,6 +132,11 @@ export interface DragState {
     x: number; y: number; width: number; height: number;
     points: Point2D[];
     pathSegments: PathSegment[];
+    /** Deep-copied compound-path loops so restore resets them too — otherwise
+     *  every mousemove frame re-applies the delta on top of the last one and
+     *  the visible geometry runs away from its bounding box. */
+    subpaths?: Subpath[];
+    childShapes?: CanvasShape[];
   }>;
   handleId?: string;
   initialPan?: Point2D;
@@ -85,7 +152,7 @@ export interface DragState {
 
 let _shapeCounter = 0;
 
-function nextShapeId(): string {
+export function nextShapeId(): string {
   return `shape-${Date.now()}-${(++_shapeCounter).toString(36)}`;
 }
 
@@ -95,7 +162,8 @@ export function hitTestPoint(px: number, py: number, shape: CanvasShape, toleran
   const t = tolerance / 1;
 
   switch (shape.type) {
-    case 'rect': {
+    case 'rect':
+    case 'image': {
       return px >= shape.x - t && px <= shape.x + shape.width + t
         && py >= shape.y - t && py <= shape.y + shape.height + t;
     }
@@ -118,6 +186,25 @@ export function hitTestPoint(px: number, py: number, shape: CanvasShape, toleran
     }
 
     case 'path': {
+      if (shape.subpaths && shape.subpaths.length > 0) {
+        for (const sub of shape.subpaths) {
+          for (let i = 0; i < sub.segments.length; i++) {
+            const curr = sub.segments[i]!;
+            const next = sub.segments[(i + 1) % sub.segments.length]!;
+            if (!sub.closed && i === sub.segments.length - 1) break;
+            const pts = engineBridge.flattenBezier(
+              curr.anchor, curr.handleOut ?? curr.anchor,
+              next.handleIn ?? next.anchor, next.anchor, 0.1
+            );
+            for (let j = 0; j < pts.length - 1; j++) {
+              if (distToSegment(px, py, pts[j]!.x, pts[j]!.y, pts[j + 1]!.x, pts[j + 1]!.y) <= t) {
+                return true;
+              }
+            }
+          }
+        }
+        return false;
+      }
       if (shape.pathSegments.length === 0) {
         return shape.points.some((p) => dist(px, py, p.x, p.y) <= t);
       }
@@ -147,6 +234,11 @@ export function hitTestPoint(px: number, py: number, shape: CanvasShape, toleran
     }
 
     case 'text': {
+      return px >= shape.x - t && px <= shape.x + shape.width + t
+        && py >= shape.y - t && py <= shape.y + shape.height + t;
+    }
+
+    case 'group': {
       return px >= shape.x - t && px <= shape.x + shape.width + t
         && py >= shape.y - t && py <= shape.y + shape.height + t;
     }
@@ -185,6 +277,57 @@ export function createRectShape(
     rotation: 0, points: [], pathSegments: [], closed: false,
     text: '', fontSize: 14, fontFamily: 'Inter, sans-serif',
     stroke, fill, strokeWidth, opacity: 1,
+  };
+}
+
+export function createImageShape(
+  position: Point2D,
+  width: number,
+  height: number,
+  layerId: string,
+  asset: ArtworkAsset,
+): CanvasShape {
+  return {
+    id: nextShapeId(),
+    type: 'image',
+    layerId,
+    x: position.x,
+    y: position.y,
+    width: Math.max(1, width),
+    height: Math.max(1, height),
+    rotation: 0,
+    points: [],
+    pathSegments: [],
+    closed: false,
+    text: asset.name,
+    fontSize: 14,
+    fontFamily: 'Inter, sans-serif',
+    stroke: 'transparent',
+    fill: 'transparent',
+    strokeWidth: 0,
+    opacity: 1,
+    asset,
+  };
+}
+
+export function createGroupShape(
+  children: CanvasShape[], layerId: string, label = 'Imported group'
+): CanvasShape {
+  const minX = Math.min(...children.map((shape) => shape.x));
+  const minY = Math.min(...children.map((shape) => shape.y));
+  const maxX = Math.max(...children.map((shape) => shape.x + shape.width));
+  const maxY = Math.max(...children.map((shape) => shape.y + shape.height));
+  return {
+    id: nextShapeId(), type: 'group', layerId,
+    x: Number.isFinite(minX) ? minX : 0,
+    y: Number.isFinite(minY) ? minY : 0,
+    width: Math.max(1, Number.isFinite(maxX - minX) ? maxX - minX : 1),
+    height: Math.max(1, Number.isFinite(maxY - minY) ? maxY - minY : 1),
+    rotation: 0, points: [], pathSegments: [], closed: false,
+    text: label, fontSize: 14, fontFamily: 'Inter, sans-serif',
+    stroke: 'transparent', fill: 'transparent', strokeWidth: 0, opacity: 1,
+    children: children.map((child) => child.id),
+    childShapes: children,
   };
 }
 
@@ -233,24 +376,65 @@ export function createPathShape(
     rotation: 0, points: pts, pathSegments: segments, closed,
     text: '', fontSize: 14, fontFamily: 'Inter, sans-serif',
     stroke, fill, strokeWidth, opacity: 1,
+    fillRule: 'evenodd',
   };
+}
+
+/**
+ * Bounding box for rendered text using the studio's 0.6em advance heuristic.
+ * Multi-line aware: `\n` splits lines, leading follows lineHeightMultiplier.
+ */
+export function measureTextBox(
+  text: string,
+  fontSizePx: number,
+  typography?: Pick<TextTypography, 'letterSpacingMm' | 'lineHeightMultiplier'>,
+): { width: number; height: number } {
+  const lines = text.split('\n');
+  const letterSpacingPx = (typography?.letterSpacingMm ?? 0) * PX_PER_MM;
+  const lineHeight = fontSizePx * 1.4 * (typography?.lineHeightMultiplier ?? 1);
+  const longest = lines.reduce((max, line) => Math.max(max, line.length), 0);
+  const width = lines.length > 1
+    ? Math.max(...lines.map((line) => line.length)) * (fontSizePx * 0.6 + letterSpacingPx)
+    : longest === 0 ? 0 : longest * fontSizePx * 0.6 + Math.max(0, longest - 1) * letterSpacingPx;
+  return { width, height: lines.length * lineHeight };
 }
 
 export function createTextShape(
   pos: Point2D, text: string, layerId: string,
-  stroke: string, fill: string, fontSize: number, fontFamily: string
+  stroke: string, fill: string, fontSize: number, fontFamily: string,
+  typography?: Partial<TextTypography>,
 ): CanvasShape {
-  const charW = fontSize * 0.6;
-  const w = text.length * charW;
-  const h = fontSize * 1.4;
+  const fullTypography: TextTypography = {
+    ...TEXT_TYPOGRAPHY_DEFAULTS,
+    ...typography,
+    fontSizeMm: typography?.fontSizeMm ?? fontSize / PX_PER_MM,
+  };
+  const px = fullTypography.fontSizeMm * PX_PER_MM;
+  const box = measureTextBox(text, px, fullTypography);
   return {
     id: nextShapeId(), type: 'text', layerId,
-    x: pos.x, y: pos.y - h,
-    width: w, height: h,
+    x: pos.x, y: pos.y - box.height,
+    width: box.width, height: box.height,
     rotation: 0, points: [], pathSegments: [], closed: false,
-    text, fontSize, fontFamily,
+    text, fontSize: px, fontFamily,
     stroke: 'transparent', fill: stroke, strokeWidth: 0, opacity: 1,
+    typography: fullTypography,
   };
+}
+
+/** Recomputes a text shape's bbox after a typography/content edit (mutates in place). */
+export function applyTextTypography(shape: CanvasShape, patch: Partial<TextTypography>): void {
+  if (!shape.typography) {
+    shape.typography = {
+      ...TEXT_TYPOGRAPHY_DEFAULTS,
+      fontSizeMm: shape.fontSize / PX_PER_MM,
+    };
+  }
+  Object.assign(shape.typography, patch);
+  shape.fontSize = shape.typography.fontSizeMm * PX_PER_MM;
+  const box = measureTextBox(shape.text, shape.fontSize, shape.typography);
+  shape.width = box.width;
+  shape.height = box.height;
 }
 
 export function createPolygonShape(
@@ -339,6 +523,11 @@ export function snapAngle(angle: number): number {
 
 /** Rotate a shape around its center by the given angle (radians) */
 export function rotateShape(shape: CanvasShape, angleRad: number): CanvasShape {
+  // Group children remain in document coordinates; the group transform rotates
+  // the complete artwork around its own center in the renderer.
+  if (shape.type === 'group') {
+    return { ...shape, rotation: shape.rotation + angleRad };
+  }
   const cx = shape.x + shape.width / 2;
   const cy = shape.y + shape.height / 2;
   const cos = Math.cos(angleRad);
@@ -357,8 +546,17 @@ export function rotateShape(shape: CanvasShape, angleRad: number): CanvasShape {
     handleIn: seg.handleIn ? rotatePoint(seg.handleIn) : null,
     handleOut: seg.handleOut ? rotatePoint(seg.handleOut) : null,
   }));
+  const newSubpaths = shape.subpaths?.map((subpath) => ({
+    closed: subpath.closed,
+    segments: subpath.segments.map((seg) => ({
+      ...seg,
+      anchor: rotatePoint(seg.anchor),
+      handleIn: seg.handleIn ? rotatePoint(seg.handleIn) : null,
+      handleOut: seg.handleOut ? rotatePoint(seg.handleOut) : null,
+    })),
+  }));
 
-  return { ...shape, rotation: shape.rotation + angleRad, points: newPts, pathSegments: newSegs };
+  return { ...shape, rotation: shape.rotation + angleRad, points: newPts, pathSegments: newSegs, subpaths: newSubpaths };
 }
 
 export function hitTestHandle(
@@ -389,8 +587,46 @@ export function moveShapes(
       handleIn: seg.handleIn ? { x: seg.handleIn.x + dx, y: seg.handleIn.y + dy } : null,
       handleOut: seg.handleOut ? { x: seg.handleOut.x + dx, y: seg.handleOut.y + dy } : null,
     }));
-    return { ...s, x: s.x + dx, y: s.y + dy, points: newPts, pathSegments: newSegs };
+    const newSubpaths = s.subpaths?.map((subpath) => ({
+      closed: subpath.closed,
+      segments: subpath.segments.map((seg) => ({
+        ...seg,
+        anchor: { x: seg.anchor.x + dx, y: seg.anchor.y + dy },
+        handleIn: seg.handleIn ? { x: seg.handleIn.x + dx, y: seg.handleIn.y + dy } : null,
+        handleOut: seg.handleOut ? { x: seg.handleOut.x + dx, y: seg.handleOut.y + dy } : null,
+      })),
+    }));
+    const childShapes = s.childShapes?.map((child) => moveShape(child, dx, dy));
+    return { ...s, x: s.x + dx, y: s.y + dy, points: newPts, pathSegments: newSegs, subpaths: newSubpaths, childShapes };
   });
+}
+
+function moveShape(shape: CanvasShape, dx: number, dy: number): CanvasShape {
+  const newPts = shape.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+  const newSegs = shape.pathSegments.map((seg) => ({
+    ...seg,
+    anchor: { x: seg.anchor.x + dx, y: seg.anchor.y + dy },
+    handleIn: seg.handleIn ? { x: seg.handleIn.x + dx, y: seg.handleIn.y + dy } : null,
+    handleOut: seg.handleOut ? { x: seg.handleOut.x + dx, y: seg.handleOut.y + dy } : null,
+  }));
+  const newSubpaths = shape.subpaths?.map((subpath) => ({
+    closed: subpath.closed,
+    segments: subpath.segments.map((seg) => ({
+      ...seg,
+      anchor: { x: seg.anchor.x + dx, y: seg.anchor.y + dy },
+      handleIn: seg.handleIn ? { x: seg.handleIn.x + dx, y: seg.handleIn.y + dy } : null,
+      handleOut: seg.handleOut ? { x: seg.handleOut.x + dx, y: seg.handleOut.y + dy } : null,
+    })),
+  }));
+  return {
+    ...shape,
+    x: shape.x + dx,
+    y: shape.y + dy,
+    points: newPts,
+    pathSegments: newSegs,
+    subpaths: newSubpaths,
+    childShapes: shape.childShapes?.map((child) => moveShape(child, dx, dy)),
+  };
 }
 
 export function resizeShape(
@@ -461,8 +697,130 @@ export function resizeShape(
     handleIn: seg.handleIn ? { x: nx + (seg.handleIn.x - x) * sx, y: ny + (seg.handleIn.y - y) * sy } : null,
     handleOut: seg.handleOut ? { x: nx + (seg.handleOut.x - x) * sx, y: ny + (seg.handleOut.y - y) * sy } : null,
   }));
+  const newSubpaths = shape.subpaths?.map((subpath) => ({
+    closed: subpath.closed,
+    segments: subpath.segments.map((seg) => ({
+      ...seg,
+      anchor: { x: nx + (seg.anchor.x - x) * sx, y: ny + (seg.anchor.y - y) * sy },
+      handleIn: seg.handleIn ? { x: nx + (seg.handleIn.x - x) * sx, y: ny + (seg.handleIn.y - y) * sy } : null,
+      handleOut: seg.handleOut ? { x: nx + (seg.handleOut.x - x) * sx, y: ny + (seg.handleOut.y - y) * sy } : null,
+    })),
+  }));
 
-  return { ...shape, x: nx, y: ny, width: nw, height: nh, points: newPts, pathSegments: newSegs };
+  const childShapes = shape.childShapes?.map((child) => resizeChildShape(child, x, y, w, h, nx, ny, nw, nh));
+  return { ...shape, x: nx, y: ny, width: nw, height: nh, points: newPts, pathSegments: newSegs, subpaths: newSubpaths, childShapes };
+}
+
+/** Apply property-bar geometry edits to a shape and keep durable group children in sync. */
+export function updateShapeGeometry(shape: CanvasShape, patch: Partial<CanvasShape>): CanvasShape {
+  const next = { ...shape, ...patch };
+  if (shape.type !== 'group' || !shape.childShapes) return next;
+  const geometryChanged = ['x', 'y', 'width', 'height'].some((key) => key in patch);
+  if (!geometryChanged) return next;
+  return {
+    ...next,
+    childShapes: shape.childShapes.map((child) => resizeChildShape(
+      child,
+      shape.x, shape.y, shape.width, shape.height,
+      next.x, next.y, next.width, next.height,
+    )),
+  };
+}
+
+/** Bake a group's rotation into child geometry before Ungroup restores it. */
+export function bakeGroupTransform(shape: CanvasShape): CanvasShape[] {
+  const children = shape.childShapes ?? [];
+  if (shape.rotation === 0) return children;
+  const center = { x: shape.x + shape.width / 2, y: shape.y + shape.height / 2 };
+  const cos = Math.cos(shape.rotation);
+  const sin = Math.sin(shape.rotation);
+  const rotatePoint = (point: Point2D): Point2D => {
+    const dx = point.x - center.x;
+    const dy = point.y - center.y;
+    return { x: center.x + dx * cos - dy * sin, y: center.y + dx * sin + dy * cos };
+  };
+  const rotateChild = (child: CanvasShape): CanvasShape => {
+    const points = child.points.map(rotatePoint);
+    const pathSegments = child.pathSegments.map((segment) => ({
+      ...segment,
+      anchor: rotatePoint(segment.anchor),
+      handleIn: segment.handleIn ? rotatePoint(segment.handleIn) : null,
+      handleOut: segment.handleOut ? rotatePoint(segment.handleOut) : null,
+    }));
+    const subpaths = child.subpaths?.map((subpath) => ({
+      closed: subpath.closed,
+      segments: subpath.segments.map((segment) => ({
+        ...segment,
+        anchor: rotatePoint(segment.anchor),
+        handleIn: segment.handleIn ? rotatePoint(segment.handleIn) : null,
+        handleOut: segment.handleOut ? rotatePoint(segment.handleOut) : null,
+      })),
+    }));
+    const corners = [
+      rotatePoint({ x: child.x, y: child.y }),
+      rotatePoint({ x: child.x + child.width, y: child.y }),
+      rotatePoint({ x: child.x + child.width, y: child.y + child.height }),
+      rotatePoint({ x: child.x, y: child.y + child.height }),
+    ];
+    const allPoints = [...points, ...pathSegments.map((segment) => segment.anchor), ...corners];
+    const minX = Math.min(...allPoints.map((point) => point.x));
+    const minY = Math.min(...allPoints.map((point) => point.y));
+    const maxX = Math.max(...allPoints.map((point) => point.x));
+    const maxY = Math.max(...allPoints.map((point) => point.y));
+    return {
+      ...child,
+      x: minX,
+      y: minY,
+      width: Math.max(1, maxX - minX),
+      height: Math.max(1, maxY - minY),
+      rotation: 0,
+      points,
+      pathSegments,
+      subpaths,
+      childShapes: child.childShapes?.map(rotateChild),
+    };
+  };
+  return children.map(rotateChild);
+}
+
+function resizeChildShape(
+  shape: CanvasShape,
+  oldX: number, oldY: number, oldW: number, oldH: number,
+  newX: number, newY: number, newW: number, newH: number,
+): CanvasShape {
+  const sx = newW / (oldW || 1);
+  const sy = newH / (oldH || 1);
+  const transformPoint = (point: Point2D): Point2D => ({
+    x: newX + (point.x - oldX) * sx,
+    y: newY + (point.y - oldY) * sy,
+  });
+  const points = shape.points.map(transformPoint);
+  const pathSegments = shape.pathSegments.map((segment) => ({
+    ...segment,
+    anchor: transformPoint(segment.anchor),
+    handleIn: segment.handleIn ? transformPoint(segment.handleIn) : null,
+    handleOut: segment.handleOut ? transformPoint(segment.handleOut) : null,
+  }));
+  const subpaths = shape.subpaths?.map((subpath) => ({
+    closed: subpath.closed,
+    segments: subpath.segments.map((segment) => ({
+      ...segment,
+      anchor: transformPoint(segment.anchor),
+      handleIn: segment.handleIn ? transformPoint(segment.handleIn) : null,
+      handleOut: segment.handleOut ? transformPoint(segment.handleOut) : null,
+    })),
+  }));
+  return {
+    ...shape,
+    x: newX + (shape.x - oldX) * sx,
+    y: newY + (shape.y - oldY) * sy,
+    width: shape.width * Math.abs(sx),
+    height: shape.height * Math.abs(sy),
+    points,
+    pathSegments,
+    subpaths,
+    childShapes: shape.childShapes?.map((child) => resizeChildShape(child, oldX, oldY, oldW, oldH, newX, newY, newW, newH)),
+  };
 }
 
 // ── Boolean Operations ───────────────────────────────────────────────────────
@@ -470,6 +828,7 @@ export function resizeShape(
 function shapeToPolygon(shape: CanvasShape): Point2D[] {
   switch (shape.type) {
     case 'rect':
+    case 'image':
       return [
         { x: shape.x, y: shape.y },
         { x: shape.x + shape.width, y: shape.y },
@@ -517,6 +876,7 @@ function polygonToShape(poly: Point2D[], layerId: string, stroke: string, fill: 
     pathSegments: poly.map((p) => ({ anchor: p, handleIn: null, handleOut: null })),
     closed: true, text: '', fontSize: 14, fontFamily: 'Inter, sans-serif',
     stroke, fill, strokeWidth, opacity: 1,
+    fillRule: 'evenodd',
   };
 }
 
@@ -599,6 +959,30 @@ export function smoothPath(segments: PathSegment[]): PathSegment[] {
 // ── Path to SVG d attribute ──────────────────────────────────────────────────
 
 export function pathToSvgD(shape: CanvasShape): string {
+  if (shape.pathData) {
+    return shape.pathData;
+  }
+  if (shape.subpaths && shape.subpaths.length > 0) {
+    return shape.subpaths.map((subpath) => {
+      const segs = subpath.segments;
+      if (segs.length === 0) return '';
+      const parts: string[] = [];
+      for (let i = 0; i < segs.length; i++) {
+        const curr = segs[i]!;
+        const next = segs[(i + 1) % segs.length];
+        if (i === 0) {
+          parts.push(`M${curr.anchor.x},${curr.anchor.y}`);
+        }
+        if (curr.handleOut && next) {
+          parts.push(`C${curr.handleOut.x},${curr.handleOut.y} ${next.handleIn?.x ?? next.anchor.x},${next.handleIn?.y ?? next.anchor.y} ${next.anchor.x},${next.anchor.y}`);
+        } else if (next && (subpath.closed || i < segs.length - 1)) {
+          parts.push(`L${next.anchor.x},${next.anchor.y}`);
+        }
+      }
+      if (subpath.closed) parts.push('Z');
+      return parts.join(' ');
+    }).filter(Boolean).join(' ');
+  }
   const segs = shape.pathSegments;
   if (segs.length === 0) {
     return shape.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
@@ -612,7 +996,7 @@ export function pathToSvgD(shape: CanvasShape): string {
     }
     if (curr.handleOut && next) {
       parts.push(`C${curr.handleOut.x},${curr.handleOut.y} ${next.handleIn?.x ?? next.anchor.x},${next.handleIn?.y ?? next.anchor.y} ${next.anchor.x},${next.anchor.y}`);
-    } else if (next) {
+    } else if (next && (shape.closed || i < segs.length - 1)) {
       parts.push(`L${next.anchor.x},${next.anchor.y}`);
     }
   }

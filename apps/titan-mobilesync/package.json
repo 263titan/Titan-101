@@ -13,6 +13,7 @@
     "@grpc/grpc-js": "^1.14.4",
     "@titan/common": "workspace:*",
     "@titan/networking": "workspace:*",
+    "@titan/ui": "workspace:*",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "zustand": "^5.0.14"

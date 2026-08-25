@@ -115,6 +115,12 @@ export function DashboardScreen() {
           </div>
           <div className="titan-header-decor" />
           <div className="titan-header-meta no-drag">
+            {systemInfo?.devMode && (
+              <div className="flex items-center gap-1.5 px-2 py-1 rounded-md" style={{ background: 'rgba(228, 79, 47, 0.15)', border: '1px solid rgba(228, 79, 47, 0.3)' }}>
+                <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#e44f2f', animation: 'dev-mode-pulse 2s infinite' }} />
+                <span className="text-[10px] font-semibold" style={{ color: '#e44f2f' }}>DEV MODE</span>
+              </div>
+            )}
             <span className="titan-header-online">
               <span className="titan-live-dot" />
               All Systems Online

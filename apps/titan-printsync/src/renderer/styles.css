@@ -46,8 +46,8 @@
   --ps-radius:        6px;
   --ps-radius-lg:     8px;
 
-  --ps-font:          'Inter', 'Segoe UI', system-ui, sans-serif;
-  --ps-mono:          'JetBrains Mono', 'Fira Code', monospace;
+  --ps-font: var(--titan-font-sans, 'Inter', 'Segoe UI', system-ui, sans-serif);
+  --ps-mono: var(--titan-font-mono, 'JetBrains Mono', 'Fira Code', monospace);
 
   --ps-ease:          cubic-bezier(0.23, 1, 0.32, 1);
 }
