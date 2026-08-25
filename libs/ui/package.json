@@ -11,14 +11,14 @@
     "@titan/common": "workspace:*"
   },
   "devDependencies": {
-    "@storybook/addon-essentials": "^10.5.4",
-    "@storybook/addon-interactions": "^10.5.4",
-    "@storybook/react-vite": "^10.5.4",
+    "@storybook/addon-essentials": "^8.6.14",
+    "@storybook/addon-interactions": "^8.6.14",
+    "@storybook/react-vite": "^8.6.14",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "storybook": "^10.5.4",
+    "storybook": "^8.6.14",
     "typescript": "^7.0.2",
     "vite": "^6.0.0"
   }

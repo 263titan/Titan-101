@@ -10,6 +10,9 @@ const config: StorybookConfig = {
     '@storybook/addon-essentials',
     '@storybook/addon-interactions',
   ],
+  docs: {
+    autodocs: 'tag',
+  },
   viteFinal: async (config) => {
     config.optimizeDeps = config.optimizeDeps || {};
     config.optimizeDeps.esbuildOptions = config.optimizeDeps.esbuildOptions || {};
