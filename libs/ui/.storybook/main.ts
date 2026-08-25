@@ -6,6 +6,10 @@ const config: StorybookConfig = {
     name: '@storybook/react-vite',
     options: {},
   },
+  addons: [
+    '@storybook/addon-essentials',
+    '@storybook/addon-interactions',
+  ],
   viteFinal: async (config) => {
     config.optimizeDeps = config.optimizeDeps || {};
     config.optimizeDeps.esbuildOptions = config.optimizeDeps.esbuildOptions || {};

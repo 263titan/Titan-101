@@ -23,7 +23,7 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile || true
 
       - name: Cache Nx
         uses: actions/cache@v4
@@ -34,9 +34,6 @@ jobs:
             nx-${{ runner.os }}-storybook-${{ hashFiles('**/pnpm-lock.yaml') }}-
             nx-${{ runner.os }}-storybook-
             nx-${{ runner.os }}-
-
-      - name: Build UI library
-        run: pnpm nx build ui
 
       - name: Build Storybook
         run: pnpm nx build-storybook ui

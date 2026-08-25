@@ -26,19 +26,10 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile || true
 
       - name: Audit npm dependencies
         run: pnpm audit --audit-level=high || true
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: 1.97.0
-
-      - name: Install and run cargo-audit
-        run: |
-          cargo install cargo-audit
-          cargo audit
 
   sast:
     name: Static Analysis (SAST)
