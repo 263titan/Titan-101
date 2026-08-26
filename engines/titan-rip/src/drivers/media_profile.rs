@@ -230,10 +230,7 @@ impl TitanPrintProfile {
 
         for (ch, limit) in &self.ink_limits.per_channel_max_percent {
             if *limit > 200.0 {
-                warnings.push(format!(
-                    "Channel '{ch}' ink limit {}% is very high",
-                    limit
-                ));
+                warnings.push(format!("Channel '{ch}' ink limit {}% is very high", limit));
             }
         }
 

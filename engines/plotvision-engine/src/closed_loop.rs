@@ -11,7 +11,11 @@ pub struct VisionFeedbackSignal {
 
 pub trait ClosedLoopController {
     /// Ingests a new frame from the camera and returns an adjustment signal if necessary
-    fn process_frame(&mut self, frame_data: &[u8], current_velocity: f64) -> Option<VisionFeedbackSignal>;
+    fn process_frame(
+        &mut self,
+        frame_data: &[u8],
+        current_velocity: f64,
+    ) -> Option<VisionFeedbackSignal>;
 }
 
 /// A basic implementation of the ClosedLoopController for Next-Gen Titan
@@ -26,10 +30,14 @@ impl TitanFeedbackController {
 }
 
 impl ClosedLoopController for TitanFeedbackController {
-    fn process_frame(&mut self, _frame_data: &[u8], current_velocity: f64) -> Option<VisionFeedbackSignal> {
+    fn process_frame(
+        &mut self,
+        _frame_data: &[u8],
+        current_velocity: f64,
+    ) -> Option<VisionFeedbackSignal> {
         // Scaffolding: Mock logic for detecting slip
         // In reality, this would run Optical Flow or template matching on the frame_data
-        
+
         // Let's pretend we detected 0.5mm slip
         let simulated_slip = 0.5;
 
@@ -58,7 +66,7 @@ mod tests {
         let mut controller = TitanFeedbackController::new(0.2); // max slip 0.2mm
         // The mock currently forces 0.5mm slip detection. 0.5 > 0.2, so it should trigger.
         let signal = controller.process_frame(&[], 100.0);
-        
+
         assert!(signal.is_some());
         let sig = signal.unwrap();
         assert_eq!(sig.current_velocity_mm_s, 100.0);

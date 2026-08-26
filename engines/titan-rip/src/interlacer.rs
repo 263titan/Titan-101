@@ -359,8 +359,16 @@ mod tests {
                         fired_code = code;
                     }
                 }
-                assert_eq!(total_fires, 1, "Pixel ({},{}) fired {} times", x, y, total_fires);
-                assert_eq!(fired_code, input_code, "Pixel ({},{}) dot code changed", x, y);
+                assert_eq!(
+                    total_fires, 1,
+                    "Pixel ({},{}) fired {} times",
+                    x, y, total_fires
+                );
+                assert_eq!(
+                    fired_code, input_code,
+                    "Pixel ({},{}) dot code changed",
+                    x, y
+                );
             }
         }
     }
@@ -382,7 +390,10 @@ mod tests {
 
         let passes = interlacer.split_channel_into_passes(&input_dots, width, height);
         for pass in &passes {
-            assert!(pass.iter().all(|&b| b == 0), "Empty input should produce empty passes");
+            assert!(
+                pass.iter().all(|&b| b == 0),
+                "Empty input should produce empty passes"
+            );
         }
     }
 
@@ -399,7 +410,10 @@ mod tests {
         // All nozzle weights should be 1.0
         let weights = interlacer.nozzle_weights();
         for w in &weights {
-            assert_eq!(*w, 1.0, "No-feather profile should give weight 1.0 everywhere");
+            assert_eq!(
+                *w, 1.0,
+                "No-feather profile should give weight 1.0 everywhere"
+            );
         }
     }
 
@@ -419,12 +433,22 @@ mod tests {
         let n = weights.len();
         for i in 0..n / 2 {
             let diff = (weights[i] - weights[n - 1 - i]).abs();
-            assert!(diff < 0.02, "Weights not symmetric at {}: {} vs {}", i, weights[i], weights[n - 1 - i]);
+            assert!(
+                diff < 0.02,
+                "Weights not symmetric at {}: {} vs {}",
+                i,
+                weights[i],
+                weights[n - 1 - i]
+            );
         }
 
         // Center should be 1.0
         let center = n / 2;
-        assert!((weights[center] - 1.0).abs() < 1e-6, "Center weight should be 1.0, got {}", weights[center]);
+        assert!(
+            (weights[center] - 1.0).abs() < 1e-6,
+            "Center weight should be 1.0, got {}",
+            weights[center]
+        );
     }
 
     #[test]

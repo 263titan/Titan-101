@@ -8,7 +8,7 @@
 // and the image crate's TIFF decoder is highly optimized.
 // ─────────────────────────────────────────────────────────────────────────────
 use crate::tile_engine::{DecodedTile, LazyTileReader, TILE_SIZE};
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use image::GenericImageView;
 use memmap2::MmapOptions;
 use std::fs::File;
@@ -25,7 +25,11 @@ impl BigTiffTileReader {
     /// Open and fully decode a TIFF/BigTIFF file into RGBA8.
     pub fn open(path: &str) -> Result<Self> {
         let file = File::open(path).map_err(|e| anyhow!("open {}: {e}", path))?;
-        let mmap = unsafe { MmapOptions::new().map(&file).map_err(|e| anyhow!("mmap: {e}"))? };
+        let mmap = unsafe {
+            MmapOptions::new()
+                .map(&file)
+                .map_err(|e| anyhow!("mmap: {e}"))?
+        };
 
         let img = image::load_from_memory(&mmap).map_err(|e| anyhow!("tiff decode: {e}"))?;
         let (width, height) = img.dimensions();
@@ -36,24 +40,39 @@ impl BigTiffTileReader {
         // Convert to RGBA8 once — tiles are served from this buffer
         let rgba_pixels = img.to_rgba8().into_raw();
 
-        Ok(Self { width, height, dpi, rgba_pixels })
+        Ok(Self {
+            width,
+            height,
+            dpi,
+            rgba_pixels,
+        })
     }
 
     fn parse_dpi_from_mmap(mmap: &[u8]) -> Option<f32> {
-        if mmap.len() < 8 { return None; }
+        if mmap.len() < 8 {
+            return None;
+        }
 
         let is_le = mmap[0] == b'I' && mmap[1] == b'I';
         let r16 = |off: usize| -> u16 {
-            if is_le { u16::from_le_bytes([mmap[off], mmap[off+1]]) }
-            else { u16::from_be_bytes([mmap[off], mmap[off+1]]) }
+            if is_le {
+                u16::from_le_bytes([mmap[off], mmap[off + 1]])
+            } else {
+                u16::from_be_bytes([mmap[off], mmap[off + 1]])
+            }
         };
         let r32 = |off: usize| -> u32 {
-            if is_le { u32::from_le_bytes([mmap[off], mmap[off+1], mmap[off+2], mmap[off+3]]) }
-            else { u32::from_be_bytes([mmap[off], mmap[off+1], mmap[off+2], mmap[off+3]]) }
+            if is_le {
+                u32::from_le_bytes([mmap[off], mmap[off + 1], mmap[off + 2], mmap[off + 3]])
+            } else {
+                u32::from_be_bytes([mmap[off], mmap[off + 1], mmap[off + 2], mmap[off + 3]])
+            }
         };
 
         let ifd_off = r32(4) as usize;
-        if ifd_off + 2 >= mmap.len() { return None; }
+        if ifd_off + 2 >= mmap.len() {
+            return None;
+        }
         let n = r16(ifd_off) as usize;
 
         let mut x_num = 300u32;
@@ -61,7 +80,9 @@ impl BigTiffTileReader {
 
         for i in 0..n.min(256) {
             let e = ifd_off + 2 + i * 12;
-            if e + 12 > mmap.len() { break; }
+            if e + 12 > mmap.len() {
+                break;
+            }
             let tag = r16(e);
             let typ = r16(e + 2);
             let count = r32(e + 4) as usize;
@@ -69,11 +90,17 @@ impl BigTiffTileReader {
             // Tag 282 = XResolution (RATIONAL)
             if tag == 282 && typ == 5 && count >= 1 {
                 let vo = e + 8;
-                let ptr = if vo + 4 <= mmap.len() { r32(vo) as usize } else { continue };
+                let ptr = if vo + 4 <= mmap.len() {
+                    r32(vo) as usize
+                } else {
+                    continue;
+                };
                 if ptr + 8 <= mmap.len() {
                     x_num = r32(ptr);
                     x_den = r32(ptr + 4);
-                    if x_den == 0 { x_den = 1; }
+                    if x_den == 0 {
+                        x_den = 1;
+                    }
                 }
                 break;
             }
@@ -83,13 +110,20 @@ impl BigTiffTileReader {
 }
 
 impl LazyTileReader for BigTiffTileReader {
-    fn dimensions(&self) -> (u32, u32) { (self.width, self.height) }
-
-    fn physical_size_mm(&self) -> (f32, f32) {
-        ((self.width as f32 / self.dpi) * 25.4, (self.height as f32 / self.dpi) * 25.4)
+    fn dimensions(&self) -> (u32, u32) {
+        (self.width, self.height)
     }
 
-    fn dpi(&self) -> f32 { self.dpi }
+    fn physical_size_mm(&self) -> (f32, f32) {
+        (
+            (self.width as f32 / self.dpi) * 25.4,
+            (self.height as f32 / self.dpi) * 25.4,
+        )
+    }
+
+    fn dpi(&self) -> f32 {
+        self.dpi
+    }
 
     fn decode_tile(&self, tile_x: u32, tile_y: u32) -> Result<DecodedTile> {
         let spx = tile_x * TILE_SIZE;
@@ -97,8 +131,12 @@ impl LazyTileReader for BigTiffTileReader {
 
         if spx >= self.width || spy >= self.height {
             return Ok(DecodedTile {
-                coords: crate::tile_engine::TileCoords { x: tile_x, y: tile_y },
-                width: TILE_SIZE, height: TILE_SIZE,
+                coords: crate::tile_engine::TileCoords {
+                    x: tile_x,
+                    y: tile_y,
+                },
+                width: TILE_SIZE,
+                height: TILE_SIZE,
                 rgba: vec![255u8; (TILE_SIZE * TILE_SIZE * 4) as usize],
             });
         }
@@ -119,8 +157,13 @@ impl LazyTileReader for BigTiffTileReader {
         }
 
         Ok(DecodedTile {
-            coords: crate::tile_engine::TileCoords { x: tile_x, y: tile_y },
-            width: TILE_SIZE, height: TILE_SIZE, rgba,
+            coords: crate::tile_engine::TileCoords {
+                x: tile_x,
+                y: tile_y,
+            },
+            width: TILE_SIZE,
+            height: TILE_SIZE,
+            rgba,
         })
     }
 }

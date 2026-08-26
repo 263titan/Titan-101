@@ -110,11 +110,7 @@ impl MachineDriver for HosonTcpDriver {
         Ok(())
     }
 
-    fn stream_raster_band(
-        &mut self,
-        pass_index: u32,
-        band_data: &[u8],
-    ) -> Result<(), DriverError> {
+    fn stream_raster_band(&mut self, pass_index: u32, band_data: &[u8]) -> Result<(), DriverError> {
         if !self.connected {
             return Err(DriverError::NotConnected);
         }

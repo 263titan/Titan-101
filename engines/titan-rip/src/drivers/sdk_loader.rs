@@ -38,10 +38,7 @@ impl ExternalSdkHandle {
     /// In production, this would call `libloading::Library::new(dll_path)`
     /// and resolve function symbols via `lib.get(b"FunctionName\0")`.
     pub fn placeholder(info: SdkInfo) -> Self {
-        Self {
-            info,
-            _private: (),
-        }
+        Self { info, _private: () }
     }
 
     /// Returns metadata about the loaded SDK.

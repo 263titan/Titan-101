@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests {
-    use crate::hpgl::HpglDriver;
     use crate::gcode::GCodeDriver;
+    use crate::hpgl::HpglDriver;
     use crate::{MachineDriver, PathSegment, PathSequence, Point2D};
 
     fn rect_sequence() -> PathSequence {
@@ -69,7 +69,7 @@ mod tests {
             pressure_grams: 0,
             segments: vec![PathSegment::ArcTo {
                 center: Point2D { x: 5.0, y: 0.0 },
-                end:    Point2D { x: 10.0, y: 0.0 },
+                end: Point2D { x: 10.0, y: 0.0 },
                 clockwise: true,
             }],
         };
@@ -91,7 +91,10 @@ mod tests {
         let driver = GCodeDriver::default();
         let out = String::from_utf8(driver.translate_sequence(&rect_sequence()).unwrap()).unwrap();
         assert!(out.contains("G21"), "G-Code must declare metric units");
-        assert!(out.contains("G90"), "G-Code must declare absolute positioning");
+        assert!(
+            out.contains("G90"),
+            "G-Code must declare absolute positioning"
+        );
     }
 
     #[test]
@@ -107,8 +110,14 @@ mod tests {
         let driver = GCodeDriver::default();
         let out = String::from_utf8(driver.translate_sequence(&rect_sequence()).unwrap()).unwrap();
         // velocity_mm_s=100 → feedrate=6000 mm/min
-        assert!(out.contains("F6000"), "G1 feedrate must be 6000 mm/min for 100 mm/s");
-        assert!(out.contains("G1 X10.000 Y0.000"), "LineTo must emit G1 with correct coords");
+        assert!(
+            out.contains("F6000"),
+            "G1 feedrate must be 6000 mm/min for 100 mm/s"
+        );
+        assert!(
+            out.contains("G1 X10.000 Y0.000"),
+            "LineTo must emit G1 with correct coords"
+        );
     }
 
     #[test]
@@ -122,7 +131,7 @@ mod tests {
                 PathSegment::MoveTo(Point2D { x: 0.0, y: 0.0 }),
                 PathSegment::ArcTo {
                     center: Point2D { x: 5.0, y: 0.0 },
-                    end:    Point2D { x: 10.0, y: 0.0 },
+                    end: Point2D { x: 10.0, y: 0.0 },
                     clockwise: true,
                 },
             ],
@@ -142,7 +151,7 @@ mod tests {
                 PathSegment::MoveTo(Point2D { x: 0.0, y: 0.0 }),
                 PathSegment::ArcTo {
                     center: Point2D { x: 5.0, y: 0.0 },
-                    end:    Point2D { x: 10.0, y: 0.0 },
+                    end: Point2D { x: 10.0, y: 0.0 },
                     clockwise: false,
                 },
             ],
@@ -155,6 +164,9 @@ mod tests {
     fn gcode_ends_with_program_end() {
         let driver = GCodeDriver::default();
         let out = String::from_utf8(driver.translate_sequence(&rect_sequence()).unwrap()).unwrap();
-        assert!(out.contains("M30"), "G-Code must end with M30 (program end)");
+        assert!(
+            out.contains("M30"),
+            "G-Code must end with M30 (program end)"
+        );
     }
 }

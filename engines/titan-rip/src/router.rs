@@ -54,11 +54,17 @@ impl LogicalChannel {
             "LightMagenta" | "lm" => Self::LightMagenta,
             "Primer" => Self::Primer,
             other if other.starts_with("White") => {
-                let n = other.strip_prefix("White").and_then(|s| s.parse::<u8>().ok()).unwrap_or(1);
+                let n = other
+                    .strip_prefix("White")
+                    .and_then(|s| s.parse::<u8>().ok())
+                    .unwrap_or(1);
                 Self::White(n)
             }
             other if other.starts_with("Varnish") => {
-                let n = other.strip_prefix("Varnish").and_then(|s| s.parse::<u8>().ok()).unwrap_or(1);
+                let n = other
+                    .strip_prefix("Varnish")
+                    .and_then(|s| s.parse::<u8>().ok())
+                    .unwrap_or(1);
                 Self::Varnish(n)
             }
             other => Self::Custom(other.to_string()),
@@ -222,8 +228,9 @@ impl ChannelRouter {
                     let head_idx = rule.target.head_index;
                     let row_idx = rule.target.row_index;
 
-                    if let Some(target_head) =
-                        physical_buffers.iter_mut().find(|h| h.head_index == head_idx)
+                    if let Some(target_head) = physical_buffers
+                        .iter_mut()
+                        .find(|h| h.head_index == head_idx)
                         && row_idx < target_head.rows.len()
                     {
                         let dst_row = &mut target_head.rows[row_idx];
@@ -258,8 +265,9 @@ impl ChannelRouter {
                 let head_idx = rule.target.head_index;
                 let row_idx = rule.target.row_index;
 
-                if let Some(target_head) =
-                    physical_buffers.iter_mut().find(|h| h.head_index == head_idx)
+                if let Some(target_head) = physical_buffers
+                    .iter_mut()
+                    .find(|h| h.head_index == head_idx)
                     && row_idx < target_head.rows.len()
                 {
                     let dst_row = &mut target_head.rows[row_idx];
@@ -302,14 +310,78 @@ pub fn dtf_2xi3200_rules() -> (Vec<HeadConfig>, Vec<ChannelMappingRule>) {
     ];
 
     let rules = vec![
-        ChannelMappingRule { source: LogicalChannel::Cyan, target: PhysicalNozzleRow { head_index: 0, row_index: 0 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::Magenta, target: PhysicalNozzleRow { head_index: 0, row_index: 1 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::Yellow, target: PhysicalNozzleRow { head_index: 0, row_index: 2 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::Black, target: PhysicalNozzleRow { head_index: 0, row_index: 3 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::White(1), target: PhysicalNozzleRow { head_index: 1, row_index: 0 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::White(2), target: PhysicalNozzleRow { head_index: 1, row_index: 1 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::White(3), target: PhysicalNozzleRow { head_index: 1, row_index: 2 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::White(4), target: PhysicalNozzleRow { head_index: 1, row_index: 3 }, enabled: true, invert_bits: false },
+        ChannelMappingRule {
+            source: LogicalChannel::Cyan,
+            target: PhysicalNozzleRow {
+                head_index: 0,
+                row_index: 0,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::Magenta,
+            target: PhysicalNozzleRow {
+                head_index: 0,
+                row_index: 1,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::Yellow,
+            target: PhysicalNozzleRow {
+                head_index: 0,
+                row_index: 2,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::Black,
+            target: PhysicalNozzleRow {
+                head_index: 0,
+                row_index: 3,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::White(1),
+            target: PhysicalNozzleRow {
+                head_index: 1,
+                row_index: 0,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::White(2),
+            target: PhysicalNozzleRow {
+                head_index: 1,
+                row_index: 1,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::White(3),
+            target: PhysicalNozzleRow {
+                head_index: 1,
+                row_index: 2,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::White(4),
+            target: PhysicalNozzleRow {
+                head_index: 1,
+                row_index: 3,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
     ];
 
     (heads, rules)
@@ -318,32 +390,172 @@ pub fn dtf_2xi3200_rules() -> (Vec<HeadConfig>, Vec<ChannelMappingRule>) {
 /// Returns a UV flatbed 4×I3200 configuration (CMYK + White + Varnish).
 pub fn uv_4xi3200_rules() -> (Vec<HeadConfig>, Vec<ChannelMappingRule>) {
     let heads = vec![
-        HeadConfig { head_index: 0, model_name: "Epson_I3200_U1".into(), total_rows: 4, nozzles_per_row: 800 },
-        HeadConfig { head_index: 1, model_name: "Epson_I3200_U1".into(), total_rows: 4, nozzles_per_row: 800 },
-        HeadConfig { head_index: 2, model_name: "Epson_I3200_U1".into(), total_rows: 4, nozzles_per_row: 800 },
-        HeadConfig { head_index: 3, model_name: "Epson_I3200_U1".into(), total_rows: 4, nozzles_per_row: 800 },
+        HeadConfig {
+            head_index: 0,
+            model_name: "Epson_I3200_U1".into(),
+            total_rows: 4,
+            nozzles_per_row: 800,
+        },
+        HeadConfig {
+            head_index: 1,
+            model_name: "Epson_I3200_U1".into(),
+            total_rows: 4,
+            nozzles_per_row: 800,
+        },
+        HeadConfig {
+            head_index: 2,
+            model_name: "Epson_I3200_U1".into(),
+            total_rows: 4,
+            nozzles_per_row: 800,
+        },
+        HeadConfig {
+            head_index: 3,
+            model_name: "Epson_I3200_U1".into(),
+            total_rows: 4,
+            nozzles_per_row: 800,
+        },
     ];
 
     let rules = vec![
         // Head 0: CMYK
-        ChannelMappingRule { source: LogicalChannel::Cyan, target: PhysicalNozzleRow { head_index: 0, row_index: 0 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::Magenta, target: PhysicalNozzleRow { head_index: 0, row_index: 1 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::Yellow, target: PhysicalNozzleRow { head_index: 0, row_index: 2 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::Black, target: PhysicalNozzleRow { head_index: 0, row_index: 3 }, enabled: true, invert_bits: false },
+        ChannelMappingRule {
+            source: LogicalChannel::Cyan,
+            target: PhysicalNozzleRow {
+                head_index: 0,
+                row_index: 0,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::Magenta,
+            target: PhysicalNozzleRow {
+                head_index: 0,
+                row_index: 1,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::Yellow,
+            target: PhysicalNozzleRow {
+                head_index: 0,
+                row_index: 2,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::Black,
+            target: PhysicalNozzleRow {
+                head_index: 0,
+                row_index: 3,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
         // Head 1: White ×4 (split for even deposition)
-        ChannelMappingRule { source: LogicalChannel::White(1), target: PhysicalNozzleRow { head_index: 1, row_index: 0 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::White(1), target: PhysicalNozzleRow { head_index: 1, row_index: 1 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::White(1), target: PhysicalNozzleRow { head_index: 1, row_index: 2 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::White(1), target: PhysicalNozzleRow { head_index: 1, row_index: 3 }, enabled: true, invert_bits: false },
+        ChannelMappingRule {
+            source: LogicalChannel::White(1),
+            target: PhysicalNozzleRow {
+                head_index: 1,
+                row_index: 0,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::White(1),
+            target: PhysicalNozzleRow {
+                head_index: 1,
+                row_index: 1,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::White(1),
+            target: PhysicalNozzleRow {
+                head_index: 1,
+                row_index: 2,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::White(1),
+            target: PhysicalNozzleRow {
+                head_index: 1,
+                row_index: 3,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
         // Head 2: Varnish ×4
-        ChannelMappingRule { source: LogicalChannel::Varnish(1), target: PhysicalNozzleRow { head_index: 2, row_index: 0 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::Varnish(1), target: PhysicalNozzleRow { head_index: 2, row_index: 1 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::Varnish(1), target: PhysicalNozzleRow { head_index: 2, row_index: 2 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::Varnish(1), target: PhysicalNozzleRow { head_index: 2, row_index: 3 }, enabled: true, invert_bits: false },
+        ChannelMappingRule {
+            source: LogicalChannel::Varnish(1),
+            target: PhysicalNozzleRow {
+                head_index: 2,
+                row_index: 0,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::Varnish(1),
+            target: PhysicalNozzleRow {
+                head_index: 2,
+                row_index: 1,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::Varnish(1),
+            target: PhysicalNozzleRow {
+                head_index: 2,
+                row_index: 2,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::Varnish(1),
+            target: PhysicalNozzleRow {
+                head_index: 2,
+                row_index: 3,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
         // Head 3: Primer + Light colors
-        ChannelMappingRule { source: LogicalChannel::Primer, target: PhysicalNozzleRow { head_index: 3, row_index: 0 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::LightCyan, target: PhysicalNozzleRow { head_index: 3, row_index: 1 }, enabled: true, invert_bits: false },
-        ChannelMappingRule { source: LogicalChannel::LightMagenta, target: PhysicalNozzleRow { head_index: 3, row_index: 2 }, enabled: true, invert_bits: false },
+        ChannelMappingRule {
+            source: LogicalChannel::Primer,
+            target: PhysicalNozzleRow {
+                head_index: 3,
+                row_index: 0,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::LightCyan,
+            target: PhysicalNozzleRow {
+                head_index: 3,
+                row_index: 1,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
+        ChannelMappingRule {
+            source: LogicalChannel::LightMagenta,
+            target: PhysicalNozzleRow {
+                head_index: 3,
+                row_index: 2,
+            },
+            enabled: true,
+            invert_bits: false,
+        },
     ];
 
     (heads, rules)

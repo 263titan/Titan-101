@@ -129,8 +129,8 @@ impl TppBundle {
     }
 
     pub fn read_from_archive<R: Read + Seek>(reader: R) -> Result<Self, String> {
-        let mut archive = ZipArchive::new(reader)
-            .map_err(|e| format!("Invalid .tpp bundle archive: {}", e))?;
+        let mut archive =
+            ZipArchive::new(reader).map_err(|e| format!("Invalid .tpp bundle archive: {}", e))?;
 
         let manifest_str = Self::read_entry_to_string(&mut archive, "manifest.json")?;
         let manifest: TppManifest = serde_json::from_str(&manifest_str)
@@ -159,8 +159,8 @@ impl TppBundle {
                 if cursor + name_len > raw_lut_bytes.len() {
                     break;
                 }
-                let name = String::from_utf8_lossy(&raw_lut_bytes[cursor..cursor + name_len])
-                    .to_string();
+                let name =
+                    String::from_utf8_lossy(&raw_lut_bytes[cursor..cursor + name_len]).to_string();
                 cursor += name_len;
                 if cursor + 256 > raw_lut_bytes.len() {
                     break;
@@ -171,8 +171,7 @@ impl TppBundle {
             }
         }
 
-        let icc_bytes = Self::read_entry_to_bytes(&mut archive, "profile.icc")
-            .unwrap_or_default();
+        let icc_bytes = Self::read_entry_to_bytes(&mut archive, "profile.icc").unwrap_or_default();
 
         Ok(Self {
             manifest,
@@ -242,10 +241,7 @@ mod tests {
 
         assert_eq!(unpacked.manifest.media_name, "DTF PET Film");
         assert_eq!(unpacked.linearization_luts.len(), 2);
-        assert_eq!(
-            unpacked.linearization_luts.get("Cyan").unwrap()[128],
-            128
-        );
+        assert_eq!(unpacked.linearization_luts.get("Cyan").unwrap()[128], 128);
         assert_eq!(unpacked.icc_profile_bytes, vec![0x00, 0x01, 0x02, 0x03]);
     }
 

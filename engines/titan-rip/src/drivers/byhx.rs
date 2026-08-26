@@ -129,19 +129,12 @@ impl MachineDriver for ByhxTcpDriver {
         if !self.connected {
             return Err(DriverError::NotConnected);
         }
-        let _frame = self.encode_frame(
-            FrameCommand::JobStart,
-            &header.resolution_x.to_le_bytes(),
-        );
+        let _frame = self.encode_frame(FrameCommand::JobStart, &header.resolution_x.to_le_bytes());
         self.job_active = true;
         Ok(())
     }
 
-    fn stream_raster_band(
-        &mut self,
-        pass_index: u32,
-        band_data: &[u8],
-    ) -> Result<(), DriverError> {
+    fn stream_raster_band(&mut self, pass_index: u32, band_data: &[u8]) -> Result<(), DriverError> {
         if !self.connected {
             return Err(DriverError::NotConnected);
         }
@@ -228,9 +221,7 @@ mod tests {
             head_count: 2,
         };
         assert!(driver.start_job(&header).is_err());
-        assert!(driver
-            .stream_raster_band(0, &[0u8; 100])
-            .is_err());
+        assert!(driver.stream_raster_band(0, &[0u8; 100]).is_err());
         assert!(driver.end_job().is_err());
         assert!(driver.query_status().is_err());
     }

@@ -146,11 +146,7 @@ pub trait MachineDriver: Send + Sync {
     fn start_job(&mut self, header: &JobHeaderConfig) -> Result<(), DriverError>;
 
     /// Streams an interleaved 2-bit dot raster band.
-    fn stream_raster_band(
-        &mut self,
-        pass_index: u32,
-        band_data: &[u8],
-    ) -> Result<(), DriverError>;
+    fn stream_raster_band(&mut self, pass_index: u32, band_data: &[u8]) -> Result<(), DriverError>;
 
     /// Finalizes job and initiates media cut / auto-rewind.
     fn end_job(&mut self) -> Result<(), DriverError>;

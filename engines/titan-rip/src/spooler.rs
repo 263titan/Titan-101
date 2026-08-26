@@ -358,7 +358,9 @@ impl PrinterStatus {
             return None;
         }
 
-        let ink_levels = [payload[0], payload[1], payload[2], payload[3], payload[4], payload[5]];
+        let ink_levels = [
+            payload[0], payload[1], payload[2], payload[3], payload[4], payload[5],
+        ];
 
         let head_temp_raw = u16::from_le_bytes([payload[6], payload[7]]);
         let head_temp_c = head_temp_raw as f32 / 10.0;

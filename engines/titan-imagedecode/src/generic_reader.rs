@@ -3,7 +3,7 @@
 // Decodes only the requested 512×512 tile region.
 // ─────────────────────────────────────────────────────────────────────────────
 use crate::tile_engine::{DecodedTile, LazyTileReader, TILE_SIZE};
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use image::GenericImageView;
 use memmap2::MmapOptions;
 use std::fs::File;
@@ -19,25 +19,41 @@ pub struct GenericImageReader {
 impl GenericImageReader {
     pub fn open(path: &str) -> Result<Self> {
         let file = File::open(path).map_err(|e| anyhow!("open {}: {e}", path))?;
-        let mmap = unsafe { MmapOptions::new().map(&file).map_err(|e| anyhow!("mmap: {e}"))? };
+        let mmap = unsafe {
+            MmapOptions::new()
+                .map(&file)
+                .map_err(|e| anyhow!("mmap: {e}"))?
+        };
         let img = image::load_from_memory(&mmap).map_err(|e| anyhow!("decode: {e}"))?;
         let (width, height) = img.dimensions();
 
         // Convert to RGBA8 up front so tile extraction is just memcpy
         let rgba_pixels = img.to_rgba8().into_raw();
 
-        Ok(Self { width, height, dpi: 300.0, rgba_pixels: Mutex::new(rgba_pixels) })
+        Ok(Self {
+            width,
+            height,
+            dpi: 300.0,
+            rgba_pixels: Mutex::new(rgba_pixels),
+        })
     }
 }
 
 impl LazyTileReader for GenericImageReader {
-    fn dimensions(&self) -> (u32, u32) { (self.width, self.height) }
-
-    fn physical_size_mm(&self) -> (f32, f32) {
-        ((self.width as f32 / self.dpi) * 25.4, (self.height as f32 / self.dpi) * 25.4)
+    fn dimensions(&self) -> (u32, u32) {
+        (self.width, self.height)
     }
 
-    fn dpi(&self) -> f32 { self.dpi }
+    fn physical_size_mm(&self) -> (f32, f32) {
+        (
+            (self.width as f32 / self.dpi) * 25.4,
+            (self.height as f32 / self.dpi) * 25.4,
+        )
+    }
+
+    fn dpi(&self) -> f32 {
+        self.dpi
+    }
 
     fn decode_tile(&self, tile_x: u32, tile_y: u32) -> Result<DecodedTile> {
         let spx = tile_x * TILE_SIZE;
@@ -45,8 +61,12 @@ impl LazyTileReader for GenericImageReader {
 
         if spx >= self.width || spy >= self.height {
             return Ok(DecodedTile {
-                coords: crate::tile_engine::TileCoords { x: tile_x, y: tile_y },
-                width: TILE_SIZE, height: TILE_SIZE,
+                coords: crate::tile_engine::TileCoords {
+                    x: tile_x,
+                    y: tile_y,
+                },
+                width: TILE_SIZE,
+                height: TILE_SIZE,
                 rgba: vec![255u8; (TILE_SIZE * TILE_SIZE * 4) as usize],
             });
         }
@@ -70,8 +90,13 @@ impl LazyTileReader for GenericImageReader {
         }
 
         Ok(DecodedTile {
-            coords: crate::tile_engine::TileCoords { x: tile_x, y: tile_y },
-            width: TILE_SIZE, height: TILE_SIZE, rgba,
+            coords: crate::tile_engine::TileCoords {
+                x: tile_x,
+                y: tile_y,
+            },
+            width: TILE_SIZE,
+            height: TILE_SIZE,
+            rgba,
         })
     }
 }

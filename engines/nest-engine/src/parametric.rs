@@ -5,8 +5,8 @@
 //! the parametric solver selects the optimal machine queue, rotation angles, and
 //! packing strategy to hit the target with maximum media utilization.
 
-use serde::{Deserialize, Serialize};
 use crate::nest::{NestShape, TrueShapeNestResult, nest_true_shape};
+use serde::{Deserialize, Serialize};
 
 /// A production constraint that drives parametric nesting
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -54,10 +54,16 @@ pub fn parametric_nest(
     let rotation_steps = 4; // Try 0°, 90°, 180°, 270°
     let max_rotation = 360.0 / rotation_steps as f64;
 
-    let nest_result = nest_true_shape(&shapes, constraints.roll_width_mm, rotation_steps, max_rotation);
+    let nest_result = nest_true_shape(
+        &shapes,
+        constraints.roll_width_mm,
+        rotation_steps,
+        max_rotation,
+    );
 
     // Estimate time: total_travel / machine_speed (very rough heuristic)
-    let total_length_mm = constraints.roll_width_mm * nest_result.media_utilization_percent / 100.0 * (constraints.quantity as f64 / 10.0);
+    let total_length_mm = constraints.roll_width_mm * nest_result.media_utilization_percent / 100.0
+        * (constraints.quantity as f64 / 10.0);
     let estimated_time_s = total_length_mm / constraints.machine_speed_mm_s;
 
     // Check deadline feasibility
@@ -70,7 +76,8 @@ pub fn parametric_nest(
         estimated_time_s <= available_seconds
     });
 
-    let roll_passes = (constraints.quantity as f64 / nest_result.placements.len().max(1) as f64).ceil() as usize;
+    let roll_passes =
+        (constraints.quantity as f64 / nest_result.placements.len().max(1) as f64).ceil() as usize;
 
     ParametricNestResult {
         nest_result,
@@ -124,7 +131,8 @@ mod tests {
         let far_deadline = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
-            .as_secs() + 86400; // 24 hours from now
+            .as_secs()
+            + 86400; // 24 hours from now
 
         let constraints = ProductionConstraint {
             quantity: 5,

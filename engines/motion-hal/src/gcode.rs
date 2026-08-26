@@ -7,7 +7,10 @@ pub struct GCodeDriver {
 
 impl Default for GCodeDriver {
     fn default() -> Self {
-        Self { z_up_mm: 5.0, z_down_mm: 0.0 }
+        Self {
+            z_up_mm: 5.0,
+            z_down_mm: 0.0,
+        }
     }
 }
 
@@ -33,7 +36,11 @@ impl MachineDriver for GCodeDriver {
                     gcode.push_str(&format!("G1 Z{:.3} F{}\n", self.z_down_mm, feedrate));
                     gcode.push_str(&format!("G1 X{:.3} Y{:.3} F{}\n", pt.x, pt.y, feedrate));
                 }
-                PathSegment::ArcTo { center, end, clockwise } => {
+                PathSegment::ArcTo {
+                    center,
+                    end,
+                    clockwise,
+                } => {
                     let cmd = if *clockwise { "G2" } else { "G3" };
                     let i = center.x;
                     let j = center.y;

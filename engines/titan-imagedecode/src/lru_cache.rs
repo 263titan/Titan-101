@@ -71,7 +71,12 @@ impl<V> LodPriorityLruCache<V> {
             self.nodes.len() - 1
         });
 
-        self.nodes[slot] = Some(Node { key, value, prev: None, next: None });
+        self.nodes[slot] = Some(Node {
+            key,
+            value,
+            prev: None,
+            next: None,
+        });
         self.attach_head(slot);
         self.map.insert(key, slot);
 

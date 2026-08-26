@@ -146,9 +146,7 @@ impl ChannelRouter {
             .head_layouts
             .iter()
             .find(|h| h.head_index == new_head_index);
-        let max_rows = head
-            .map(|h| h.nozzle_rows)
-            .unwrap_or(0);
+        let max_rows = head.map(|h| h.nozzle_rows).unwrap_or(0);
         if new_nozzle_row >= max_rows {
             return Err(format!(
                 "Nozzle row {} out of range for head {} (max {})",
@@ -175,10 +173,8 @@ impl ChannelRouter {
         }
 
         // Update the mapping
-        self.routing_table.insert(
-            logical_color.to_string(),
-            (new_head_index, new_nozzle_row),
-        );
+        self.routing_table
+            .insert(logical_color.to_string(), (new_head_index, new_nozzle_row));
 
         // Update the profile
         for head in &mut self.profile.head_layouts {
@@ -256,10 +252,34 @@ pub fn built_in_profiles() -> Vec<MachineProfile> {
                     nozzle_rows: 4,
                     nozzles_per_row: 800,
                     channels: vec![
-                        ChannelMapping { logical_color: "Cyan".into(), head_index: 0, physical_nozzle_row: 0, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "Magenta".into(), head_index: 0, physical_nozzle_row: 1, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "Yellow".into(), head_index: 0, physical_nozzle_row: 2, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "Black".into(), head_index: 0, physical_nozzle_row: 3, ink_limit_override: None, enabled: true },
+                        ChannelMapping {
+                            logical_color: "Cyan".into(),
+                            head_index: 0,
+                            physical_nozzle_row: 0,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "Magenta".into(),
+                            head_index: 0,
+                            physical_nozzle_row: 1,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "Yellow".into(),
+                            head_index: 0,
+                            physical_nozzle_row: 2,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "Black".into(),
+                            head_index: 0,
+                            physical_nozzle_row: 3,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
                     ],
                 },
                 HeadLayout {
@@ -268,10 +288,34 @@ pub fn built_in_profiles() -> Vec<MachineProfile> {
                     nozzle_rows: 4,
                     nozzles_per_row: 800,
                     channels: vec![
-                        ChannelMapping { logical_color: "White_1".into(), head_index: 1, physical_nozzle_row: 0, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "White_2".into(), head_index: 1, physical_nozzle_row: 1, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "White_3".into(), head_index: 1, physical_nozzle_row: 2, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "White_4".into(), head_index: 1, physical_nozzle_row: 3, ink_limit_override: None, enabled: true },
+                        ChannelMapping {
+                            logical_color: "White_1".into(),
+                            head_index: 1,
+                            physical_nozzle_row: 0,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "White_2".into(),
+                            head_index: 1,
+                            physical_nozzle_row: 1,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "White_3".into(),
+                            head_index: 1,
+                            physical_nozzle_row: 2,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "White_4".into(),
+                            head_index: 1,
+                            physical_nozzle_row: 3,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
                     ],
                 },
             ],
@@ -291,10 +335,34 @@ pub fn built_in_profiles() -> Vec<MachineProfile> {
                     nozzle_rows: 4,
                     nozzles_per_row: 800,
                     channels: vec![
-                        ChannelMapping { logical_color: "Cyan".into(), head_index: 0, physical_nozzle_row: 0, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "Magenta".into(), head_index: 0, physical_nozzle_row: 1, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "Yellow".into(), head_index: 0, physical_nozzle_row: 2, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "Black".into(), head_index: 0, physical_nozzle_row: 3, ink_limit_override: None, enabled: true },
+                        ChannelMapping {
+                            logical_color: "Cyan".into(),
+                            head_index: 0,
+                            physical_nozzle_row: 0,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "Magenta".into(),
+                            head_index: 0,
+                            physical_nozzle_row: 1,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "Yellow".into(),
+                            head_index: 0,
+                            physical_nozzle_row: 2,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "Black".into(),
+                            head_index: 0,
+                            physical_nozzle_row: 3,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
                     ],
                 },
                 HeadLayout {
@@ -303,10 +371,34 @@ pub fn built_in_profiles() -> Vec<MachineProfile> {
                     nozzle_rows: 4,
                     nozzles_per_row: 800,
                     channels: vec![
-                        ChannelMapping { logical_color: "White_1".into(), head_index: 1, physical_nozzle_row: 0, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "White_2".into(), head_index: 1, physical_nozzle_row: 1, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "White_3".into(), head_index: 1, physical_nozzle_row: 2, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "White_4".into(), head_index: 1, physical_nozzle_row: 3, ink_limit_override: None, enabled: true },
+                        ChannelMapping {
+                            logical_color: "White_1".into(),
+                            head_index: 1,
+                            physical_nozzle_row: 0,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "White_2".into(),
+                            head_index: 1,
+                            physical_nozzle_row: 1,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "White_3".into(),
+                            head_index: 1,
+                            physical_nozzle_row: 2,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "White_4".into(),
+                            head_index: 1,
+                            physical_nozzle_row: 3,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
                     ],
                 },
                 HeadLayout {
@@ -315,10 +407,34 @@ pub fn built_in_profiles() -> Vec<MachineProfile> {
                     nozzle_rows: 4,
                     nozzles_per_row: 800,
                     channels: vec![
-                        ChannelMapping { logical_color: "Varnish_1".into(), head_index: 2, physical_nozzle_row: 0, ink_limit_override: Some(0.7), enabled: true },
-                        ChannelMapping { logical_color: "Varnish_2".into(), head_index: 2, physical_nozzle_row: 1, ink_limit_override: Some(0.7), enabled: true },
-                        ChannelMapping { logical_color: "Primer_1".into(), head_index: 2, physical_nozzle_row: 2, ink_limit_override: Some(0.5), enabled: true },
-                        ChannelMapping { logical_color: "Primer_2".into(), head_index: 2, physical_nozzle_row: 3, ink_limit_override: Some(0.5), enabled: true },
+                        ChannelMapping {
+                            logical_color: "Varnish_1".into(),
+                            head_index: 2,
+                            physical_nozzle_row: 0,
+                            ink_limit_override: Some(0.7),
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "Varnish_2".into(),
+                            head_index: 2,
+                            physical_nozzle_row: 1,
+                            ink_limit_override: Some(0.7),
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "Primer_1".into(),
+                            head_index: 2,
+                            physical_nozzle_row: 2,
+                            ink_limit_override: Some(0.5),
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "Primer_2".into(),
+                            head_index: 2,
+                            physical_nozzle_row: 3,
+                            ink_limit_override: Some(0.5),
+                            enabled: true,
+                        },
                     ],
                 },
                 HeadLayout {
@@ -327,10 +443,34 @@ pub fn built_in_profiles() -> Vec<MachineProfile> {
                     nozzle_rows: 4,
                     nozzles_per_row: 800,
                     channels: vec![
-                        ChannelMapping { logical_color: "Cyan_Light".into(), head_index: 3, physical_nozzle_row: 0, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "Magenta_Light".into(), head_index: 3, physical_nozzle_row: 1, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "Yellow_Light".into(), head_index: 3, physical_nozzle_row: 2, ink_limit_override: None, enabled: true },
-                        ChannelMapping { logical_color: "Black_Light".into(), head_index: 3, physical_nozzle_row: 3, ink_limit_override: None, enabled: true },
+                        ChannelMapping {
+                            logical_color: "Cyan_Light".into(),
+                            head_index: 3,
+                            physical_nozzle_row: 0,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "Magenta_Light".into(),
+                            head_index: 3,
+                            physical_nozzle_row: 1,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "Yellow_Light".into(),
+                            head_index: 3,
+                            physical_nozzle_row: 2,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
+                        ChannelMapping {
+                            logical_color: "Black_Light".into(),
+                            head_index: 3,
+                            physical_nozzle_row: 3,
+                            ink_limit_override: None,
+                            enabled: true,
+                        },
                     ],
                 },
             ],

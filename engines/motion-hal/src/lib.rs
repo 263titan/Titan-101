@@ -10,7 +10,11 @@ pub struct Point2D {
 pub enum PathSegment {
     MoveTo(Point2D),
     LineTo(Point2D),
-    ArcTo { center: Point2D, end: Point2D, clockwise: bool },
+    ArcTo {
+        center: Point2D,
+        end: Point2D,
+        clockwise: bool,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -36,9 +40,9 @@ pub trait MachineDriver: Send + Sync {
     fn translate_sequence(&self, sequence: &PathSequence) -> Result<Vec<u8>, MotionError>;
 }
 
-pub mod hpgl;
-pub mod gcode;
 pub mod discovery;
+pub mod gcode;
+pub mod hpgl;
 
 #[cfg(test)]
 mod tests;

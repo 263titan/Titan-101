@@ -91,7 +91,7 @@ mod tests {
         let aggregator = Arc::new(TelemetryAggregator::new());
         let num_threads = 10;
         let events_per_thread = 1000;
-        
+
         let start_time = Instant::now();
         let mut handles = vec![];
 
@@ -117,8 +117,12 @@ mod tests {
         }
 
         let duration = start_time.elapsed();
-        println!("Ingested {} events in {:?}", num_threads * events_per_thread, duration);
-        
+        println!(
+            "Ingested {} events in {:?}",
+            num_threads * events_per_thread,
+            duration
+        );
+
         // Assert speed (should easily handle 10,000 items under 1 second)
         assert!(duration.as_secs_f64() < 1.0, "Ingestion too slow");
 

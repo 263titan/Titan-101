@@ -79,9 +79,8 @@ pub struct JsDiscoveredUsbSerialPort {
 /// Enumerate serial ports with a recognised USB bridge (FTDI, CP210x, PL2303, CH340…).
 #[napi]
 pub fn discover_usb_serial_ports() -> napi::Result<Vec<JsDiscoveredUsbSerialPort>> {
-    let ports = motion_hal::discovery::discover_usb_serial_ports().map_err(|e| {
-        napi::Error::new(napi::Status::GenericFailure, e.to_string())
-    })?;
+    let ports = motion_hal::discovery::discover_usb_serial_ports()
+        .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e.to_string()))?;
     Ok(ports
         .into_iter()
         .map(|p| JsDiscoveredUsbSerialPort {
@@ -706,7 +705,13 @@ pub fn nest_shapes_with_options(
     angle_step_deg: f64,
     spacing_mm: f64,
 ) -> serde_json::Value {
-    nest_shapes_config(shapes, container_width, iterations, angle_step_deg, spacing_mm)
+    nest_shapes_config(
+        shapes,
+        container_width,
+        iterations,
+        angle_step_deg,
+        spacing_mm,
+    )
 }
 
 fn nest_shapes_config(
@@ -721,11 +726,8 @@ fn nest_shapes_config(
         .into_iter()
         .enumerate()
         .map(|(i, shape)| {
-            let contour: Vec<(f64, f64)> = shape
-                .into_iter()
-                .map(|p| (p.x, p.y))
-                .collect();
-            
+            let contour: Vec<(f64, f64)> = shape.into_iter().map(|p| (p.x, p.y)).collect();
+
             nest_engine::NestShape {
                 id: i as u32,
                 contour,
@@ -738,12 +740,17 @@ fn nest_shapes_config(
         })
         .collect();
 
-    let result = nest_engine::nest_true_shape(&nest_shapes, container_width, iterations.max(1), angle_step_deg.max(1.0));
-    
+    let result = nest_engine::nest_true_shape(
+        &nest_shapes,
+        container_width,
+        iterations.max(1),
+        angle_step_deg.max(1.0),
+    );
+
     // Calculate used area from utilization
     let roll_area = container_width * result.total_roll_length_mm;
     let used_area = (result.media_utilization_percent / 100.0) * roll_area;
-    
+
     serde_json::json!({
         "positions": result.placements.into_iter().map(|pos| {
             serde_json::json!({
@@ -776,16 +783,16 @@ pub fn detect_contour(
 ) -> Vec<JsPoint> {
     // Convert grayscale threshold to u8 (0-255)
     let threshold_u8 = (threshold * 255.0).clamp(0.0, 255.0) as u8;
-    
+
     let points: Vec<plotvision_engine::Point> = plotvision_engine::trace_contours(
         &plotvision_engine::ImageBuffer::new(width, height, image_data),
-        threshold_u8
+        threshold_u8,
     )
     .into_iter()
     .flat_map(|c| c.points)
     .map(|p| plotvision_engine::Point::new(p.x, p.y))
     .collect();
-    
+
     points
         .into_iter()
         .map(|p| JsPoint { x: p.x, y: p.y })
@@ -802,16 +809,14 @@ pub fn optimize_cut_path_simple(
     // Convert JsPoint to CutSegment format
     let segments: Vec<truepath_engine::CutSegment> = path
         .windows(2)
-        .map(|w| {
-            truepath_engine::CutSegment {
-                start: truepath_engine::Point::new(w[0].x, w[0].y),
-                end: truepath_engine::Point::new(w[1].x, w[1].y),
-                is_closed: false,
-                layer: 0,
-            }
+        .map(|w| truepath_engine::CutSegment {
+            start: truepath_engine::Point::new(w[0].x, w[0].y),
+            end: truepath_engine::Point::new(w[1].x, w[1].y),
+            is_closed: false,
+            layer: 0,
         })
         .collect();
-    
+
     let config = truepath_engine::TruePathConfig {
         blade_offset_mm: blade_width,
         overcut_mm: overcut,
@@ -820,7 +825,7 @@ pub fn optimize_cut_path_simple(
         perforation_tab_length_mm: 3.0,
         perforation_spacing_mm: 15.0,
     };
-    
+
     match truepath_engine::optimize_path(&segments, &config) {
         Ok(job) => {
             // Convert optimized paths back to points
@@ -842,48 +847,74 @@ pub fn verify_gcode_output(gcode: String) -> serde_json::Value {
     let mut warnings: Vec<String> = Vec::new();
     let mut command_count = 0usize;
     let mut valid_commands = 0usize;
-    
+
     for (line_num, line) in gcode.lines().enumerate() {
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with(';') || trimmed.starts_with('(') {
             continue; // Skip comments and empty lines
         }
-        
+
         command_count += 1;
-        
+
         // Validate G-code commands
         if trimmed.starts_with('G') {
             if trimmed.len() < 2 {
-                errors.push(format!("Line {}: Invalid G-command at line {}", line_num + 1, line_num + 1));
+                errors.push(format!(
+                    "Line {}: Invalid G-command at line {}",
+                    line_num + 1,
+                    line_num + 1
+                ));
             } else {
                 let code = &trimmed[1..trimmed.len().min(3)];
                 match code.parse::<u8>() {
                     Ok(_) => valid_commands += 1,
-                    Err(_) => errors.push(format!("Line {}: Invalid G-code '{}' at line {}", line_num + 1, code, line_num + 1)),
+                    Err(_) => errors.push(format!(
+                        "Line {}: Invalid G-code '{}' at line {}",
+                        line_num + 1,
+                        code,
+                        line_num + 1
+                    )),
                 }
             }
         } else if trimmed.starts_with('M') {
             if trimmed.len() < 2 {
-                errors.push(format!("Line {}: Invalid M-command at line {}", line_num + 1, line_num + 1));
+                errors.push(format!(
+                    "Line {}: Invalid M-command at line {}",
+                    line_num + 1,
+                    line_num + 1
+                ));
             } else {
                 let code = &trimmed[1..trimmed.len().min(3)];
                 match code.parse::<u8>() {
                     Ok(_) => valid_commands += 1,
-                    Err(_) => errors.push(format!("Line {}: Invalid M-code '{}' at line {}", line_num + 1, code, line_num + 1)),
+                    Err(_) => errors.push(format!(
+                        "Line {}: Invalid M-code '{}' at line {}",
+                        line_num + 1,
+                        code,
+                        line_num + 1
+                    )),
                 }
             }
         } else if trimmed.starts_with('X') || trimmed.starts_with('Y') || trimmed.starts_with('Z') {
             // Validate coordinate values
             let coord_part = &trimmed[1..];
             match coord_part.parse::<f64>() {
-                Ok(_) => {},
-                Err(_) => warnings.push(format!("Line {}: Invalid coordinate value at line {}", line_num + 1, line_num + 1)),
+                Ok(_) => {}
+                Err(_) => warnings.push(format!(
+                    "Line {}: Invalid coordinate value at line {}",
+                    line_num + 1,
+                    line_num + 1
+                )),
             }
         } else if !trimmed.starts_with('N') && !trimmed.starts_with('O') {
-            warnings.push(format!("Line {}: Unknown command format at line {}", line_num + 1, line_num + 1));
+            warnings.push(format!(
+                "Line {}: Unknown command format at line {}",
+                line_num + 1,
+                line_num + 1
+            ));
         }
     }
-    
+
     serde_json::json!({
         "valid": errors.is_empty(),
         "commandCount": command_count,
@@ -903,48 +934,62 @@ pub fn verify_hpgl2_output(hpgl: String) -> serde_json::Value {
     let mut warnings: Vec<String> = Vec::new();
     let mut command_count = 0usize;
     let mut valid_commands = 0usize;
-    
+
     // HP-GL/2 must start with IN; and end with PG;
     let has_start = hpgl.contains("IN;");
     let has_end = hpgl.contains("PG;");
-    
+
     if !has_start {
         errors.push("Missing IN; initialization command".to_string());
     }
     if !has_end {
         errors.push("Missing PG; page termination command".to_string());
     }
-    
+
     for (line_num, line) in hpgl.lines().enumerate() {
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with(';') {
             continue;
         }
-        
+
         command_count += 1;
-        
+
         // Validate HP-GL/2 commands
         if trimmed.ends_with(';') {
-            let command = &trimmed[..trimmed.len()-1];
-            
+            let command = &trimmed[..trimmed.len() - 1];
+
             match command {
-                "IN" | "IP" | "PU" | "PD" | "PA" | "PR" | "AA" | "AR" | "LT" | "PM" | "PG" | "DF" | "VS" => {
+                "IN" | "IP" | "PU" | "PD" | "PA" | "PR" | "AA" | "AR" | "LT" | "PM" | "PG"
+                | "DF" | "VS" => {
                     valid_commands += 1;
                 }
                 _ => {
-                    if command.starts_with("PU") || command.starts_with("PD") || command.starts_with("PA") || command.starts_with("PR") {
+                    if command.starts_with("PU")
+                        || command.starts_with("PD")
+                        || command.starts_with("PA")
+                        || command.starts_with("PR")
+                    {
                         // Parameterized commands are valid
                         valid_commands += 1;
                     } else {
-                        warnings.push(format!("Line {}: Unrecognized HP-GL/2 command '{}' at line {}", line_num + 1, command, line_num + 1));
+                        warnings.push(format!(
+                            "Line {}: Unrecognized HP-GL/2 command '{}' at line {}",
+                            line_num + 1,
+                            command,
+                            line_num + 1
+                        ));
                     }
                 }
             }
         } else {
-            warnings.push(format!("Line {}: HP-GL/2 command must end with semicolon at line {}", line_num + 1, line_num + 1));
+            warnings.push(format!(
+                "Line {}: HP-GL/2 command must end with semicolon at line {}",
+                line_num + 1,
+                line_num + 1
+            ));
         }
     }
-    
+
     serde_json::json!({
         "valid": errors.is_empty() && has_start && has_end,
         "commandCount": command_count,
@@ -966,26 +1011,26 @@ pub fn verify_gpgl_output(gpgl: String) -> serde_json::Value {
     let mut warnings: Vec<String> = Vec::new();
     let mut command_count = 0usize;
     let mut valid_commands = 0usize;
-    
+
     // GPGL typically uses Gerber-style format with G commands
     let has_start = gpgl.contains("G01*") || gpgl.contains("G00*");
     let has_end = gpgl.contains("M02*");
-    
+
     if !has_start {
         warnings.push("Missing G01* or G00* start command (GPGL variant)".to_string());
     }
     if !has_end {
         warnings.push("Missing M02* end command (GPGL variant)".to_string());
     }
-    
+
     for (line_num, line) in gpgl.lines().enumerate() {
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with(';') || trimmed.starts_with('*') {
             continue;
         }
-        
+
         command_count += 1;
-        
+
         // Validate GPGL/Gerber commands
         if trimmed.starts_with('G') && trimmed.contains('*') {
             let parts: Vec<&str> = trimmed.split('*').collect();
@@ -993,7 +1038,12 @@ pub fn verify_gpgl_output(gpgl: String) -> serde_json::Value {
                 let command = parts[0];
                 match command {
                     "G01" | "G00" | "G02" | "G03" => valid_commands += 1,
-                    _ => warnings.push(format!("Line {}: Unrecognized G-code '{}' at line {}", line_num + 1, command, line_num + 1)),
+                    _ => warnings.push(format!(
+                        "Line {}: Unrecognized G-code '{}' at line {}",
+                        line_num + 1,
+                        command,
+                        line_num + 1
+                    )),
                 }
             }
         } else if trimmed.starts_with('M') && trimmed.contains('*') {
@@ -1002,19 +1052,28 @@ pub fn verify_gpgl_output(gpgl: String) -> serde_json::Value {
                 let command = parts[0];
                 match command {
                     "M02" => valid_commands += 1,
-                    _ => warnings.push(format!("Line {}: Unrecognized M-code '{}' at line {}", line_num + 1, command, line_num + 1)),
+                    _ => warnings.push(format!(
+                        "Line {}: Unrecognized M-code '{}' at line {}",
+                        line_num + 1,
+                        command,
+                        line_num + 1
+                    )),
                 }
             }
         } else if trimmed.starts_with('X') || trimmed.starts_with('Y') {
             // Coordinate format validation
             if !trimmed.contains('*') {
-                warnings.push(format!("Line {}: Coordinate must end with * at line {}", line_num + 1, line_num + 1));
+                warnings.push(format!(
+                    "Line {}: Coordinate must end with * at line {}",
+                    line_num + 1,
+                    line_num + 1
+                ));
             } else {
                 valid_commands += 1;
             }
         }
     }
-    
+
     serde_json::json!({
         "valid": errors.is_empty(),
         "commandCount": command_count,
@@ -1070,36 +1129,40 @@ static BENCHMARK_RESULTS: Mutex<Vec<BenchmarkResult>> = Mutex::new(Vec::new());
 #[napi]
 pub fn run_benchmark(operation: String, iterations: u32) -> serde_json::Value {
     let start = Instant::now();
-    
+
     let result = match operation.as_str() {
         "flatten_bezier" => {
             let p0 = JsPoint { x: 0.0, y: 0.0 };
             let p1 = JsPoint { x: 50.0, y: 0.0 };
             let p2 = JsPoint { x: 100.0, y: 50.0 };
             let p3 = JsPoint { x: 100.0, y: 100.0 };
-            
+
             for _ in 0..iterations {
                 let _ = flatten_bezier(p0.clone(), p1.clone(), p2.clone(), p3.clone(), 0.1);
             }
             "flatten_bezier"
         }
         "compute_bounding_box" => {
-            let points: Vec<JsPoint> = (0..100).map(|i| JsPoint { 
-                x: (i as f64) * 10.0, 
-                y: (i as f64) * 10.0 
-            }).collect();
-            
+            let points: Vec<JsPoint> = (0..100)
+                .map(|i| JsPoint {
+                    x: (i as f64) * 10.0,
+                    y: (i as f64) * 10.0,
+                })
+                .collect();
+
             for _ in 0..iterations {
                 let _ = compute_bounding_box(points.clone());
             }
             "compute_bounding_box"
         }
         "convex_hull" => {
-            let points: Vec<JsPoint> = (0..50).map(|i| JsPoint { 
-                x: (i as f64) * 5.0, 
-                y: (i as f64) * 5.0 
-            }).collect();
-            
+            let points: Vec<JsPoint> = (0..50)
+                .map(|i| JsPoint {
+                    x: (i as f64) * 5.0,
+                    y: (i as f64) * 5.0,
+                })
+                .collect();
+
             for _ in 0..iterations {
                 let _ = convex_hull(points.clone());
             }
@@ -1118,7 +1181,7 @@ pub fn run_benchmark(operation: String, iterations: u32) -> serde_json::Value {
                 JsPoint { x: 150.0, y: 150.0 },
                 JsPoint { x: 50.0, y: 150.0 },
             ];
-            
+
             for _ in 0..iterations {
                 let _ = boolean_operation(subject.clone(), clip.clone(), "union".to_string());
             }
@@ -1131,7 +1194,7 @@ pub fn run_benchmark(operation: String, iterations: u32) -> serde_json::Value {
                 JsPoint { x: 100.0, y: 100.0 },
                 JsPoint { x: 0.0, y: 100.0 },
             ];
-            
+
             for _ in 0..iterations {
                 let _ = offset_polygon(points.clone(), 5.0, "round".to_string(), 0.1);
             }
@@ -1143,12 +1206,12 @@ pub fn run_benchmark(operation: String, iterations: u32) -> serde_json::Value {
             });
         }
     };
-    
+
     let elapsed = start.elapsed();
     let elapsed_ms = elapsed.as_millis();
     let avg_time_ms = elapsed_ms as f64 / iterations as f64;
     let ops_per_second = 1000.0 / avg_time_ms;
-    
+
     let benchmark_result = BenchmarkResult {
         operation: result.to_string(),
         iterations: iterations as u64,
@@ -1156,11 +1219,11 @@ pub fn run_benchmark(operation: String, iterations: u32) -> serde_json::Value {
         avg_time_ms,
         ops_per_second,
     };
-    
+
     // Store result
     let mut results = BENCHMARK_RESULTS.lock().unwrap();
     results.push(benchmark_result);
-    
+
     serde_json::json!({
         "operation": result,
         "iterations": iterations,
@@ -1175,16 +1238,19 @@ pub fn run_benchmark(operation: String, iterations: u32) -> serde_json::Value {
 #[napi]
 pub fn get_benchmark_results() -> serde_json::Value {
     let results = BENCHMARK_RESULTS.lock().unwrap();
-    let json_results: Vec<serde_json::Value> = results.iter().map(|r| {
-        serde_json::json!({
-            "operation": r.operation,
-            "iterations": r.iterations,
-            "totalTimeMs": r.total_time_ms,
-            "avgTimeMs": r.avg_time_ms,
-            "opsPerSecond": r.ops_per_second,
+    let json_results: Vec<serde_json::Value> = results
+        .iter()
+        .map(|r| {
+            serde_json::json!({
+                "operation": r.operation,
+                "iterations": r.iterations,
+                "totalTimeMs": r.total_time_ms,
+                "avgTimeMs": r.avg_time_ms,
+                "opsPerSecond": r.ops_per_second,
+            })
         })
-    }).collect();
-    
+        .collect();
+
     serde_json::json!({
         "results": json_results,
         "totalBenchmarks": json_results.len()
@@ -1200,22 +1266,31 @@ pub fn clear_benchmark_results() {
 
 /// Compare Rust vs JavaScript performance for nested shapes
 #[napi]
-pub fn benchmark_nesting(shapes_count: u32, container_width: f64, container_height: f64) -> serde_json::Value {
-    let shapes: Vec<Vec<JsPoint>> = (0..shapes_count).map(|i| {
-        let x = (i as f64) * 10.0;
-        let y = (i as f64) * 10.0;
-        vec![
-            JsPoint { x, y },
-            JsPoint { x: x + 50.0, y },
-            JsPoint { x: x + 50.0, y: y + 50.0 },
-            JsPoint { x, y: y + 50.0 },
-        ]
-    }).collect();
-    
+pub fn benchmark_nesting(
+    shapes_count: u32,
+    container_width: f64,
+    container_height: f64,
+) -> serde_json::Value {
+    let shapes: Vec<Vec<JsPoint>> = (0..shapes_count)
+        .map(|i| {
+            let x = (i as f64) * 10.0;
+            let y = (i as f64) * 10.0;
+            vec![
+                JsPoint { x, y },
+                JsPoint { x: x + 50.0, y },
+                JsPoint {
+                    x: x + 50.0,
+                    y: y + 50.0,
+                },
+                JsPoint { x, y: y + 50.0 },
+            ]
+        })
+        .collect();
+
     let start = Instant::now();
     let rust_result = nest_shapes(shapes, container_width, container_height);
     let rust_time = start.elapsed().as_millis();
-    
+
     serde_json::json!({
         "rust": {
             "timeMs": rust_time,
@@ -1559,9 +1634,13 @@ static BUFFER_STATS: BufferPoolStats = BufferPoolStats {
 /// Allocate a reusable buffer from the pool, or create a new one.
 #[napi]
 pub fn allocate_pipeline_buffer(size: u32) -> Vec<u8> {
-    BUFFER_STATS.total_allocations.fetch_add(1, Ordering::Relaxed);
-    BUFFER_STATS.total_bytes_allocated.fetch_add(size as u64, Ordering::Relaxed);
-    
+    BUFFER_STATS
+        .total_allocations
+        .fetch_add(1, Ordering::Relaxed);
+    BUFFER_STATS
+        .total_bytes_allocated
+        .fetch_add(size as u64, Ordering::Relaxed);
+
     let mut pool = BUFFER_POOL.lock().unwrap();
 
     if pool.is_none() {
@@ -1572,7 +1651,9 @@ pub fn allocate_pipeline_buffer(size: u32) -> Vec<u8> {
         while let Some(buf) = q.pop_front() {
             if buf.len() >= size as usize {
                 BUFFER_STATS.pool_hits.fetch_add(1, Ordering::Relaxed);
-                BUFFER_STATS.current_pool_size.fetch_sub(1, Ordering::Relaxed);
+                BUFFER_STATS
+                    .current_pool_size
+                    .fetch_sub(1, Ordering::Relaxed);
                 return buf;
             }
         }
@@ -1586,7 +1667,7 @@ pub fn allocate_pipeline_buffer(size: u32) -> Vec<u8> {
 #[napi]
 pub fn release_pipeline_buffer(buffer: Vec<u8>) {
     BUFFER_STATS.total_releases.fetch_add(1, Ordering::Relaxed);
-    
+
     let mut pool = BUFFER_POOL.lock().unwrap();
     if pool.is_none() {
         *pool = Some(VecDeque::new());
@@ -1595,7 +1676,9 @@ pub fn release_pipeline_buffer(buffer: Vec<u8>) {
         && q.len() < 8
     {
         q.push_back(buffer);
-        BUFFER_STATS.current_pool_size.fetch_add(1, Ordering::Relaxed);
+        BUFFER_STATS
+            .current_pool_size
+            .fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -1610,7 +1693,7 @@ pub fn get_buffer_pool_stats() -> serde_json::Value {
     } else {
         0.0
     };
-    
+
     serde_json::json!({
         "totalAllocations": BUFFER_STATS.total_allocations.load(Ordering::Relaxed),
         "totalReleases": BUFFER_STATS.total_releases.load(Ordering::Relaxed),
@@ -1630,7 +1713,9 @@ pub fn reset_buffer_pool_stats() {
     BUFFER_STATS.pool_hits.store(0, Ordering::Relaxed);
     BUFFER_STATS.pool_misses.store(0, Ordering::Relaxed);
     BUFFER_STATS.current_pool_size.store(0, Ordering::Relaxed);
-    BUFFER_STATS.total_bytes_allocated.store(0, Ordering::Relaxed);
+    BUFFER_STATS
+        .total_bytes_allocated
+        .store(0, Ordering::Relaxed);
 }
 
 /// Detect potential memory leaks by comparing allocations vs releases
@@ -1640,7 +1725,7 @@ pub fn detect_memory_leaks() -> serde_json::Value {
     let releases = BUFFER_STATS.total_releases.load(Ordering::Relaxed);
     let unreleased = allocations.saturating_sub(releases);
     let current_bytes = BUFFER_STATS.current_pool_size.load(Ordering::Relaxed) * 1024; // Estimate 1KB average per buffer
-    
+
     serde_json::json!({
         "hasLeak": unreleased > 100, // Threshold for potential leak
         "unreleasedBuffers": unreleased,
@@ -2567,8 +2652,8 @@ pub struct JsTile {
 /// Probe artwork header — reads only metadata, zero pixel decode. <5ms for any file size.
 #[napi]
 pub fn probe_artwork(file_path: String) -> Result<JsArtworkHeader, napi::Error> {
-    let h = titan_imagedecode::probe_artwork(&file_path)
-        .map_err(|e| napi::Error::from_reason(e))?;
+    let h =
+        titan_imagedecode::probe_artwork(&file_path).map_err(|e| napi::Error::from_reason(e))?;
     Ok(JsArtworkHeader {
         width_px: h.width_px,
         height_px: h.height_px,
@@ -2672,7 +2757,12 @@ pub fn byhx_encode_cmyk_band(
     let y = &channel_rasters[w0 + w1..w0 + w1 + w2];
     let k = &channel_rasters[w0 + w1 + w2..total];
 
-    let width_arr = [widths[0] as u16, widths[1] as u16, widths[2] as u16, widths[3] as u16];
+    let width_arr = [
+        widths[0] as u16,
+        widths[1] as u16,
+        widths[2] as u16,
+        widths[3] as u16,
+    ];
     let frame = titan_rip::spooler::build_cmyk_band_frame(
         sequence as u16,
         titan_rip::spooler::ResolutionFlags::from_dpi(resolution_dpi),
@@ -2802,7 +2892,8 @@ pub fn interlace_split_channel(
     };
 
     let interlacer = MultiPassInterlacer::new(config);
-    let pass_vecs = interlacer.split_channel_into_passes(&packed_dots, width as usize, height as usize);
+    let pass_vecs =
+        interlacer.split_channel_into_passes(&packed_dots, width as usize, height as usize);
 
     pass_vecs.into_iter().map(Buffer::from).collect()
 }
@@ -2848,7 +2939,8 @@ pub fn interlace_split_cmyk(
         k_buffers.to_vec(),
     ];
 
-    let pass_groups = interlacer.split_cmyk_into_passes(&cmyk_input, width as usize, height as usize);
+    let pass_groups =
+        interlacer.split_cmyk_into_passes(&cmyk_input, width as usize, height as usize);
 
     // Compute stats
     let mut total_dots: u64 = 0;
@@ -2955,8 +3047,7 @@ pub fn tpp_load(file_path: String) -> Result<Buffer, napi::Error> {
     let file = File::open(&file_path)
         .map_err(|e| napi::Error::from_reason(format!("Failed to open .tpp file: {e}")))?;
 
-    let bundle = TppBundle::read_from_archive(file)
-        .map_err(|e| napi::Error::from_reason(e))?;
+    let bundle = TppBundle::read_from_archive(file).map_err(|e| napi::Error::from_reason(e))?;
 
     let json_summary = serde_json::json!({
         "manifest": bundle.manifest,
@@ -2991,8 +3082,9 @@ pub fn tpp_save(
 ) -> Result<bool, napi::Error> {
     let manifest: titan_rip::profile::tpp::TppManifest = serde_json::from_str(&manifest_json)
         .map_err(|e| napi::Error::from_reason(format!("Invalid manifest JSON: {e}")))?;
-    let ink_limits: titan_rip::profile::tpp::InkLimitsConfig = serde_json::from_str(&ink_limits_json)
-        .map_err(|e| napi::Error::from_reason(format!("Invalid ink limits JSON: {e}")))?;
+    let ink_limits: titan_rip::profile::tpp::InkLimitsConfig =
+        serde_json::from_str(&ink_limits_json)
+            .map_err(|e| napi::Error::from_reason(format!("Invalid ink limits JSON: {e}")))?;
     let drop_weights: HashMap<String, titan_rip::profile::tpp::DropVolumeConfig> =
         serde_json::from_str(&drop_weights_json)
             .map_err(|e| napi::Error::from_reason(format!("Invalid drop weights JSON: {e}")))?;
@@ -3042,8 +3134,7 @@ pub fn tpp_probe(file_path: String) -> Result<Buffer, napi::Error> {
     let file = File::open(&file_path)
         .map_err(|e| napi::Error::from_reason(format!("Failed to open .tpp file: {e}")))?;
 
-    let bundle = TppBundle::read_from_archive(file)
-        .map_err(|e| napi::Error::from_reason(e))?;
+    let bundle = TppBundle::read_from_archive(file).map_err(|e| napi::Error::from_reason(e))?;
 
     let manifest_json = serde_json::to_string_pretty(&bundle.manifest)
         .map_err(|e| napi::Error::from_reason(format!("Manifest serialization failed: {e}")))?;
@@ -3137,9 +3228,8 @@ pub fn route_raster_channels(
 
     let router = titan_rip::router::ChannelRouter::new(heads, rules);
 
-    let owned: HashMap<String, Vec<u8>> =
-        serde_json::from_str(&logical_buffers_json)
-            .map_err(|e| napi::Error::from_reason(format!("Invalid logical buffers JSON: {e}")))?;
+    let owned: HashMap<String, Vec<u8>> = serde_json::from_str(&logical_buffers_json)
+        .map_err(|e| napi::Error::from_reason(format!("Invalid logical buffers JSON: {e}")))?;
 
     let mut logical_data_borrowed: Vec<(titan_rip::router::LogicalChannel, Vec<u8>)> = Vec::new();
     for (name, buf) in owned {

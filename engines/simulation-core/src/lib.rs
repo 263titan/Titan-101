@@ -73,11 +73,12 @@ impl DigitalTwin {
 
         // Very basic kinematic time estimation (assuming constant max velocity for now)
         // In reality, this would use a trapezoidal motion profile (acceleration -> cruise -> deceleration)
-        let time_taken = distance / self.max_velocity; 
-        
+        let time_taken = distance / self.max_velocity;
+
         // Estimate slip based on material friction and acceleration
         // High acceleration on low friction material = high slip
-        let slip_error = (self.max_acceleration * self.material.stretch_factor) / (self.material.friction + 0.1);
+        let slip_error =
+            (self.max_acceleration * self.material.stretch_factor) / (self.material.friction + 0.1);
 
         self.state.x = target_x;
         self.state.y = target_y;
@@ -101,7 +102,7 @@ impl DigitalTwin {
         }
 
         // Compute confidence score (1.0 is perfect, lowers if max_slip is too high)
-        let mut confidence = 1.0 - (max_slip * 0.1); 
+        let mut confidence = 1.0 - (max_slip * 0.1);
         if confidence < 0.0 {
             confidence = 0.0;
         }
@@ -125,7 +126,7 @@ mod tests {
         let material = MaterialProperties::default();
         let mut twin = DigitalTwin::new(material, 500.0, 1000.0);
         let (time, dist, slip) = twin.simulate_move(100.0, 0.0);
-        
+
         assert_eq!(dist, 100.0);
         assert!(time > 0.0);
         assert!(slip > 0.0);
@@ -140,10 +141,16 @@ mod tests {
             thickness: 0.1,
         };
         let mut twin = DigitalTwin::new(material, 1000.0, 2000.0);
-        
-        let waypoints = vec![(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0), (0.0, 0.0)];
+
+        let waypoints = vec![
+            (0.0, 0.0),
+            (100.0, 0.0),
+            (100.0, 100.0),
+            (0.0, 100.0),
+            (0.0, 0.0),
+        ];
         let report = twin.simulate_job(&waypoints);
-        
+
         assert_eq!(report.total_travel_distance_mm, 400.0);
         assert!(report.confidence_score > 0.7);
     }
