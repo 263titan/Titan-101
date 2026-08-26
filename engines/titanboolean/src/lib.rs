@@ -259,14 +259,15 @@ fn clip_intersect(subject: &Polygon, clip: &Polygon) -> Vec<Polygon> {
                 if !prev_inside
                     && let Some(inter) =
                         line_line_intersect(previous, current, edge_start, edge_end)
-                    {
-                        output.push(inter);
-                    }
-                output.push(current);
-            } else if prev_inside
-                && let Some(inter) = line_line_intersect(previous, current, edge_start, edge_end) {
+                {
                     output.push(inter);
                 }
+                output.push(current);
+            } else if prev_inside
+                && let Some(inter) = line_line_intersect(previous, current, edge_start, edge_end)
+            {
+                output.push(inter);
+            }
         }
     }
 

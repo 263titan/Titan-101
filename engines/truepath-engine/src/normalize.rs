@@ -11,9 +11,10 @@ pub fn deduplicate_points(segments: &mut Vec<CutSegment>) -> Vec<CutSegment> {
             continue;
         }
         if let Some(last) = result.last()
-            && last.end == seg.start {
-                // consecutive duplicate start — ok, normal chain
-            }
+            && last.end == seg.start
+        {
+            // consecutive duplicate start — ok, normal chain
+        }
         result.push(seg);
     }
     result

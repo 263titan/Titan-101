@@ -359,14 +359,49 @@ mod tests {
 
     #[test]
     fn test_cmyk_routing_to_single_head() {
-        let heads = vec![
-            HeadConfig { head_index: 0, model_name: "I3200".into(), total_rows: 4, nozzles_per_row: 800 },
-        ];
+        let heads = vec![HeadConfig {
+            head_index: 0,
+            model_name: "I3200".into(),
+            total_rows: 4,
+            nozzles_per_row: 800,
+        }];
         let rules = vec![
-            ChannelMappingRule { source: LogicalChannel::Cyan, target: PhysicalNozzleRow { head_index: 0, row_index: 0 }, enabled: true, invert_bits: false },
-            ChannelMappingRule { source: LogicalChannel::Magenta, target: PhysicalNozzleRow { head_index: 0, row_index: 1 }, enabled: true, invert_bits: false },
-            ChannelMappingRule { source: LogicalChannel::Yellow, target: PhysicalNozzleRow { head_index: 0, row_index: 2 }, enabled: true, invert_bits: false },
-            ChannelMappingRule { source: LogicalChannel::Black, target: PhysicalNozzleRow { head_index: 0, row_index: 3 }, enabled: true, invert_bits: false },
+            ChannelMappingRule {
+                source: LogicalChannel::Cyan,
+                target: PhysicalNozzleRow {
+                    head_index: 0,
+                    row_index: 0,
+                },
+                enabled: true,
+                invert_bits: false,
+            },
+            ChannelMappingRule {
+                source: LogicalChannel::Magenta,
+                target: PhysicalNozzleRow {
+                    head_index: 0,
+                    row_index: 1,
+                },
+                enabled: true,
+                invert_bits: false,
+            },
+            ChannelMappingRule {
+                source: LogicalChannel::Yellow,
+                target: PhysicalNozzleRow {
+                    head_index: 0,
+                    row_index: 2,
+                },
+                enabled: true,
+                invert_bits: false,
+            },
+            ChannelMappingRule {
+                source: LogicalChannel::Black,
+                target: PhysicalNozzleRow {
+                    head_index: 0,
+                    row_index: 3,
+                },
+                enabled: true,
+                invert_bits: false,
+            },
         ];
 
         let router = ChannelRouter::new(heads, rules);
@@ -393,14 +428,49 @@ mod tests {
 
     #[test]
     fn test_white_duplication_across_rows() {
-        let heads = vec![
-            HeadConfig { head_index: 1, model_name: "I3200".into(), total_rows: 4, nozzles_per_row: 800 },
-        ];
+        let heads = vec![HeadConfig {
+            head_index: 1,
+            model_name: "I3200".into(),
+            total_rows: 4,
+            nozzles_per_row: 800,
+        }];
         let rules = vec![
-            ChannelMappingRule { source: LogicalChannel::White(1), target: PhysicalNozzleRow { head_index: 1, row_index: 0 }, enabled: true, invert_bits: false },
-            ChannelMappingRule { source: LogicalChannel::White(1), target: PhysicalNozzleRow { head_index: 1, row_index: 1 }, enabled: true, invert_bits: false },
-            ChannelMappingRule { source: LogicalChannel::White(1), target: PhysicalNozzleRow { head_index: 1, row_index: 2 }, enabled: true, invert_bits: false },
-            ChannelMappingRule { source: LogicalChannel::White(1), target: PhysicalNozzleRow { head_index: 1, row_index: 3 }, enabled: true, invert_bits: false },
+            ChannelMappingRule {
+                source: LogicalChannel::White(1),
+                target: PhysicalNozzleRow {
+                    head_index: 1,
+                    row_index: 0,
+                },
+                enabled: true,
+                invert_bits: false,
+            },
+            ChannelMappingRule {
+                source: LogicalChannel::White(1),
+                target: PhysicalNozzleRow {
+                    head_index: 1,
+                    row_index: 1,
+                },
+                enabled: true,
+                invert_bits: false,
+            },
+            ChannelMappingRule {
+                source: LogicalChannel::White(1),
+                target: PhysicalNozzleRow {
+                    head_index: 1,
+                    row_index: 2,
+                },
+                enabled: true,
+                invert_bits: false,
+            },
+            ChannelMappingRule {
+                source: LogicalChannel::White(1),
+                target: PhysicalNozzleRow {
+                    head_index: 1,
+                    row_index: 3,
+                },
+                enabled: true,
+                invert_bits: false,
+            },
         ];
 
         let router = ChannelRouter::new(heads, rules);
@@ -423,15 +493,49 @@ mod tests {
         // 2-head DTF: Head 0 = CMYK, Head 1 = WWWW
         // Cyan row on Head 0 clogs → remap to Head 1 Row 0 (spare)
         let heads = vec![
-            HeadConfig { head_index: 0, model_name: "I3200".into(), total_rows: 4, nozzles_per_row: 800 },
-            HeadConfig { head_index: 1, model_name: "I3200".into(), total_rows: 4, nozzles_per_row: 800 },
+            HeadConfig {
+                head_index: 0,
+                model_name: "I3200".into(),
+                total_rows: 4,
+                nozzles_per_row: 800,
+            },
+            HeadConfig {
+                head_index: 1,
+                model_name: "I3200".into(),
+                total_rows: 4,
+                nozzles_per_row: 800,
+            },
         ];
 
         // Cyan disabled on Head 0, remapped to Head 1 Row 0
         let rules = vec![
-            ChannelMappingRule { source: LogicalChannel::Cyan, target: PhysicalNozzleRow { head_index: 0, row_index: 0 }, enabled: false, invert_bits: false },
-            ChannelMappingRule { source: LogicalChannel::Cyan, target: PhysicalNozzleRow { head_index: 1, row_index: 0 }, enabled: true, invert_bits: false },
-            ChannelMappingRule { source: LogicalChannel::Magenta, target: PhysicalNozzleRow { head_index: 0, row_index: 1 }, enabled: true, invert_bits: false },
+            ChannelMappingRule {
+                source: LogicalChannel::Cyan,
+                target: PhysicalNozzleRow {
+                    head_index: 0,
+                    row_index: 0,
+                },
+                enabled: false,
+                invert_bits: false,
+            },
+            ChannelMappingRule {
+                source: LogicalChannel::Cyan,
+                target: PhysicalNozzleRow {
+                    head_index: 1,
+                    row_index: 0,
+                },
+                enabled: true,
+                invert_bits: false,
+            },
+            ChannelMappingRule {
+                source: LogicalChannel::Magenta,
+                target: PhysicalNozzleRow {
+                    head_index: 0,
+                    row_index: 1,
+                },
+                enabled: true,
+                invert_bits: false,
+            },
         ];
 
         let router = ChannelRouter::new(heads, rules);
@@ -454,12 +558,21 @@ mod tests {
 
     #[test]
     fn test_bit_inversion() {
-        let heads = vec![
-            HeadConfig { head_index: 0, model_name: "I3200".into(), total_rows: 1, nozzles_per_row: 800 },
-        ];
-        let rules = vec![
-            ChannelMappingRule { source: LogicalChannel::Cyan, target: PhysicalNozzleRow { head_index: 0, row_index: 0 }, enabled: true, invert_bits: true },
-        ];
+        let heads = vec![HeadConfig {
+            head_index: 0,
+            model_name: "I3200".into(),
+            total_rows: 1,
+            nozzles_per_row: 800,
+        }];
+        let rules = vec![ChannelMappingRule {
+            source: LogicalChannel::Cyan,
+            target: PhysicalNozzleRow {
+                head_index: 0,
+                row_index: 0,
+            },
+            enabled: true,
+            invert_bits: true,
+        }];
 
         let router = ChannelRouter::new(heads, rules);
 
@@ -475,12 +588,31 @@ mod tests {
 
     #[test]
     fn test_disabled_rules_skipped() {
-        let heads = vec![
-            HeadConfig { head_index: 0, model_name: "I3200".into(), total_rows: 2, nozzles_per_row: 800 },
-        ];
+        let heads = vec![HeadConfig {
+            head_index: 0,
+            model_name: "I3200".into(),
+            total_rows: 2,
+            nozzles_per_row: 800,
+        }];
         let rules = vec![
-            ChannelMappingRule { source: LogicalChannel::Cyan, target: PhysicalNozzleRow { head_index: 0, row_index: 0 }, enabled: false, invert_bits: false },
-            ChannelMappingRule { source: LogicalChannel::Magenta, target: PhysicalNozzleRow { head_index: 0, row_index: 1 }, enabled: true, invert_bits: false },
+            ChannelMappingRule {
+                source: LogicalChannel::Cyan,
+                target: PhysicalNozzleRow {
+                    head_index: 0,
+                    row_index: 0,
+                },
+                enabled: false,
+                invert_bits: false,
+            },
+            ChannelMappingRule {
+                source: LogicalChannel::Magenta,
+                target: PhysicalNozzleRow {
+                    head_index: 0,
+                    row_index: 1,
+                },
+                enabled: true,
+                invert_bits: false,
+            },
         ];
 
         let router = ChannelRouter::new(heads, rules);
@@ -503,11 +635,23 @@ mod tests {
     #[test]
     fn test_channel_name_parsing() {
         assert_eq!(LogicalChannel::from_name("Cyan"), LogicalChannel::Cyan);
-        assert_eq!(LogicalChannel::from_name("White1"), LogicalChannel::White(1));
-        assert_eq!(LogicalChannel::from_name("White4"), LogicalChannel::White(4));
-        assert_eq!(LogicalChannel::from_name("Varnish1"), LogicalChannel::Varnish(1));
+        assert_eq!(
+            LogicalChannel::from_name("White1"),
+            LogicalChannel::White(1)
+        );
+        assert_eq!(
+            LogicalChannel::from_name("White4"),
+            LogicalChannel::White(4)
+        );
+        assert_eq!(
+            LogicalChannel::from_name("Varnish1"),
+            LogicalChannel::Varnish(1)
+        );
         assert_eq!(LogicalChannel::from_name("Primer"), LogicalChannel::Primer);
-        assert_eq!(LogicalChannel::from_name("MyCustom"), LogicalChannel::Custom("MyCustom".into()));
+        assert_eq!(
+            LogicalChannel::from_name("MyCustom"),
+            LogicalChannel::Custom("MyCustom".into())
+        );
 
         assert_eq!(LogicalChannel::Cyan.to_name(), "Cyan");
         assert_eq!(LogicalChannel::White(3).to_name(), "White3");
@@ -531,12 +675,21 @@ mod tests {
 
     #[test]
     fn test_empty_logical_data_produces_zeroed_buffers() {
-        let heads = vec![
-            HeadConfig { head_index: 0, model_name: "I3200".into(), total_rows: 4, nozzles_per_row: 800 },
-        ];
-        let rules = vec![
-            ChannelMappingRule { source: LogicalChannel::Cyan, target: PhysicalNozzleRow { head_index: 0, row_index: 0 }, enabled: true, invert_bits: false },
-        ];
+        let heads = vec![HeadConfig {
+            head_index: 0,
+            model_name: "I3200".into(),
+            total_rows: 4,
+            nozzles_per_row: 800,
+        }];
+        let rules = vec![ChannelMappingRule {
+            source: LogicalChannel::Cyan,
+            target: PhysicalNozzleRow {
+                head_index: 0,
+                row_index: 0,
+            },
+            enabled: true,
+            invert_bits: false,
+        }];
 
         let router = ChannelRouter::new(heads, rules);
         let logical: HashMap<LogicalChannel, &[u8]> = HashMap::new();
@@ -550,9 +703,12 @@ mod tests {
 
     #[test]
     fn test_buffer_size_calculation() {
-        let heads = vec![
-            HeadConfig { head_index: 0, model_name: "I3200".into(), total_rows: 2, nozzles_per_row: 800 },
-        ];
+        let heads = vec![HeadConfig {
+            head_index: 0,
+            model_name: "I3200".into(),
+            total_rows: 2,
+            nozzles_per_row: 800,
+        }];
         let rules = vec![];
 
         let router = ChannelRouter::new(heads, rules);
@@ -566,12 +722,21 @@ mod tests {
 
     #[test]
     fn test_route_single_channel() {
-        let heads = vec![
-            HeadConfig { head_index: 0, model_name: "I3200".into(), total_rows: 2, nozzles_per_row: 800 },
-        ];
-        let rules = vec![
-            ChannelMappingRule { source: LogicalChannel::Cyan, target: PhysicalNozzleRow { head_index: 0, row_index: 0 }, enabled: true, invert_bits: false },
-        ];
+        let heads = vec![HeadConfig {
+            head_index: 0,
+            model_name: "I3200".into(),
+            total_rows: 2,
+            nozzles_per_row: 800,
+        }];
+        let rules = vec![ChannelMappingRule {
+            source: LogicalChannel::Cyan,
+            target: PhysicalNozzleRow {
+                head_index: 0,
+                row_index: 0,
+            },
+            enabled: true,
+            invert_bits: false,
+        }];
 
         let router = ChannelRouter::new(heads, rules);
         let mut bufs = router.allocate_head_buffers(16);
@@ -586,12 +751,21 @@ mod tests {
     #[test]
     fn test_stagger_alignment_offset() {
         // Verify that a full I3200 width doesn't corrupt data
-        let heads = vec![
-            HeadConfig { head_index: 0, model_name: "I3200".into(), total_rows: 1, nozzles_per_row: 800 },
-        ];
-        let rules = vec![
-            ChannelMappingRule { source: LogicalChannel::Cyan, target: PhysicalNozzleRow { head_index: 0, row_index: 0 }, enabled: true, invert_bits: false },
-        ];
+        let heads = vec![HeadConfig {
+            head_index: 0,
+            model_name: "I3200".into(),
+            total_rows: 1,
+            nozzles_per_row: 800,
+        }];
+        let rules = vec![ChannelMappingRule {
+            source: LogicalChannel::Cyan,
+            target: PhysicalNozzleRow {
+                head_index: 0,
+                row_index: 0,
+            },
+            enabled: true,
+            invert_bits: false,
+        }];
 
         let router = ChannelRouter::new(heads, rules);
 

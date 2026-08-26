@@ -358,14 +358,7 @@ impl PrinterStatus {
             return None;
         }
 
-        let ink_levels = [
-            payload[0],
-            payload[1],
-            payload[2],
-            payload[3],
-            payload[4],
-            payload[5],
-        ];
+        let ink_levels = [payload[0], payload[1], payload[2], payload[3], payload[4], payload[5]];
 
         let head_temp_raw = u16::from_le_bytes([payload[6], payload[7]]);
         let head_temp_c = head_temp_raw as f32 / 10.0;
@@ -434,7 +427,10 @@ mod tests {
         let mut bytes = frame.encode_to_bytes();
         // Corrupt a payload byte
         bytes[16] ^= 0xFF;
-        assert!(Frame::decode_from_bytes(&bytes).is_none(), "corrupted frame should fail checksum");
+        assert!(
+            Frame::decode_from_bytes(&bytes).is_none(),
+            "corrupted frame should fail checksum"
+        );
     }
 
     #[test]
@@ -514,7 +510,10 @@ mod tests {
     fn command_from_u8_all_variants() {
         assert_eq!(FrameCommand::from_u8(0x01), Some(FrameCommand::Data));
         assert_eq!(FrameCommand::from_u8(0x02), Some(FrameCommand::StatusQuery));
-        assert_eq!(FrameCommand::from_u8(0x03), Some(FrameCommand::StatusResponse));
+        assert_eq!(
+            FrameCommand::from_u8(0x03),
+            Some(FrameCommand::StatusResponse)
+        );
         assert_eq!(FrameCommand::from_u8(0x10), Some(FrameCommand::JobStart));
         assert_eq!(FrameCommand::from_u8(0x11), Some(FrameCommand::JobEnd));
         assert_eq!(FrameCommand::from_u8(0x12), Some(FrameCommand::JobAbort));
