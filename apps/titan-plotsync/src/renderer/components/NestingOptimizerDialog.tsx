@@ -29,12 +29,13 @@ interface NestResult {
   }>;
   roll_width_mm: number;
   total_roll_length_mm: number;
-  media_utilization_percent: number;
+  media_utilization_percent: number | null;
   shape_count: number;
   unplaced_ids: number[];
   optimization_time_ms: number;
-  efficiency_score: number;
+  efficiency_score: number | null;
   nfp_queries: number;
+  approximate?: boolean;
 }
 
 function shapeToNestContour(
@@ -156,6 +157,7 @@ export const NestingOptimizerDialog: React.FC<Props> = ({ visible, onClose }) =>
         optimization_time_ms: result.optimizationTimeMs,
         efficiency_score: result.efficiencyScore,
         nfp_queries: result.nfpQueries,
+        approximate: (result as { approximate?: boolean }).approximate === true,
       });
     } catch (error) {
       console.error('Nesting failed:', error);
@@ -321,11 +323,16 @@ export const NestingOptimizerDialog: React.FC<Props> = ({ visible, onClose }) =>
 
           {result && (
             <div style={{ marginTop: 16, padding: 12, background: '#1a1a2e', borderRadius: 8 }}>
+              {result.approximate && (
+                <div style={{ marginBottom: 8, padding: '5px 9px', fontSize: 10.5, fontWeight: 700, color: '#fcd34d', background: 'rgba(69,46,3,0.5)', border: '1px solid rgba(245,158,11,0.45)', borderRadius: 6 }}>
+                  ⚠ Approximate JS stack — native Rust engine bridge offline. Utilization metrics unavailable.
+                </div>
+              )}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12 }}>
                 <div>
                   <span style={{ color: '#888' }}>Utilization:</span>{' '}
-                  <span style={{ color: result.media_utilization_percent > 70 ? '#4ade80' : '#fbbf24', fontWeight: 700 }}>
-                    {result.media_utilization_percent.toFixed(1)}%
+                  <span style={{ color: result.media_utilization_percent != null ? (result.media_utilization_percent > 70 ? '#4ade80' : '#fbbf24') : '#64748b', fontWeight: 700 }}>
+                    {result.media_utilization_percent != null ? `${result.media_utilization_percent.toFixed(1)}%` : 'n/a'}
                   </span>
                 </div>
                 <div>
@@ -348,7 +355,7 @@ export const NestingOptimizerDialog: React.FC<Props> = ({ visible, onClose }) =>
                 </div>
                 <div>
                   <span style={{ color: '#888' }}>Score:</span>{' '}
-                  <span style={{ fontWeight: 700 }}>{result.efficiency_score}</span>
+                  <span style={{ fontWeight: 700 }}>{result.efficiency_score != null ? result.efficiency_score : 'n/a'}</span>
                 </div>
               </div>
 
@@ -478,11 +485,12 @@ function fallbackNest(
     placements,
     roll_width_mm: rollWidth,
     total_roll_length_mm: rollLen,
-    media_utilization_percent: rollArea > 0 ? Math.round((totalArea / rollArea) * 100) : 0,
+    media_utilization_percent: null,
     shape_count: shapes.length,
     unplaced_ids: [],
     optimization_time_ms: 0,
-    efficiency_score: rollArea > 0 ? Math.round((totalArea / rollArea) * 100) : 0,
+    efficiency_score: null,
     nfp_queries: 0,
+    approximate: true,
   };
 }

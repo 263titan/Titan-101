@@ -6,10 +6,12 @@
 import { SerialPort } from 'serialport';
 import { createConnection, Socket } from 'net';
 import { EventEmitter } from 'events';
+import { promises as fsp } from 'fs';
+import * as path from 'path';
 
 export interface HardwareConfig {
-  type: 'serial' | 'network';
-  port?: string; // COM port for serial
+  type: 'serial' | 'network' | 'usb-print';
+  port?: string; // COM port for serial · USB printer-port name for usb-print (e.g. "USB002")
   baudRate?: number; // For serial connections
   host?: string; // IP address for network
   portNumber?: number; // Port number for network (default 9100)
@@ -67,6 +69,8 @@ export class HardwareDriver extends EventEmitter {
         return await this.connectSerial(config);
       } else if (config.type === 'network') {
         return await this.connectNetwork(config);
+      } else if (config.type === 'usb-print') {
+        return this.connectUsbPrint(config);
       } else {
         return { success: false, error: 'Invalid hardware type' };
       }
@@ -124,6 +128,42 @@ export class HardwareDriver extends EventEmitter {
       });
     } catch (error) {
       return { success: false, error: (error as Error).message };
+    }
+  }
+
+  /**
+   * USB-print transport (Winspool RAW bypass): cutters bound to the Windows
+   * usbprint class (AM.CO.ZA V-Smart "TENETH Princess", XILI/Vinyl4 V4 boards)
+   * expose a virtual printer port (USB001, USB002, …) instead of a COM port.
+   * Raw bytes written to \\.\USB00x reach the controller unmodified — no CDC
+   * serial driver required. Each write is an atomic open→write→close job.
+   */
+  private connectUsbPrint(config: HardwareConfig): { success: boolean; error?: string } {
+    if (!config.port || !/^USB\d{3}$/i.test(config.port)) {
+      return { success: false, error: 'USB printer port not specified (expected e.g. "USB002")' };
+    }
+    this.config = config;
+    this.status = {
+      connected: true,
+      type: 'usb-print',
+      address: `\\\\.\\${config.port.toUpperCase()}`,
+      lastActivity: Date.now(),
+      bytesSent: 0,
+      bytesReceived: 0,
+      errors: 0,
+    };
+    this.emit('connected', this.status);
+    return { success: true };
+  }
+
+  /** Write raw bytes to the bound USB printer-port device. */
+  private async usbPrintWrite(buffer: Buffer): Promise<void> {
+    const devicePath = path.join('\\\\.\\', (this.config?.port ?? '').toUpperCase());
+    const handle = await fsp.open(devicePath, 'w');
+    try {
+      await handle.write(buffer);
+    } finally {
+      await handle.close();
     }
   }
 
@@ -304,6 +344,15 @@ export class HardwareDriver extends EventEmitter {
 
     try {
       const buffer = typeof data === 'string' ? Buffer.from(data) : data;
+
+      // usb-print bypasses the job queue: each chunk is a raw spooler write.
+      if (this.config?.type === 'usb-print') {
+        await this.usbPrintWrite(buffer);
+        this.status.bytesSent += buffer.length;
+        this.status.lastActivity = Date.now();
+        return { success: true, bytesSent: buffer.length };
+      }
+
       await this.sendJob({
         id: `direct-${Date.now()}`,
         data: buffer,

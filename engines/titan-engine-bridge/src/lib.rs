@@ -13,11 +13,6 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub mod ai_engine;
-pub mod simulation_core;
-pub mod telemetry_engine;
-pub mod titankernel;
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // Common types
 // ═══════════════════════════════════════════════════════════════════════════════

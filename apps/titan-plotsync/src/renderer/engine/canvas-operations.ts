@@ -4,7 +4,7 @@
 // Delegates to engineBridge (native or JS fallback) for geometry math.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { engineBridge } from './engine-bridge.js';
+import { engineBridge, exactBooleanOperation, exactOffsetPolygon } from './engine-bridge.js';
 
 // ── Shape model ──────────────────────────────────────────────────────────────
 
@@ -895,6 +895,24 @@ export function booleanOp(
   );
 }
 
+/**
+ * Exact boolean via the native Rust engine (async IPC). Unlike {@link booleanOp}
+ * this preserves ALL result rings (islands/holes), not just the first.
+ * Falls back to the approximate JS path when the bridge is offline — check
+ * `exact` in the returned metadata when quality matters.
+ */
+export async function booleanOpExact(
+  shapeA: CanvasShape, shapeB: CanvasShape, op: BooleanOpType
+): Promise<{ shapes: CanvasShape[]; exact: boolean; source: string }> {
+  const polyA = shapeToPolygon(shapeA);
+  const polyB = shapeToPolygon(shapeB);
+  const { polygons, exact, source } = await exactBooleanOperation(polyA, polyB, op === 'exclude' ? 'xor' : op);
+  const shapes = polygons
+    .filter((p) => p.length >= 3)
+    .map((p) => polygonToShape(p, shapeA.layerId, shapeA.stroke, shapeA.fill, shapeA.strokeWidth));
+  return { shapes, exact, source };
+}
+
 // ── Contour / Offset ─────────────────────────────────────────────────────────
 
 export function contourShape(
@@ -903,6 +921,25 @@ export function contourShape(
   const poly = shapeToPolygon(shape);
   const results = engineBridge.offsetPolygon(poly, distance, 'round', 0.1);
   return results.map((p) => polygonToShape(p, shape.layerId, shape.stroke, shape.fill, shape.strokeWidth));
+}
+
+/**
+ * Exact contour offset via the native Rust offset engine (round joins with
+ * self-intersection cleanup). Async — falls back to the JS approximation
+ * when the bridge is offline.
+ */
+export async function contourShapeExact(
+  shape: CanvasShape, distance: number
+): Promise<{ shapes: CanvasShape[]; exact: boolean; source: string }> {
+  const poly = shapeToPolygon(shape);
+  const { polygons, exact, source } = await exactOffsetPolygon(poly, distance, 'round', 0.1);
+  return {
+    shapes: polygons
+      .filter((p) => p.length >= 3)
+      .map((p) => polygonToShape(p, shape.layerId, shape.stroke, shape.fill, shape.strokeWidth)),
+    exact,
+    source,
+  };
 }
 
 // ── Simplify ─────────────────────────────────────────────────────────────────

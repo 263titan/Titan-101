@@ -20,9 +20,7 @@ import { TextToolBar } from './TextToolBar.js';
 import { useCanvasStore } from '../store/canvas-store.js';
 import { createArtworkShapes, type ImportedArtwork } from '../engine/artwork-import.js';
 import { getToolEngine } from '../engine/tool-engine.js';
-import { collectCutPaths, buildSpoolContours, weldCutPaths } from '../engine/toolpath-export.js';
-import { buildSpoolStream, writeSpoolStream } from '@titan/motion-hal';
-import type { SpoolerFormat } from '@titan/motion-hal';
+import { dispatchCutJob, readCutterDispatchSettings, readConfirmBeforeCut, readRegMarkCutOptions } from '../engine/cut-dispatch.js';
 
 const PX_PER_MM = 96 / 25.4;
 
@@ -36,43 +34,6 @@ interface StudioActionRequest {
 interface DesignStudioProps {
   actionRequest: StudioActionRequest | null;
   version: string;
-}
-
-interface CutterDispatchSettings {
-  protocol?: 'hpgl2' | 'gpgl' | 'gcode';
-  speed?: number;
-  force?: number;
-  bladeOffsetMm?: number;
-  overcutMm?: number;
-  registrationMethod?: 'none' | 'optical' | 'manual';
-  cutPreview?: boolean;
-}
-
-function readCutterDispatchSettings(): CutterDispatchSettings {
-  try {
-    return JSON.parse(window.localStorage.getItem('titan-plotsync.cutter-settings.v1') ?? '{}') as CutterDispatchSettings;
-  } catch {
-    return {};
-  }
-}
-
-function readConfirmBeforeCut(): boolean {
-  try {
-    const preferences = JSON.parse(window.localStorage.getItem('titan-plotsync.preferences.v1') ?? '{}') as { confirmBeforeCut?: boolean };
-    return preferences.confirmBeforeCut !== false;
-  } catch {
-    return true;
-  }
-}
-
-/** Registration marks are print-only unless the operator opted into cutting them. */
-function readRegMarkCutOptions(): { includeRegistrationMarks: boolean } {
-  try {
-    const marks = JSON.parse(window.localStorage.getItem('titan-plotsync.regmarks.v1') ?? '{}') as { includeInCutFile?: boolean };
-    return { includeRegistrationMarks: marks.includeInCutFile === true };
-  } catch {
-    return { includeRegistrationMarks: false };
-  }
 }
 
 export function DesignStudio({ actionRequest, version }: DesignStudioProps) {
@@ -196,92 +157,24 @@ export function DesignStudio({ actionRequest, version }: DesignStudioProps) {
       setTimeout(() => setPlotDispatchToast(null), 3000);
       return;
     }
-    applyContour(2.5 * PX_PER_MM);
-    setPlotDispatchToast('Generated +2.50mm CutContour offset path');
-    setTimeout(() => setPlotDispatchToast(null), 3000);
+    void Promise.resolve(applyContour(2.5 * PX_PER_MM)).then(() => {
+      setPlotDispatchToast('Generated +2.50mm CutContour offset path');
+      setTimeout(() => setPlotDispatchToast(null), 3000);
+    });
   }, [selectedIds, applyContour]);
 
   // ── Plot & Cut Job Dispatch Handler ───────────────────────────────────────
-  // Byte-for-byte parity with file export: the same spooler builds both the
-  // verification stream and the chunked serial transmission.
+  // Delegates to the shared production pipeline (collect → weld → blade-offset
+  // compensation → compile → verify → paced serial send) in engine/cut-dispatch.
   const handlePlotAndCutDispatch = useCallback(async () => {
-    if (shapes.length === 0) {
-      setPlotDispatchToast('Canvas is empty. Draw or import vector artwork first.');
-      setTimeout(() => setPlotDispatchToast(null), 3000);
-      return;
-    }
-
-    const hardware = window.titanPlotsync?.hardware;
-    const plotter = window.titanPlotsync?.plotter;
-    if (!hardware || !plotter) {
-      setPlotDispatchToast('Hardware dispatch is only available in the Electron desktop build.');
-      return;
-    }
-
-    const status = await hardware.getStatus();
-    if (!status.success || !status.status?.connected) {
-      setPlotDispatchToast('No cutter is connected. Open Cutter Setup and connect a device first.');
-      return;
-    }
-
-    const settings = readCutterDispatchSettings();
-    const protocol: SpoolerFormat = settings.protocol ?? 'hpgl2';
-    const speed = settings.speed ?? 450;
-    const force = settings.force ?? 120;
-    const offsetMm = settings.bladeOffsetMm ?? 0.25;
-    const overcutMm = settings.overcutMm ?? 0.2;
-
-    // Compensate in millimetre space, then build once — verify what you send.
-    // Weld overlapping script glyph outlines first: union is identity on
-    // disjoint loops, so only genuine overlaps merge (no double blade pass).
-    const { paths: cutPaths, merged: weldMerged } = weldCutPaths(collectCutPaths(shapes, [], readRegMarkCutOptions()));
-    if (weldMerged) setPlotDispatchToast('Welded overlapping outlines before cutting…');
-    const contours = buildSpoolContours(cutPaths, offsetMm, overcutMm);
-    const jobInput = { contours, artboard: { widthPx: artboardW, heightPx: artboardH } };
-    const spoolSettings = {
-      format: protocol,
-      originPosition: 'bottom-left' as const,
-      speedMmPerSecond: speed,
-      force,
-      bladeOffsetMm: offsetMm,
-    };
-    const data = buildSpoolStream(jobInput, spoolSettings).chunks.join('');
-
-    const verified = protocol === 'gcode'
-      ? await plotter.verifyGcode(data)
-      : protocol === 'gpgl'
-        ? await plotter.verifyGpgl(data)
-        : await plotter.verifyHpgl2(data);
-    if (!verified.success || verified.result?.valid === false) {
-      setPlotDispatchToast(`Toolpath verification failed: ${verified.result?.errors?.[0] ?? verified.error ?? 'invalid command stream'}`);
-      return;
-    }
-    const shouldReview = readConfirmBeforeCut() && settings.cutPreview !== false;
-    if (shouldReview && !window.confirm(`Review verified ${protocol.toUpperCase()} toolpath and send it to ${status.status.address}?`)) return;
-
-    setPlotDispatchToast(`Sending verified ${protocol.toUpperCase()} toolpath…`);
-    let sentBytes = 0;
-    try {
-      // writeSpoolStream paces one pre-chunked write per IPC round-trip, so
-      // the main-process serial buffer never sees more than chunkBytes at a
-      // time (RX-overflow protection for small controller FIFOs).
-      await writeSpoolStream(jobInput, { ...spoolSettings, chunkBytes: 512 }, async (chunk, index, total) => {
-        const result = await hardware.sendData(chunk);
-        if (!result.success) {
-          throw new Error(result.error ?? `cutter rejected chunk ${index + 1}/${total}`);
-        }
-        sentBytes += chunk.length;
-        if (total > 1 && (index + 1) % Math.ceil(total / 4) === 0 && index + 1 < total) {
-          setPlotDispatchToast(`Sending ${protocol.toUpperCase()} · ${Math.round(((index + 1) / total) * 100)}%`);
-        }
-      });
-    } catch (error) {
-      setPlotDispatchToast(`Dispatch failed: ${error instanceof Error ? error.message : 'cutter rejected the job'}`);
-      return;
-    }
-    setPlotDispatchToast(`Verified toolpath sent · ${sentBytes.toLocaleString()} bytes in paced chunks`);
-    window.setTimeout(() => setPlotDispatchToast(null), 4000);
-  }, [artboardH, artboardW, shapes]);
+    const result = await dispatchCutJob({
+      artboardWidthPx: artboardW,
+      artboardHeightPx: artboardH,
+      onProgress: (message) => setPlotDispatchToast(message),
+    });
+    setPlotDispatchToast(result.message);
+    if (result.ok) window.setTimeout(() => setPlotDispatchToast(null), 4000);
+  }, [artboardH, artboardW]);
 
   // Ribbon actions and the in-canvas action bar both target this one studio.
   useEffect(() => {

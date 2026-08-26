@@ -34,25 +34,26 @@ declare global {
         >;
       };
       hardware: {
-        connect(config: { type: 'serial' | 'network'; port?: string; baudRate?: number; host?: string; portNumber?: number; timeout?: number }): Promise<{ success: boolean; error?: string }>;
+        connect(config: { type: 'serial' | 'network' | 'usb-print'; port?: string; baudRate?: number; host?: string; portNumber?: number; timeout?: number }): Promise<{ success: boolean; error?: string }>;
         disconnect(): Promise<{ success: boolean; error?: string }>;
         getStatus(): Promise<{ success: boolean; status?: { connected: boolean; type: string; address: string; lastActivity: number; bytesSent: number; bytesReceived: number; errors: number }; error?: string }>;
         listPorts(): Promise<{ success: boolean; ports?: Array<{ path: string; manufacturer?: string; serialNumber?: string }>; error?: string }>;
-        sendHpgl2(data: string): Promise<{ success: boolean; bytesSent?: number; error?: string }>;
-        sendGpgl(data: string): Promise<{ success: boolean; bytesSent?: number; error?: string }>;
-        sendGcode(data: string): Promise<{ success: boolean; bytesSent?: number; error?: string }>;
+        listUsbPrintPorts(): Promise<{ success: boolean; ports?: string[]; error?: string }>;
+        sendHpgl2(data: string): Promise<{ success: boolean; bytesSent?: number; unavailable?: boolean; error?: string }>;
+        sendGpgl(data: string): Promise<{ success: boolean; bytesSent?: number; unavailable?: boolean; error?: string }>;
+        sendGcode(data: string): Promise<{ success: boolean; bytesSent?: number; unavailable?: boolean; error?: string }>;
         queueJob(job: { id: string; data: string; format: 'hpgl2' | 'gcode' | 'gpgl' | 'raster'; priority: number }): Promise<boolean>;
-        cancelJob(jobId: string): Promise<{ success: boolean; cancelled?: boolean; error?: string }>;
-        getQueueStatus(): Promise<{ success: boolean; status?: { queueLength: number; currentJob: any }; error?: string }>;
-        sendData(data: string): Promise<{ success: boolean; bytesSent?: number; error?: string }>;
+        cancelJob(jobId: string): Promise<{ success: boolean; cancelled?: boolean; unavailable?: boolean; error?: string }>;
+        getQueueStatus(): Promise<{ success: boolean; status?: { queueLength: number; currentJob: any }; unavailable?: boolean; error?: string }>;
+        sendData(data: string): Promise<{ success: boolean; bytesSent?: number; unavailable?: boolean; error?: string }>;
       };
       engine: {
         getEngineVersions(): Promise<{ success: boolean; versions?: Record<string, string> }>;
       };
       plotter: {
-        verifyGcode(data: string): Promise<{ success: boolean; result?: { valid?: boolean; errors?: string[]; warnings?: string[] }; error?: string }>;
-        verifyHpgl2(data: string): Promise<{ success: boolean; result?: { valid?: boolean; errors?: string[]; warnings?: string[] }; error?: string }>;
-        verifyGpgl(data: string): Promise<{ success: boolean; result?: { valid?: boolean; errors?: string[]; warnings?: string[] }; error?: string }>;
+        verifyGcode(data: string): Promise<{ success: boolean; result?: { valid?: boolean; errors?: string[]; warnings?: string[] }; unavailable?: boolean; error?: string }>;
+        verifyHpgl2(data: string): Promise<{ success: boolean; result?: { valid?: boolean; errors?: string[]; warnings?: string[] }; unavailable?: boolean; error?: string }>;
+        verifyGpgl(data: string): Promise<{ success: boolean; result?: { valid?: boolean; errors?: string[]; warnings?: string[] }; unavailable?: boolean; error?: string }>;
       };
       fs: {
         readFile(path: string): Promise<string>;
@@ -61,13 +62,13 @@ declare global {
         saveDialog(options: any): Promise<string | null>;
       };
       benchmark: {
-        run(operation: string, iterations: number): Promise<{ success: boolean; timeMs?: number; error?: string }>;
+        run(operation: string, iterations: number): Promise<{ success: boolean; timeMs?: number; unavailable?: boolean; error?: string }>;
         getResults(): Promise<{ success: boolean; results?: any }>;
         clear(): Promise<{ success: boolean }>;
       };
       memory: {
-        getBufferStats(): Promise<{ success: boolean; stats?: Record<string, unknown>; error?: string }>;
-        detectLeaks(): Promise<{ success: boolean; leakInfo?: { hasLeaks?: boolean }; error?: string }>;
+        getBufferStats(): Promise<{ success: boolean; stats?: Record<string, unknown>; unavailable?: boolean; error?: string }>;
+        detectLeaks(): Promise<{ success: boolean; leakInfo?: { hasLeaks?: boolean }; unavailable?: boolean; error?: string }>;
         resetStats(): Promise<{ success: boolean }>;
       };
     };
@@ -144,7 +145,13 @@ export function App() {
       // Invalid persisted cutter settings are ignored; the modal selection still applies.
     }
     if (config.port && window.titanPlotsync?.hardware) {
-      await window.titanPlotsync.hardware.connect({ type: 'serial', port: config.port, baudRate: config.baudRate });
+      // USB00x ports are usbprint RAW devices; COMx are CDC serial.
+      const isUsbPrintPort = /^USB\d{3}$/i.test(config.port);
+      await window.titanPlotsync.hardware.connect({
+        type: isUsbPrintPort ? 'usb-print' : 'serial',
+        port: config.port,
+        baudRate: config.baudRate,
+      });
     }
   }, []);
 

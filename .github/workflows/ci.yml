@@ -94,7 +94,7 @@ jobs:
             nx-${{ runner.os }}-
       - run: |
           if [ -n "${{ needs.affected.outputs.ts-projects }}" ]; then
-            pnpm nx run-many --target=build --projects=${{ needs.affected.outputs.ts-projects }} --parallel=4 || echo "Some TS builds failed"
+            pnpm nx run-many --target=build --projects=${{ needs.affected.outputs.ts-projects }} --parallel=4
           else
             echo "No TS projects affected"
           fi
@@ -131,7 +131,7 @@ jobs:
             nx-${{ runner.os }}-
       - run: |
           if [ -n "${{ needs.affected.outputs.rust-projects }}" ]; then
-            pnpm nx run-many --target=build --projects=${{ needs.affected.outputs.rust-projects }} --parallel=4 || echo "Some Rust builds failed"
+            pnpm nx run-many --target=build --projects=${{ needs.affected.outputs.rust-projects }} --parallel=4
           else
             echo "No Rust projects affected"
           fi

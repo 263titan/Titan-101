@@ -3,14 +3,9 @@ import { BrowserWindow, app, Menu, nativeTheme, session, shell } from 'electron'
 import path from 'path';
 import { setMainWindow, openDocuments, getCurrentDocument } from './state';
 import { registerDocumentHandlers } from './document';
-import { registerObjectHandlers } from './objects';
-import { registerPathHandlers } from './paths';
 import { registerColorHandlers } from './color';
-import { registerPrintCutHandlers } from './print-cut';
 import { registerViewHandlers } from './view';
 import { registerTemplateHandlers } from './templates';
-import { registerCollaborationHandlers } from './collaboration';
-import { registerDeviceHandlers } from './devices';
 import { registerFileSystemHandlers, registerAppInfoHandlers } from './filesystem';
 
 const log = createLogger('plotsync');
@@ -19,14 +14,9 @@ const log = createLogger('plotsync');
 
 function registerIPC(): void {
   registerDocumentHandlers();
-  registerObjectHandlers();
-  registerPathHandlers();
   registerColorHandlers();
-  registerPrintCutHandlers();
   registerViewHandlers();
   registerTemplateHandlers();
-  registerCollaborationHandlers();
-  registerDeviceHandlers();
   registerFileSystemHandlers();
   registerAppInfoHandlers();
 

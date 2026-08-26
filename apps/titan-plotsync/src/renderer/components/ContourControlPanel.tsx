@@ -82,6 +82,7 @@ export const ContourControlPanel: React.FC<ContourControlPanelProps> = ({ isOpen
   const applyContour = useCanvasStore((s) => s.applyContour);
   const convexHullSelected = useCanvasStore((s) => s.convexHullSelected);
   const selectShapes = useCanvasStore((s) => s.selectShapes);
+  const isProcessingGeometry = useCanvasStore((s) => s.isProcessingGeometry);
 
   const [mode, setMode] = useState<ContourMode>('offset');
   const [threshold, setThreshold] = useState(128);
@@ -139,8 +140,8 @@ export const ContourControlPanel: React.FC<ContourControlPanelProps> = ({ isOpen
     : '0 0 400 300';
 
   // ── Actions ────────────────────────────────────────────────────────────────
-  const generateVectorContours = () => {
-    const created = applyContour(offsetMm * PX_PER_MM);
+  const generateVectorContours = async () => {
+    const created = await applyContour(offsetMm * PX_PER_MM);
     return created.length;
   };
 
@@ -197,14 +198,14 @@ export const ContourControlPanel: React.FC<ContourControlPanelProps> = ({ isOpen
     try {
       let count = 0;
       if (effectiveMode === 'trace') count = await traceBitmapContour();
-      else count = generateVectorContours();
+      else count = await generateVectorContours();
 
       if (weedBorder) {
         const hull = convexHullSelected();
         if (hull) {
           // Expand the hull into a weed border ring at margin distance.
           selectShapes([hull.id]);
-          const rings = applyContour((offsetMm + weedMarginMm) * PX_PER_MM);
+          const rings = await applyContour((offsetMm + weedMarginMm) * PX_PER_MM);
           count += rings.length;
         }
       }
@@ -391,9 +392,13 @@ export const ContourControlPanel: React.FC<ContourControlPanelProps> = ({ isOpen
           </div>
           <Sparkles className="hidden sm:block w-4 h-4 text-slate-600" aria-hidden />
           <div className="ps-cutter-footer-actions">
-            <button className="ps-cutter-btn cut" disabled={busy || selected.length === 0} onClick={() => void handleGenerate()}>
+            <button
+              className="ps-cutter-btn cut"
+              disabled={busy || isProcessingGeometry || selected.length === 0}
+              onClick={() => void handleGenerate()}
+            >
               <Scissors className="w-3.5 h-3.5" />
-              <span>{busy ? 'Generating…' : 'Generate Contour Cut'}</span>
+              <span>{isProcessingGeometry ? 'Computing exact geometry…' : busy ? 'Generating…' : 'Generate Contour Cut'}</span>
             </button>
           </div>
         </footer>

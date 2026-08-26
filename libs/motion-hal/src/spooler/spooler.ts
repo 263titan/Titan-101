@@ -22,7 +22,7 @@
 import type { Point2, CompensatedSegment } from '../kinematics/blade-offset.js';
 import type { ArmsMarkLayout, ArmsMarkPrimitive } from '../drivers/arms-marks.js';
 
-export type SpoolerFormat = 'hpgl2' | 'gpgl' | 'gcode' | 'plt';
+export type SpoolerFormat = 'hpgl2' | 'gpgl' | 'gcode' | 'plt' | 'rml1' | 'dmpl';
 
 export type SpoolerOriginPosition = 'bottom-left' | 'top-right' | 'bottom-right' | 'center';
 
@@ -66,6 +66,10 @@ export const PX_PER_MM = 96 / 25.4;
 
 /** HP-GL/2 plotter units: 1016 dpi ⇒ 40 units per mm. */
 export const HPGL_UNITS_PER_MM = 40;
+/** Roland RML-1 (CAMM-1) step grid: 0.025 mm ⇒ 40 units per mm. */
+export const RML1_UNITS_PER_MM = 40;
+/** Houston Instruments DM/PL step grid (Summa/PCut legacy): 0.025 mm ⇒ 40 units per mm. */
+export const DMPL_UNITS_PER_MM = 40;
 /** Graphtec GP-GL step: 0.1 mm ⇒ 10 units per mm. */
 export const GPGL_UNITS_PER_MM = 10;
 
@@ -380,6 +384,73 @@ function buildCommands(input: SpoolJobInput, settings: SpoolSettings): string[] 
     }
     for (const contour of designMotions()) for (const motion of contour) emitMotion(motion);
     commands.push('PU;');
+    return commands;
+  }
+
+  if (settings.format === 'rml1') {
+    // Roland RML-1 (CAMM-1 GS/GX/PNC). Same 0.025 mm grid as HP-GL/2 but a
+    // different framing: absolute plotting via PA;, tool select !ST1;,
+    // velocity VS in cm/s, home via H;. One PU/PD command per point.
+    const u = (p: Point2): string => `${round(p.x * RML1_UNITS_PER_MM)},${round(p.y * RML1_UNITS_PER_MM)}`;
+    commands.push('IN;', 'PA;', '!ST1;', `VS${Math.max(1, Math.round(speed / 10))};`);
+    if (settings.force !== undefined) commands.push(`!PC${Math.max(0, Math.round(settings.force))};`);
+
+    let lastPt: Point2 | null = null;
+    const samePt = (a: Point2 | null, b: Point2) =>
+      a !== null && Math.hypot(a.x - b.x, a.y - b.y) < 1e-6;
+    const emitMotion = (motion: PreparedMotion) => {
+      if (motion.kind === 'relocation') {
+        const end = motion.points[motion.points.length - 1]!;
+        if (motion.liftsBlade) commands.push(`PU${u(end)};`);
+        else commands.push(`PD${u(end)};`);
+        lastPt = end;
+        return;
+      }
+      if (motion.kind === 'swivel-arc') return;
+      const pts = motion.points;
+      if (!samePt(lastPt, pts[0]!)) commands.push(`PU${u(pts[0]!)};`);
+      for (let i = 1; i < pts.length; i++) commands.push(`PD${u(pts[i]!)};`);
+      lastPt = pts[pts.length - 1]!;
+    };
+    if (input.marks && input.includeMarks !== false) {
+      for (const pts of markPolylines(input.marks, perPi)) {
+        emitMotion({ kind: 'line', points: pts.map(toMachine) });
+      }
+    }
+    for (const contour of designMotions()) for (const motion of contour) emitMotion(motion);
+    commands.push('PU;', 'H;');
+    return commands;
+  }
+
+  if (settings.format === 'dmpl') {
+    // Houston Instruments DM/PL (Summa legacy, Creation PCut). 0.025 mm grid.
+    // Framing: ;V<speed cm/s>;P1; then U<x,y>; moves / D<x,y>; draws, E; ends.
+    const u = (p: Point2): string => `${round(p.x * DMPL_UNITS_PER_MM)},${round(p.y * DMPL_UNITS_PER_MM)}`;
+    commands.push(';:IN;H;', `;V${Math.max(1, Math.round(speed / 10))};`, ';P1;');
+    let lastPt: Point2 | null = null;
+    const samePt = (a: Point2 | null, b: Point2) =>
+      a !== null && Math.hypot(a.x - b.x, a.y - b.y) < 1e-6;
+    const emitMotion = (motion: PreparedMotion) => {
+      if (motion.kind === 'relocation') {
+        const end = motion.points[motion.points.length - 1]!;
+        if (motion.liftsBlade) commands.push(`U${u(end)};`);
+        else commands.push(`D${u(end)};`);
+        lastPt = end;
+        return;
+      }
+      if (motion.kind === 'swivel-arc') return;
+      const pts = motion.points;
+      if (!samePt(lastPt, pts[0]!)) commands.push(`U${u(pts[0]!)};`);
+      for (let i = 1; i < pts.length; i++) commands.push(`D${u(pts[i]!)};`);
+      lastPt = pts[pts.length - 1]!;
+    };
+    if (input.marks && input.includeMarks !== false) {
+      for (const pts of markPolylines(input.marks, perPi)) {
+        emitMotion({ kind: 'line', points: pts.map(toMachine) });
+      }
+    }
+    for (const contour of designMotions()) for (const motion of contour) emitMotion(motion);
+    commands.push('U0,0;', ';E;');
     return commands;
   }
 

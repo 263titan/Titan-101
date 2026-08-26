@@ -3,7 +3,7 @@
 // Full mouse/keyboard handling wired through engine bridge for real tool ops.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import React, { useRef, useEffect, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useCallback, useMemo, useState } from 'react';
 import { useCanvasStore } from '../store/canvas-store.js';
 import { getToolEngine } from '../engine/tool-engine.js';
 import {
@@ -24,6 +24,76 @@ import type { PenToolState } from '../engine/pen-tool.js';
 import { PenOverlay } from './PenOverlay.js';
 import { TextEditorOverlay } from './TextEditorOverlay.js';
 import { ToolpathPreviewOverlay, type ToolpathPreviewSettings } from './ToolpathPreviewOverlay.js';
+import {
+  generateArmsMarkLayout,
+  getArmsMarkSpec,
+  resolveArmsMarkSpec,
+  type ArmsBounds,
+  type ArmsMarkLayout,
+  type ArmsMarkPrimitive,
+} from '@titan/motion-hal';
+
+/** Real artwork bounds (cuttable vectors only) in canvas px. */
+function computeArtworkBoundsPx(shapes: CanvasShape[]): ArmsBounds | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const visit = (list: CanvasShape[]) => {
+    for (const shape of list) {
+      if (shape.type === 'group') { visit(shape.childShapes ?? []); continue; }
+      if (shape.isRegistrationMark || shape.type === 'image' || shape.type === 'text') continue;
+      minX = Math.min(minX, shape.x);
+      minY = Math.min(minY, shape.y);
+      maxX = Math.max(maxX, shape.x + shape.width);
+      maxY = Math.max(maxY, shape.y + shape.height);
+    }
+  };
+  visit(shapes);
+  if (!Number.isFinite(minX) || maxX <= minX || maxY <= minY) return null;
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+interface RegMarksPreviewSettings { style?: string; cornerMarginMm?: number; matrixMode?: boolean }
+
+function readRegMarksPreviewSettings(): RegMarksPreviewSettings {
+  try {
+    return JSON.parse(window.localStorage.getItem('titan-plotsync.regmarks.v1') ?? '{}') as RegMarksPreviewSettings;
+  } catch {
+    return {};
+  }
+}
+
+function readCutterBrandForMarks(): { brand?: string; opticalEye: boolean } {
+  try {
+    const cutter = JSON.parse(window.localStorage.getItem('titan-plotsync.cutter-settings.v1') ?? '{}') as { vendor?: string; registrationMethod?: string };
+    return { brand: typeof cutter.vendor === 'string' ? cutter.vendor : undefined, opticalEye: cutter.registrationMethod === 'optical' };
+  } catch {
+    return { opticalEye: false };
+  }
+}
+
+function primitiveToPolylines(prim: ArmsMarkPrimitive): Point2D[][] {
+  const twoPi = Math.PI * 2;
+  if (prim.kind === 'circle') {
+    const pts: Point2D[] = [];
+    for (let i = 0; i <= 16; i++) {
+      const angle = (i / 16) * twoPi;
+      pts.push({ x: prim.cx + Math.cos(angle) * prim.r, y: prim.cy + Math.sin(angle) * prim.r });
+    }
+    return [pts];
+  }
+  if (prim.kind === 'square') {
+    return [[
+      { x: prim.x, y: prim.y },
+      { x: prim.x + prim.w, y: prim.y },
+      { x: prim.x + prim.w, y: prim.y + prim.h },
+      { x: prim.x, y: prim.y + prim.h },
+      { x: prim.x, y: prim.y },
+    ]];
+  }
+  return [[{ x: prim.x1, y: prim.y1 }, { x: prim.x2, y: prim.y2 }]];
+}
 
 export const GRID_PRIMARY = '#1f8a6d';
 const PX_PER_MM = 96 / 25.4;
@@ -40,6 +110,42 @@ export function InteractiveCanvas({ showRegistrationMarks = false, toolpathPrevi
   const artboardH = useCanvasStore((s) => s.artboardH);
   const shapes = useCanvasStore((s) => s.shapes);
   const layers = useCanvasStore((s) => s.layers);
+
+  // ── Genuine ARMS registration-mark preview ────────────────────────────────
+  // Runs the SAME motion-hal generator the RegistrationMarksDialog uses
+  // (resolveArmsMarkSpec → generateArmsMarkLayout) against real artwork
+  // bounds and persisted mark settings, so what you see on canvas is exactly
+  // what "Generate Marks" will commit. No hardcoded corner decorations.
+  const regMarksPolylines = useMemo<Point2D[][]>(() => {
+    if (!showRegistrationMarks) return [];
+    const boundsPx = computeArtworkBoundsPx(shapes);
+    if (!boundsPx) return [];
+    const persisted = readRegMarksPreviewSettings();
+    const { brand, opticalEye } = readCutterBrandForMarks();
+    const style = (persisted.style ?? resolveArmsMarkSpec(brand, opticalEye).style) as Parameters<typeof getArmsMarkSpec>[0];
+    const spec = getArmsMarkSpec(style);
+    const layout = generateArmsMarkLayout(
+      {
+        x: boundsPx.x / PX_PER_MM,
+        y: boundsPx.y / PX_PER_MM,
+        width: boundsPx.width / PX_PER_MM,
+        height: boundsPx.height / PX_PER_MM,
+      },
+      spec,
+      {
+        cornerMarginMm: typeof persisted.cornerMarginMm === 'number' ? persisted.cornerMarginMm : spec.cornerMarginMm,
+        matrixMode: persisted.matrixMode === true,
+      },
+    );
+    return layout.marks.flatMap((mark) =>
+      mark.primitives.flatMap((prim) =>
+        primitiveToPolylines(prim).map((line) =>
+          line.map((p) => ({ x: boundsPx.x + p.x * PX_PER_MM, y: boundsPx.y + p.y * PX_PER_MM })),
+        ),
+      ),
+    );
+  }, [showRegistrationMarks, shapes]);
+
   const selectedIds = useCanvasStore((s) => s.selectedIds);
   const strokeColor = useCanvasStore((s) => s.strokeColor);
   const fillColor = useCanvasStore((s) => s.fillColor);
@@ -831,13 +937,10 @@ export function InteractiveCanvas({ showRegistrationMarks = false, toolpathPrevi
             {pen.active && (
               <PenOverlay pen={pen} zoom={zoom} />
             )}
-            {showRegistrationMarks && (
-              <g aria-label="Registration marks" fill="none" stroke="#f59e0b" strokeWidth={1.2 / zoom} pointerEvents="none">
-                {([[18, 18], [artboardW - 18, 18], [artboardW - 18, artboardH - 18], [18, artboardH - 18]] as [number, number][]).map(([x, y], index) => (
-                  <g key={index}>
-                    <circle cx={x} cy={y} r={5 / zoom} />
-                    <path d={`M${x - 9 / zoom} ${y}h${18 / zoom}M${x} ${y - 9 / zoom}v${18 / zoom}`} />
-                  </g>
+            {showRegistrationMarks && regMarksPolylines.length > 0 && (
+              <g aria-label="Registration marks preview" fill="none" stroke="#f59e0b" strokeWidth={1.2 / zoom} pointerEvents="none" strokeDasharray={`${3 / zoom} ${2 / zoom}`}>
+                {regMarksPolylines.map((poly, index) => (
+                  <polyline key={index} points={poly.map((p) => `${p.x},${p.y}`).join(' ')} />
                 ))}
               </g>
             )}

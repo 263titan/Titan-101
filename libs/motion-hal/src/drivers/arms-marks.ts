@@ -31,6 +31,7 @@ export type ArmsMarkStyle =
   | 'am-vauto'
   | 'uscutter-laser'
   | 'teneth-camera'
+  | 'secabo-arms'
   | 'generic-crosshair';
 
 export interface ArmsMarkSpec {
@@ -192,6 +193,17 @@ const ARMS_MARK_SPECS: Record<ArmsMarkStyle, ArmsMarkSpec> = {
     supportsCutMarks: true,
     matrixSpacingMm: null,
   },
+  'secabo-arms': {
+    style: 'secabo-arms',
+    label: 'Secabo / Saga T-series ARMS (L-brackets)',
+    kind: 'l-bracket',
+    sizeMm: 4,
+    cornerMarginMm: 10,
+    sensorOffsetMm: 20,
+    detectionOrder: ['tl', 'tr', 'br', 'bl'],
+    supportsCutMarks: false,
+    matrixSpacingMm: null,
+  },
   'generic-crosshair': {
     style: 'generic-crosshair',
     label: 'Generic crosshair fiducials (ring + cross)',
@@ -222,6 +234,7 @@ export function resolveArmsMarkSpec(brand: string | undefined, supportsOpticalEy
     return ARMS_MARK_SPECS['uscutter-laser'];
   }
   if (normalized.includes('teneth') || normalized.includes('ukcutter') || normalized.includes('skycut')) return ARMS_MARK_SPECS['teneth-camera'];
+  if (normalized.includes('secabo') || normalized.includes('saga')) return ARMS_MARK_SPECS['secabo-arms'];
   if (!supportsOpticalEye) {
     // Manual-alignment machines still benefit from printable/cuttable corner ticks.
     return ARMS_MARK_SPECS['generic-crosshair'];

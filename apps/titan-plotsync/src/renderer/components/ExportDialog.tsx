@@ -27,6 +27,8 @@ const SPOOL_EXTENSIONS: Record<SpoolerFormat, string> = {
   gpgl: 'gpgl',
   gcode: 'gcode',
   plt: 'plt',
+  rml1: 'rml',
+  dmpl: 'dmp',
 };
 const PRINT_EXTENSIONS: Record<PrintFormat, string> = {
   pdf: 'pdf',

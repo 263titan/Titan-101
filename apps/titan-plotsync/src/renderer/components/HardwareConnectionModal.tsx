@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { CutterSettingsModal } from './CutterSettingsModal.js';
 import { useCanvasStore } from '../store/canvas-store.js';
+import { dispatchCutJob, readCutterDispatchSettings } from '../engine/cut-dispatch.js';
 import type { CanvasShape } from '../engine/canvas-operations.js';
 import { PlotterBedJobPreview, buildWorkspacePaths, boundsOfShapes } from './PlotterBedJobPreview.js';
 
@@ -124,6 +125,8 @@ export const HardwareConnectionModal: React.FC<HardwareConnectionModalProps> = (
   const [selectedModel, setSelectedModel] = useState<string>(currentBaseProfile.models[0] ?? '');
   const [activeTab, setActiveTab] = useState<ConsoleTab>('setup');
   const [availablePorts, setAvailablePorts] = useState<string[]>([]);
+  const [usbPrintPorts, setUsbPrintPorts] = useState<string[]>([]);
+  const [usbRawPort, setUsbRawPort] = useState('');
   const [selectedPort, setSelectedPort] = useState<string>('');
   const [baudRate, setBaudRate] = useState<number>(currentBaseProfile.defaultBaudRate);
   const [flowControl, setFlowControl] = useState<string>(currentBaseProfile.flowControl);
@@ -133,6 +136,8 @@ export const HardwareConnectionModal: React.FC<HardwareConnectionModalProps> = (
   const [isAutoDetecting, setIsAutoDetecting] = useState(false);
   const [useAutoDetection, setUseAutoDetection] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
+  const [dispatchNotice, setDispatchNotice] = useState<string | null>(null);
+  const dispatchSettings = readCutterDispatchSettings();
 
   // Tooling state — seeded from the model's real driver profile
   const [bladeOffsetMm, setBladeOffsetMm] = useState(0.25);
@@ -194,7 +199,7 @@ export const HardwareConnectionModal: React.FC<HardwareConnectionModalProps> = (
     });
   }, [extendedProfile, selectedModel, rollerCount]);
 
-  // Enumerate real serial ports when the panel opens
+  // Enumerate real serial ports + usbprint RAW ports when the panel opens
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
@@ -205,6 +210,10 @@ export const HardwareConnectionModal: React.FC<HardwareConnectionModalProps> = (
       if (cancelled || !result.success || !result.ports) return;
       setAvailablePorts(result.ports.map((port) => port.path));
       setSelectedPort((current) => current || result.ports?.[0]?.path || '');
+      // Cutters bound to the Windows usbprint class (V-Smart "TENETH Princess",
+      // XILI/Vinyl4 V4 boards) expose USB00x RAW ports instead of COM ports.
+      const raw = await api.listUsbPrintPorts?.();
+      if (!cancelled && raw?.success && raw.ports) setUsbPrintPorts(raw.ports);
     };
     void loadPorts();
     return () => { cancelled = true; };
@@ -292,7 +301,17 @@ export const HardwareConnectionModal: React.FC<HardwareConnectionModalProps> = (
     setTestResult(null);
 
     try {
-      if (window.titanPlotsync?.hardware && selectedPort) {
+      if (window.titanPlotsync?.hardware && usbRawPort) {
+        // usbprint RAW transport: open the device port and ping it.
+        const connectResult = await window.titanPlotsync.hardware.connect({
+          type: 'usb-print',
+          port: usbRawPort,
+          baudRate,
+        });
+        if (!connectResult.success) throw new Error(connectResult.error ?? 'connect failed');
+        const res = await window.titanPlotsync.hardware.sendData(`${currentBaseProfile.protocol === 'HPGL' ? 'IN;' : '\x1b'}`);
+        setTestResult(res ? 'success' : 'failed');
+      } else if (window.titanPlotsync?.hardware && selectedPort) {
         const connectResult = await window.titanPlotsync.hardware.connect({
           type: 'serial',
           port: selectedPort,
@@ -302,8 +321,8 @@ export const HardwareConnectionModal: React.FC<HardwareConnectionModalProps> = (
         const res = await window.titanPlotsync.hardware.sendData(`${currentBaseProfile.protocol === 'HPGL' ? 'IN;' : '\x1b'}`);
         setTestResult(res ? 'success' : 'failed');
       } else {
-        await new Promise((r) => setTimeout(r, 800));
-        setTestResult('success');
+        // No honest way to fake a handshake — report the real state.
+        setTestResult('failed');
       }
     } catch {
       setTestResult('failed');
@@ -316,7 +335,7 @@ export const HardwareConnectionModal: React.FC<HardwareConnectionModalProps> = (
     const config: HardwarePortConfig = {
       brand: selectedBrand,
       model: selectedModel,
-      port: selectedPort,
+      port: usbRawPort || selectedPort,
       baudRate,
       protocol: currentBaseProfile.protocol,
       flowControl,
@@ -337,7 +356,42 @@ export const HardwareConnectionModal: React.FC<HardwareConnectionModalProps> = (
       pinchRollersMm: [...rollersMm],
     };
     onConnect(config);
-    onClose();
+  };
+
+  // Persist the panel configuration, then run the REAL production cut
+  // pipeline (weld → blade-offset compensation → compile → verify → paced
+  // serial send) — identical to DesignStudio's Plot dispatch.
+  const handleExecuteJob = async (mode: 'DIRECT_CUT' | 'PRINT_AND_CUT', dryRun = false) => {
+    if (!currentBaseProfile.supportsOpticalEye && mode === 'PRINT_AND_CUT') {
+      setDispatchNotice('This model has no optical sensor — Print+Cut requires ARMS.');
+      return;
+    }
+    if (!dryRun) handleSaveAndConnect();
+    setDispatchNotice(dryRun ? 'Building + verifying toolpath (no transmission)…' : 'Preparing verified toolpath…');
+    const shapesForJob = selectionOnly && cutMode === 'wysiwyg'
+      ? useCanvasStore.getState().shapes.filter((s) => useCanvasStore.getState().selectedIds.includes(s.id))
+      : undefined;
+    const result = await dispatchCutJob({
+      shapes: shapesForJob,
+      artboardWidthPx: useCanvasStore.getState().artboardW,
+      artboardHeightPx: useCanvasStore.getState().artboardH,
+      mode,
+      dryRun,
+      onProgress: (message) => setDispatchNotice(message),
+    });
+    const report = result.report;
+    if (result.ok && report) {
+      // Full bench telemetry for the operator.
+      setDispatchNotice(
+        `DRY RUN · ${report.weldedPathCount}/${report.pathCount} paths after weld · ${report.payloadBytes.toLocaleString()} bytes ` +
+        `(${report.chunkCount} chunks) · cut ${report.cutLengthMm.toFixed(0)}mm + travel ${report.travelLengthMm.toFixed(0)}mm · ` +
+        `est ${Math.floor(report.estimatedDurationSec / 60)}m ${Math.round(report.estimatedDurationSec % 60)}s @ ${dispatchSettings.speed ?? 450}mm/s · ` +
+        `weld ${report.weldMs.toFixed(1)}ms / compile ${report.compileMs.toFixed(1)}ms / verify ${report.verifyMs.toFixed(1)}ms`,
+      );
+      window.console.info('[CutDispatch] HPGL preview (first 256 bytes):\n' + report.previewHeader);
+    } else {
+      setDispatchNotice(result.message);
+    }
   };
 
   const handleSelectAutoDetectedDevice = useCallback((device: AutoDetectedDevice) => {
@@ -439,6 +493,10 @@ export const HardwareConnectionModal: React.FC<HardwareConnectionModalProps> = (
         </header>
 
         <CutterSettingsModal isOpen={showSettings} onClose={() => setShowSettings(false)} />
+
+        {dispatchNotice && (
+          <div className="ps-cutter-notice" role="status" style={{ margin: '10px 16px 0' }}>{dispatchNotice}</div>
+        )}
 
         {/* Body */}
         <div className="ps-cutter-panel-body">
@@ -547,6 +605,15 @@ export const HardwareConnectionModal: React.FC<HardwareConnectionModalProps> = (
                       {availablePorts.map((port) => (<option key={port} value={port}>{port}</option>))}
                     </select>
                   </label>
+                  {usbPrintPorts.length > 0 && (
+                    <label className="block">
+                      <span className="ps-cutter-panel-field-label">USB RAW Port (usbprint cutters — pick the unit's physical port)</span>
+                      <select value={usbRawPort} onChange={(e) => setUsbRawPort(e.target.value)}>
+                        <option value="">Not used</option>
+                        {usbPrintPorts.map((port) => (<option key={port} value={port}>{port} (RAW spooler)</option>))}
+                      </select>
+                    </label>
+                  )}
                   {testResult && (
                     <div className={`flex items-center gap-2 p-2 rounded border text-[11px] ${
                       testResult === 'success'
@@ -554,7 +621,7 @@ export const HardwareConnectionModal: React.FC<HardwareConnectionModalProps> = (
                         : 'bg-rose-950/30 border-rose-500/40 text-rose-300'
                     }`}>
                       {testResult === 'success' ? <CheckCircle2 className="w-4 h-4 flex-shrink-0" /> : <AlertCircle className="w-4 h-4 flex-shrink-0" />}
-                      <span>{testResult === 'success' ? 'Connection successful — cutter is ready.' : 'Connection failed. Check USB cable & power.'}</span>
+                      <span>{testResult === 'success' ? 'Handshake OK — cutter responded.' : 'Connection failed: no hardware stream available. Check USB cable & power.'}</span>
                     </div>
                   )}
                 </div>
@@ -899,9 +966,9 @@ export const HardwareConnectionModal: React.FC<HardwareConnectionModalProps> = (
               <span>Save Setup</span>
             </button>
             <button
-              onClick={handleSaveAndConnect}
+              onClick={() => void handleExecuteJob('PRINT_AND_CUT')}
               disabled={!currentBaseProfile.supportsOpticalEye}
-              title={currentBaseProfile.supportsOpticalEye ? 'ARMS optical registration workflow' : 'This model has no optical sensor'}
+              title={currentBaseProfile.supportsOpticalEye ? 'ARMS optical registration workflow — dispatches the verified toolpath' : 'This model has no optical sensor'}
               className="ps-cutter-btn accent"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -915,7 +982,15 @@ export const HardwareConnectionModal: React.FC<HardwareConnectionModalProps> = (
             <button onClick={onClose} className="ps-cutter-btn quiet">
               Cancel
             </button>
-            <button onClick={handleSaveAndConnect} className="ps-cutter-btn cut">
+            <button
+              onClick={() => void handleExecuteJob('DIRECT_CUT', true)}
+              title="Build + verify the full toolpath without touching the serial port"
+              className="ps-cutter-btn"
+            >
+              <Ruler className="w-3.5 h-3.5" />
+              <span>Simulate / Dry Run</span>
+            </button>
+            <button onClick={() => void handleExecuteJob('DIRECT_CUT')} className="ps-cutter-btn cut">
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>CUT</span>
             </button>

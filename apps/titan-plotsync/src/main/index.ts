@@ -136,9 +136,7 @@ function createWindow(): void {
 
 import { registerDocumentHandlers } from '../document';
 import { registerFileSystemHandlers } from '../filesystem';
-import { registerPrintCutHandlers } from '../print-cut';
 import { registerColorHandlers } from '../color';
-import { registerCollaborationHandlers } from '../collaboration';
 import { registerDevicesyncBridge } from './devicesync-bridge';
 
 app.whenReady().then(() => {
@@ -147,9 +145,7 @@ app.whenReady().then(() => {
   // Register missing subsystem IPC channels
   registerDocumentHandlers();
   registerFileSystemHandlers();
-  registerPrintCutHandlers();
   registerColorHandlers();
-  registerCollaborationHandlers();
   registerDevicesyncBridge();
 
   app.on('activate', () => {
@@ -302,6 +298,54 @@ async function resolveImageMagick(): Promise<string | null> {
 
 // ── Engine Bridge Handlers ──────────────────────────────────────────────
 
+/** Load the native titan-engine-bridge N-API module (null when unavailable). */
+async function loadNativeBridge(): Promise<Record<string, (...args: unknown[]) => unknown> | null> {
+  try {
+    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+    return await import(bridgePath) as Record<string, (...args: unknown[]) => unknown>;
+  } catch {
+    return null;
+  }
+}
+
+// Exact Rust boolean operations (union / subtract / intersect / xor).
+ipcMain.handle('engine:booleanOperation', async (_e, subject: Array<{ x: number; y: number }>, clip: Array<{ x: number; y: number }>, operation: string) => {
+  try {
+    const bridge = await loadNativeBridge();
+    const fn = bridge?.boolean_operation as
+      | ((subject: Array<{ x: number; y: number }>, clip: Array<{ x: number; y: number }>, op: string) => Array<Array<{ x: number; y: number }>>)
+      | undefined;
+    if (!fn) return { success: false, error: 'Native boolean engine unavailable' };
+    const polygons = fn(subject, clip, operation);
+    return { success: true, polygons, source: 'native-rust' };
+  } catch (error) {
+    return { success: false, error: (error as Error).message };
+  }
+});
+
+// Exact Rust polygon offsetting with round/bevel/miter joins and
+// self-intersection cleanup — strictly better than the JS vertex-normal
+// approximation used in the renderer fallback.
+ipcMain.handle('engine:offsetPolygon', async (_e, points: Array<{ x: number; y: number }>, distance: number, joinStyle: string, tolerance: number) => {
+  try {
+    const bridge = await loadNativeBridge();
+    const fn = bridge?.offset_polygon as
+      | ((points: Array<{ x: number; y: number }>, distance: number, join: string, tolerance: number) => { single?: Array<{ x: number; y: number }>; multiple?: Array<Array<{ x: number; y: number }>> })
+      | undefined;
+    if (!fn) return { success: false, error: 'Native offset engine unavailable' };
+    const result = fn(points, distance, joinStyle, tolerance);
+    // offset_polygon returns serde_json { Single: [...], Multiple: [[...]] }
+    // or napi object variants depending on the result arity.
+    const asAny = result as unknown as { Single?: Array<{ x: number; y: number }>; Multiple?: Array<Array<{ x: number; y: number }>> };
+    const polygons = asAny.Single
+      ? [asAny.Single]
+      : asAny.Multiple ?? (Array.isArray((result as any)?.[0]?.x) ? result : []) as unknown as Array<Array<{ x: number; y: number }>>;
+    return { success: true, polygons, source: 'native-rust' };
+  } catch (error) {
+    return { success: false, error: (error as Error).message };
+  }
+});
+
 ipcMain.handle('engine:getVersions', async () => {
   try {
     // Try to load the native engine bridge
@@ -354,20 +398,23 @@ ipcMain.handle('engine:nestShapes', async (_e, shapes: any[][], containerWidth: 
         rowHeight = Math.max(rowHeight, height);
       }
       
-      return { 
-        success: true, 
-        result: { 
-          positions, 
-          efficiency: 0.7, 
-          usedArea: positions.length * 10000,
+      return {
+        success: true,
+        // Honest fallback: no native engine, so no real efficiency metrics.
+        // The UI renders an "approximate" badge when these are null.
+        result: {
+          positions,
+          efficiency: null,
+          usedArea: null,
           rollWidth: containerWidth,
           rollLength: currentY + rowHeight,
           shapeCount: shapes.length,
           unplacedIds: [],
           optimizationTimeMs: 0,
-          efficiencyScore: 0.7,
-          nfpQueries: 0
-        } 
+          efficiencyScore: null,
+          nfpQueries: 0,
+          approximate: true,
+        }
       };
     }
   } catch (error) {
@@ -386,22 +433,10 @@ ipcMain.handle('engine:detectContour', async (_e, imageData: ImageData, threshol
       const result = bridge.detect_contour(data, width, height, threshold);
       return { success: true, result };
     } else {
-      // Fallback: simple edge detection
-      const points: Array<{ x: number; y: number }> = [];
-      const { width, height, data } = imageData;
-      
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          const idx = (y * width + x) * 4;
-          const brightness = (data[idx]! * 0.299 + data[idx + 1]! * 0.587 + data[idx + 2]! * 0.114);
-          
-          if (brightness < threshold * 255) {
-            points.push({ x, y });
-          }
-        }
-      }
-      
-      return { success: true, result: points };
+      // Honest fallback: raw dark-pixel dump is NOT a contour. Report failure
+      // so the UI can say the native engine is required instead of pretending
+      // an unordered point cloud is a usable cut line.
+      return { success: false, error: 'Native contour engine unavailable — bitmap tracing requires the Rust engine bridge.' };
     }
   } catch (error) {
     console.error('Contour detection failed:', error);
@@ -418,8 +453,9 @@ ipcMain.handle('engine:optimizeCutPath', async (_e, cutPath: any[], bladeWidth: 
       const result = bridge.optimize_cut_path_simple(cutPath, bladeWidth, overcut);
       return { success: true, result };
     } else {
-      // Fallback: return path as-is
-      return { success: true, result: cutPath };
+      // Honest fallback: no native optimizer — say so instead of returning the
+      // input unchanged labelled as "optimized".
+      return { success: false, error: 'Native cut-path optimizer unavailable — optimization requires the Rust engine bridge.' };
     }
   } catch (error) {
     console.error('Cut path optimization failed:', error);
@@ -438,7 +474,7 @@ ipcMain.handle('plotter:verifyGcode', async (_e, gcode: string) => {
       const result = bridge.verify_gcode_output(gcode);
       return { success: true, result };
     } else {
-      return { success: false, error: 'G-code verification not available' };
+      return { success: false, unavailable: true, error: 'G-code verification not available (native engine bridge stale or missing)' };
     }
   } catch (error) {
     console.error('G-code verification failed:', error);
@@ -455,7 +491,7 @@ ipcMain.handle('plotter:verifyHpgl2', async (_e, hpgl: string) => {
       const result = bridge.verify_hpgl2_output(hpgl);
       return { success: true, result };
     } else {
-      return { success: false, error: 'HP-GL/2 verification not available' };
+      return { success: false, unavailable: true, error: 'HP-GL/2 verification not available (native engine bridge stale or missing)' };
     }
   } catch (error) {
     console.error('HP-GL/2 verification failed:', error);
@@ -472,7 +508,7 @@ ipcMain.handle('plotter:verifyGpgl', async (_e, pgpl: string) => {
       const result = bridge.verify_gpgl_output(pgpl);
       return { success: true, result };
     } else {
-      return { success: false, error: 'GPGL verification not available' };
+      return { success: false, unavailable: true, error: 'GPGL verification not available (native engine bridge stale or missing)' };
     }
   } catch (error) {
     console.error('GPGL verification failed:', error);
@@ -635,6 +671,27 @@ ipcMain.handle('hardware:getStatus', async () => {
   } catch (error) {
     console.error('Failed to get hardware status:', error);
     return { success: false, error: (error as Error).message };
+  }
+});
+
+// Enumerate usbprint virtual RAW ports (USB001…) for cutters bound to the
+// Windows printer class instead of a CDC COM port. Operator picks the right
+// one explicitly — Windows does not record which cutter owns which RAW port.
+ipcMain.handle('hardware:listUsbPrintPorts', async () => {
+  try {
+    const { execFile } = await import('child_process');
+    const { promisify } = await import('util');
+    const execFileAsync = promisify(execFile);
+    const { stdout } = await execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command',
+        "Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'USBPRINT*' } | ForEach-Object { if ($_.InstanceId -match '(USB\\d{3})$') { $Matches[1] } }"],
+      { timeout: 10_000, windowsHide: true },
+    );
+    const ports = [...new Set(stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean))];
+    return { success: true, ports };
+  } catch (error) {
+    return { success: false, error: (error as Error).message, ports: [] };
   }
 });
 

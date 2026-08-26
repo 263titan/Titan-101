@@ -52,7 +52,7 @@ export const EXTENDED_CUTTER_PROFILES: Record<string, ExtendedCutterProfile> = {
   'AM.CO.ZA': {
     profileId: 'am-co-za-vsmart',
     brand: 'AM.CO.ZA',
-    models: ['AM-Generic HPGL', 'AM-Generic DMPL', 'FlatCUT',
+    models: ['AM-Generic HPGL', 'AM-Generic DMPL', 'FlatCUT', 'V4-S1350 Studio',
       'V-Series V-360', 'V-Series V-800', 'V-Series V-850', 'V-Series V-1120', 'V-Series V-1130',
       'V-Series V-1330', 'V-Series V-1360', 'V-Series V-1660', 'V-Series V-1700',
       'V-Smart V3-440', 'V-Smart V3-740', 'V-Smart V3-1080', 'V-Smart V3-1310', 'V-Smart V3-1660',
@@ -67,13 +67,33 @@ export const EXTENDED_CUTTER_PROFILES: Record<string, ExtendedCutterProfile> = {
     originPosition: 'bottom-right',
     supportsOpticalEye: true,
     nativeStepsPerInch: 1016,
-    // V-Smart boards flashed with Teneth Princess drivers enumerate as
-    // "TENETH Princess" (VID_0483/PID_5448, usbprint class) — same machine.
-    usbIds: [{ vendorId: 0x0483, productId: 0x5448, defaultModel: 'V-Smart V3-1660' }],
+    // Bench-verified USB identities on this fleet:
+    //  • VID_0483/PID_5448 — "TENETH Princess" (usbprint, serial USB1300) → V-Smart V3-1660
+    //  • VID_0483/PID_5750 — "XILI STM32 USB DEVICE" (Vinyl4.com V4 board) → V4-S1350 Studio
+    // Deliberately NOT mapping generic CH340 (1A86/7523) or FTDI (0403/6001)
+    // bridges to this brand: those chips sit under USCutter/Secabo/Vevor units
+    // too, so a generic mapping would misdetect every other vendor's cutter.
+    usbIds: [
+      { vendorId: 0x0483, productId: 0x5448, defaultModel: 'V-Smart V3-1660' },
+      { vendorId: 0x0483, productId: 0x5750, defaultModel: 'V4-S1350 Studio' },
+    ],
     defaultBladeOffsetMm: 0.25,
     defaultOvercutMm: 1.0,
     maxBedWidthMm: 1660,
     maxBedLengthMm: 5000,
+    // Per-model cutting widths encoded in the model names (V-360 → 360mm,
+    // V-Smart V3-440 → 440mm, …). Falls back to maxBedWidthMm for generics.
+    modelBedWidths: {
+      'V-Series V-360': 360, 'V-Series V-800': 800, 'V-Series V-850': 850,
+      'V-Series V-1120': 1120, 'V-Series V-1130': 1130, 'V-Series V-1330': 1330,
+      'V-Series V-1360': 1360, 'V-Series V-1660': 1660, 'V-Series V-1700': 1700,
+      'V-Smart V3-440': 440, 'V-Smart V3-740': 740, 'V-Smart V3-1080': 1080,
+      'V-Smart V3-1310': 1310, 'V-Smart V3-1660': 1660,
+      'V4-S1350 Studio': 1350,
+      'V-Smart+ V3-1360': 1360, 'V-Smart+ V3-1660': 1660,
+      'V-Auto V6-900': 900, 'V-Auto V6-1500': 1500, 'V-Auto V6-1800': 1800,
+      'AM-Generic HPGL': 1350, 'AM-Generic DMPL': 1350, 'FlatCUT': 350,
+    },
     armsConfig: {
       markType: 'cross',
       markSizeMm: 10,
@@ -108,7 +128,7 @@ export const EXTENDED_CUTTER_PROFILES: Record<string, ExtendedCutterProfile> = {
     flowControl: 'hardware',
     originPosition: 'bottom-left',
     supportsOpticalEye: true,
-    nativeStepsPerInch: 5080, // GPGL standard: 200 steps/mm (0.005 mm step size)
+    nativeStepsPerInch: 5080, // 200 steps/mm motor res; GP-GL command stream is still a 0.1mm grid (see GPGL_UNITS_PER_MM)
     defaultBladeOffsetMm: 0.20,
     defaultOvercutMm: 0.8,
     maxBedWidthMm: 1300,
@@ -226,7 +246,7 @@ export const EXTENDED_CUTTER_PROFILES: Record<string, ExtendedCutterProfile> = {
     flowControl: 'none',
     originPosition: 'top-right',
     supportsOpticalEye: true,
-    nativeStepsPerInch: 5080, // GPGL standard: 200 steps/mm (0.005 mm step size)
+    nativeStepsPerInch: 5080, // 200 steps/mm motor res; GP-GL command stream is still a 0.1mm grid (see GPGL_UNITS_PER_MM)
     defaultBladeOffsetMm: 0.15,
     defaultOvercutMm: 0.5,
     maxBedWidthMm: 330,

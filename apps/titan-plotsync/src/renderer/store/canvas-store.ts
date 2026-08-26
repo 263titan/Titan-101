@@ -10,7 +10,7 @@ import {
   hitTestAll, hitTestHandle,
   createPathShape, createGroupShape, createTextShape, applyTextTypography,
   moveShapes, resizeShape, rotateShape, updateShapeGeometry, bakeGroupTransform,
-  booleanOp, contourShape, simplifyShape, convexHullShape, smoothPath,
+  booleanOpExact, contourShapeExact, simplifyShape, convexHullShape, smoothPath,
   nextShapeId,
 } from '../engine/canvas-operations.js';
 import { getToolEngine } from '../engine/tool-engine.js';
@@ -92,6 +92,8 @@ interface CanvasState {
 
   // Interaction state
   dragState: DragState | null;
+  /** True while exact native geometry (booleans/offsets) is computing async. */
+  isProcessingGeometry: boolean;
   previewShape: CanvasShape | null;
   penState: PenToolState;
   marqueeRect: { x: number; y: number; w: number; h: number } | null;
@@ -195,7 +197,7 @@ interface CanvasState {
   finishPen: (closed: boolean) => CanvasShape | null;
 
   // Boolean operations
-  booleanOperation: (op: BooleanOpType) => CanvasShape | null;
+  booleanOperation: (op: BooleanOpType) => Promise<CanvasShape[]>;
 
   // Clipboard
   copySelected: () => void;
@@ -207,7 +209,7 @@ interface CanvasState {
   setGridSize: (size: number) => void;
 
   // Contour / Offset
-  applyContour: (distance: number) => CanvasShape[];
+  applyContour: (distance: number) => Promise<CanvasShape[]>;
 
   // Simplify
   simplifySelected: (tolerance: number) => void;
@@ -354,6 +356,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   cursorX: 0,
   cursorY: 0,
   dragState: null,
+  isProcessingGeometry: false,
   previewShape: null,
   penState: createPenToolState(),
   marqueeRect: null,
@@ -977,34 +980,45 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   // â”€â”€ Boolean Operations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-  booleanOperation: (op) => {
+  booleanOperation: async (op) => {
     const s = get();
-    if (s.selectedIds.length < 2) return null;
+    if (s.selectedIds.length < 2) return [];
     const shapeA = s.shapes.find((sh) => sh.id === s.selectedIds[0]);
     const shapeB = s.shapes.find((sh) => sh.id === s.selectedIds[1]);
-    if (!shapeA || !shapeB) return null;
-    const result = booleanOp(shapeA, shapeB, op);
-    if (!result) return null;
-    get().pushUndo();
-    const newShapes = s.shapes.filter((sh) => sh.id !== shapeA.id && sh.id !== shapeB.id);
-    set({
-      shapes: [...newShapes, result],
-      selectedIds: [result.id],
-    });
-    return result;
+    if (!shapeA || !shapeB) return [];
+    set({ isProcessingGeometry: true });
+    try {
+      const { shapes: results } = await booleanOpExact(shapeA, shapeB, op);
+      if (results.length === 0) return [];
+      get().pushUndo();
+      const idSet = new Set([shapeA.id, shapeB.id]);
+      set((prev) => ({
+        shapes: [...prev.shapes.filter((sh) => !idSet.has(sh.id)), ...results],
+        selectedIds: results.map((r) => r.id),
+      }));
+      return results;
+    } finally {
+      set({ isProcessingGeometry: false });
+    }
   },
 
   // â”€â”€ Contour / Offset â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-  applyContour: (distance) => {
+  applyContour: async (distance) => {
     const s = get();
     if (s.selectedIds.length !== 1) return [];
     const shape = s.shapes.find((sh) => sh.id === s.selectedIds[0]);
     if (!shape) return [];
-    const contours = contourShape(shape, distance);
-    get().pushUndo();
-    set((prev) => ({ shapes: [...prev.shapes, ...contours] }));
-    return contours;
+    set({ isProcessingGeometry: true });
+    try {
+      const { shapes: contours } = await contourShapeExact(shape, distance);
+      if (contours.length === 0) return [];
+      get().pushUndo();
+      set((prev) => ({ shapes: [...prev.shapes, ...contours] }));
+      return contours;
+    } finally {
+      set({ isProcessingGeometry: false });
+    }
   },
 
   // â”€â”€ Simplify â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

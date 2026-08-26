@@ -512,3 +512,60 @@ const bridge: EngineBridge = {
 
 export { bridge as engineBridge };
 export type { JsPoint };
+
+// ── Exact Native Geometry (async IPC) ────────────────────────────────────────
+// The Rust titan-engine-bridge runs real Martinez-Rueda-style booleans and
+// clean offsetting. These calls are asynchronous (IPC to the main process),
+// so they never block the renderer — unlike the sync approximations above.
+
+export interface ExactGeometryResult {
+  polygons: JsPoint[][];
+  /** True when computed by the native Rust engine; false = JS approximation. */
+  exact: boolean;
+  source: 'native-rust' | 'js-fallback';
+}
+
+function nativeEngine(): { booleanOperation?: (...args: unknown[]) => Promise<unknown>; offsetPolygon?: (...args: unknown[]) => Promise<unknown> } | null {
+  const engine = (window as unknown as { titanPlotsync?: { engine?: Record<string, (...args: unknown[]) => Promise<unknown>> } }).titanPlotsync?.engine;
+  return engine ?? null;
+}
+
+/**
+ * Exact polygon boolean via the Rust engine. Falls back to the approximate
+ * JS implementation when the native bridge is unavailable, with the result
+ * wrapper reporting which path produced the answer.
+ */
+export async function exactBooleanOperation(subject: JsPoint[], clip: JsPoint[], op: BooleanOp): Promise<ExactGeometryResult> {
+  const engine = nativeEngine();
+  if (engine?.booleanOperation) {
+    try {
+      const res = await engine.booleanOperation(subject, clip, op) as
+        { success: boolean; polygons?: JsPoint[][]; error?: string };
+      if (res.success && res.polygons && res.polygons.length > 0) {
+        return { polygons: res.polygons, exact: true, source: 'native-rust' };
+      }
+      if (!res.success && res.error) console.warn('[EngineBridge] native boolean failed:', res.error);
+    } catch (err) {
+      console.warn('[EngineBridge] native boolean IPC error:', err);
+    }
+  }
+  return { polygons: js_boolean_operation(subject, clip, op), exact: false, source: 'js-fallback' };
+}
+
+/** Exact polygon offset (round/bevel/miter joins with self-intersection cleanup). */
+export async function exactOffsetPolygon(points: JsPoint[], distance: number, join: JoinStyle = 'round', tolerance = 0.1): Promise<ExactGeometryResult> {
+  const engine = nativeEngine();
+  if (engine?.offsetPolygon) {
+    try {
+      const res = await engine.offsetPolygon(points, distance, join, tolerance) as
+        { success: boolean; polygons?: JsPoint[][]; error?: string };
+      if (res.success && res.polygons && res.polygons.length > 0) {
+        return { polygons: res.polygons, exact: true, source: 'native-rust' };
+      }
+      if (!res.success && res.error) console.warn('[EngineBridge] native offset failed:', res.error);
+    } catch (err) {
+      console.warn('[EngineBridge] native offset IPC error:', err);
+    }
+  }
+  return { polygons: js_offset_polygon(points, distance, join, tolerance), exact: false, source: 'js-fallback' };
+}

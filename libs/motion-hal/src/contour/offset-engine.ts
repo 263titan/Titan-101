@@ -98,8 +98,12 @@ export function offsetPolylineMm(points: OffsetPoint[], options: OffsetOptions):
   }
 
   // Winding decides which perpendicular direction is "outward" here.
+  // perpendicular() yields the LEFT normal, which faces INWARD on CCW rings
+  // (positive signed area) and OUTWARD on CW rings. Open lines have no
+  // winding — preserve the historical left-side convention.
   const area = closed ? signedAreaMm(points) : 0;
-  const sign = distanceMm >= 0 ? (area >= 0 ? 1 : -1) : area >= 0 ? -1 : 1;
+  const outwardSide = !closed ? 1 : area > 0 ? -1 : 1;
+  const sign = (distanceMm >= 0 ? 1 : -1) * outwardSide;
   const dist = Math.abs(distanceMm);
 
   const out: OffsetPoint[] = [];

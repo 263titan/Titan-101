@@ -1,6 +1,6 @@
 import type { CanvasShape, Point2D, Subpath } from './canvas-operations.js';
 import { engineBridge } from './engine-bridge.js';
-import { computeBladeOffsetPath, unionRings, ringsToPolygons } from '@titan/motion-hal';
+import { computeBladeOffsetPath, unionRings, ringsToPolygons, GPGL_UNITS_PER_MM, RML1_UNITS_PER_MM, DMPL_UNITS_PER_MM } from '@titan/motion-hal';
 import type { CompensatedSegment, SpoolerContour } from '@titan/motion-hal';
 
 const PX_PER_MM = 96 / 25.4;
@@ -126,7 +126,16 @@ export function collectCutPaths(shapes: CanvasShape[], output: CutPath[] = [], o
     else if (shape.type === 'ellipse') points = ellipsePoints(shape);
     else if (shape.type === 'line') points = linePoints(shape);
     else if (shape.type === 'path') points = pathPoints(shape);
-    if (points.length >= 2) output.push({ points, closed: shape.type !== 'line' && shape.closed !== false });
+    // Rects and ellipses are geometrically closed even though their stored
+    // flag says otherwise (the editor uses closed:false to skip handle
+    // rendering) — an unclosed rect would cut only three sides.
+    const geometricallyClosed = shape.type === 'rect' || shape.type === 'ellipse';
+    if (points.length >= 2) {
+      output.push({
+        points,
+        closed: geometricallyClosed || (shape.type !== 'line' && shape.closed !== false),
+      });
+    }
   }
   return output;
 }
@@ -159,19 +168,6 @@ function compileGcodePaths(paths: CutPath[], speedMmPerSecond: number, force?: n
   }
   if (force !== undefined) lines.push('M5 ; blade off');
   lines.push('M30 ; program end');
-  return lines.join('\n');
-}
-
-/** GP-GL/Gerber-style output supported by the existing verifier and driver. */
-function compileGpglPaths(paths: CutPath[]): string {
-  const lines = ['G90*', 'G01*'];
-  for (const path of paths) {
-    const first = path.points[0]!;
-    lines.push(`X${hpgl(first.x)}Y${hpgl(first.y)}D02*`);
-    for (const point of path.points.slice(1)) lines.push(`X${hpgl(point.x)}Y${hpgl(point.y)}D01*`);
-    if (path.closed) lines.push(`X${hpgl(first.x)}Y${hpgl(first.y)}D01*`);
-  }
-  lines.push('M02*');
   return lines.join('\n');
 }
 
@@ -257,4 +253,64 @@ export function buildSpoolContours(
   });
 }
 
-export { compileHpgl2Paths, compileGcodePaths, compileGpglPaths };
+/** Roland RML-1 (CAMM-1): 0.025 mm grid, PA absolute framing, H; home. */
+export function compileRml1Paths(paths: CutPath[], speedMmPerSecond = 300, force?: number): string {
+  const u = (p: Point2D): string => `${Math.round(mm(p.x) * RML1_UNITS_PER_MM)},${Math.round(mm(p.y) * RML1_UNITS_PER_MM)}`;
+  const lines: string[] = ['IN;', 'PA;', '!ST1;', `VS${Math.max(1, Math.round(speedMmPerSecond / 10))};`];
+  if (force !== undefined) lines.push(`!PC${Math.max(0, Math.round(force))};`);
+  for (const path of paths) {
+    const first = path.points[0]!;
+    lines.push(`PU${u(first)};`);
+    for (const point of path.points.slice(1)) lines.push(`PD${u(point)};`);
+    if (path.closed) lines.push(`PD${u(first)};`);
+  }
+  lines.push('PU;', 'H;');
+  return lines.join('\n');
+}
+
+/** Houston Instruments DM/PL (Summa legacy / Creation PCut): ;V;P1; U/D moves. */
+export function compileDmplPaths(paths: CutPath[], speedMmPerSecond = 300): string {
+  const u = (p: Point2D): string => `${Math.round(mm(p.x) * DMPL_UNITS_PER_MM)},${Math.round(mm(p.y) * DMPL_UNITS_PER_MM)}`;
+  const lines: string[] = [';:IN;H;', `;V${Math.max(1, Math.round(speedMmPerSecond / 10))};`, ';P1;'];
+  for (const path of paths) {
+    const first = path.points[0]!;
+    lines.push(`U${u(first)};`);
+    for (const point of path.points.slice(1)) lines.push(`D${u(point)};`);
+    if (path.closed) lines.push(`D${u(first)};`);
+  }
+  lines.push('U0,0;', ';E;');
+  return lines.join('\n');
+}
+
+/**
+ * Native Graphtec GP-GL: ESC-initiated, 0.1 mm grid, M/D moves, H; home.
+ * Replaces the previous Gerber-style X/Y D01 output which no Graphtec unit accepts.
+ */
+export function compileGpglPaths(paths: CutPath[]): string {
+  const U = (p: Point2D): string => `${Math.round(mm(p.x) * GPGL_UNITS_PER_MM)},${Math.round(mm(p.y) * GPGL_UNITS_PER_MM)}`;
+  const lines: string[] = ['\x1b\x03', ';J0;'];
+  for (const path of paths) {
+    const first = path.points[0]!;
+    lines.push(`M${U(first)};`);
+    for (const point of path.points.slice(1)) lines.push(`D${U(point)};`);
+    if (path.closed) lines.push(`D${U(first)};`);
+  }
+  lines.push('H;');
+  return lines.join('\n');
+}
+
+/**
+ * Brother ScanNCut requires FCM vector files delivered via USB mass-storage
+ * or WLAN transfer — raw serial streaming is physically impossible on this
+ * hardware, so any serial dispatch attempt is refused with guidance.
+ */
+export function compileFcmJob(): { ok: false; error: string } {
+  return {
+    ok: false,
+    error:
+      'Brother ScanNCut (FCM) cannot accept streamed cut data over serial. ' +
+      'Export the design as an FCM file and transfer it via USB drive or ScanNCutCanvas (WLAN).',
+  };
+}
+
+export { compileHpgl2Paths, compileGcodePaths };

@@ -37,8 +37,13 @@ contextBridge.exposeInMainWorld('titanPlotsync', {
       ipcRenderer.invoke('engine:nestShapes', shapes, containerWidth, containerHeight, options),
     detectContour: (imageData: ImageData, threshold: number) => 
       ipcRenderer.invoke('engine:detectContour', imageData, threshold),
-    optimizeCutPath: (path: any[], bladeWidth: number, overcut: number) => 
+    optimizeCutPath: (path: any[], bladeWidth: number, overcut: number) =>
       ipcRenderer.invoke('engine:optimizeCutPath', path, bladeWidth, overcut),
+    // Exact Rust geometry (async IPC — never blocks the renderer).
+    booleanOperation: (subject: Array<{ x: number; y: number }>, clip: Array<{ x: number; y: number }>, operation: 'union' | 'subtract' | 'intersect' | 'xor') =>
+      ipcRenderer.invoke('engine:booleanOperation', subject, clip, operation),
+    offsetPolygon: (points: Array<{ x: number; y: number }>, distance: number, joinStyle: 'miter' | 'round' | 'bevel', tolerance: number) =>
+      ipcRenderer.invoke('engine:offsetPolygon', points, distance, joinStyle, tolerance),
   },
   plotter: {
     verifyGcode: (gcode: string) => ipcRenderer.invoke('plotter:verifyGcode', gcode),
@@ -79,6 +84,7 @@ contextBridge.exposeInMainWorld('titanPlotsync', {
     disconnect: () => ipcRenderer.invoke('hardware:disconnect'),
     getStatus: () => ipcRenderer.invoke('hardware:getStatus'),
     listPorts: () => ipcRenderer.invoke('hardware:listPorts'),
+    listUsbPrintPorts: () => ipcRenderer.invoke('hardware:listUsbPrintPorts'),
     queueJob: (job: { id: string; data: string | Buffer; format: string; priority: number; retries: number; timestamp: number }) => 
       ipcRenderer.invoke('hardware:queueJob', job),
     cancelJob: (jobId: string) => ipcRenderer.invoke('hardware:cancelJob', jobId),

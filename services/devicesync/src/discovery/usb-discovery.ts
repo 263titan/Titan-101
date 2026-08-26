@@ -46,10 +46,13 @@ function runPowerShell(script: string): Promise<string> {
   });
 }
 
-/** Map USB serial interfaces to their COM port paths via Win32_PnPEntity. */
+/** Map USB serial interfaces AND usbprint virtual ports to their device paths.
+ *  Cutters bound to the Windows usbprint class (AM.CO.ZA V-Smart / XILI boards)
+ *  expose "USBPRINT\...\USB00x" entries instead of COM ports — those port names
+ *  are what a RAW spooler write needs. */
 async function resolveComPorts(): Promise<Map<string, string>> {
   const script =
-    "Get-CimInstance -ClassName Win32_PnPEntity -Filter \"PNPClass='Ports'\" | " +
+    "Get-CimInstance -ClassName Win32_PnPEntity -Filter \"PNPClass='Ports' OR PNPClass='Printer'\" | " +
     'Select-Object -Property DeviceID, Name | ConvertTo-Json -Compress';
   const trimmed = (await runPowerShell(script)).trim();
   if (!trimmed) return new Map();
@@ -58,10 +61,19 @@ async function resolveComPorts(): Promise<Map<string, string>> {
 
   const map = new Map<string, { comPort: string; serial?: string }>();
   for (const row of list) {
-    if (!row.DeviceID || !row.Name) continue;
+    if (!row.DeviceID) continue;
     const ids = parseUsbInstanceId(row.DeviceID);
-    const comMatch = row.Name.match(/\((COM\d+)\)\s*$/i);
-    if (!ids || !comMatch) continue;
+    if (!ids) continue;
+    // usbprint devices: the trailing segment of the DeviceID IS the port name.
+    if (/^USBPRINT\\/i.test(row.DeviceID)) {
+      const portMatch = row.DeviceID.match(/(USB\d{3})$/i);
+      if (!portMatch) continue;
+      const key = `${ids.vendorId.toString(16).padStart(4, '0')}:${ids.productId.toString(16).padStart(4, '0')}`;
+      map.set(key, { comPort: portMatch[1]!.toUpperCase(), serial: ids.serial });
+      continue;
+    }
+    const comMatch = row.Name?.match(/\((COM\d+)\)\s*$/i);
+    if (!comMatch) continue;
     const key = `${ids.vendorId.toString(16).padStart(4, '0')}:${ids.productId.toString(16).padStart(4, '0')}`;
     map.set(key, { comPort: comMatch[1]!.toUpperCase(), serial: ids.serial });
   }

@@ -73,6 +73,8 @@ export {
   artworkMmToMachine,
   HPGL_UNITS_PER_MM,
   GPGL_UNITS_PER_MM,
+  RML1_UNITS_PER_MM,
+  DMPL_UNITS_PER_MM,
 } from './spooler/spooler.js';
 export type {
   SpoolerFormat,

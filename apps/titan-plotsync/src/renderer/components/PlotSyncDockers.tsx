@@ -2,7 +2,6 @@ import React from 'react';
 import { DockerPanel, PropertiesInspector, type DockerTab } from '@titan/ui';
 import { useCanvasStore } from '../store/canvas-store.js';
 import { CutterSetupDocker } from './CutterSetupDocker.js';
-import { HardwareQueueDocker } from './HardwareQueueDocker.js';
 import { AILayoutPanel } from './AILayoutPanel.js';
 
 export function usePlotSyncDockerTabs(): DockerTab[] {
@@ -63,11 +62,6 @@ export function usePlotSyncDockerTabs(): DockerTab[] {
       id: 'ai-layout',
       label: 'AI Layout',
       content: <AILayoutPanel />,
-    },
-    {
-      id: 'hardware-queue',
-      label: 'Queue',
-      content: <HardwareQueueDocker />,
     },
   ];
 }

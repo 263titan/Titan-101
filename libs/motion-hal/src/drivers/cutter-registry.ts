@@ -311,18 +311,26 @@ export function findProfileByModel(model: string): CutterDriverProfile | undefin
   );
 }
 
-/** Map a native driver protocol onto the dispatch engines PlotSync ships today. */
-export function toDispatchProtocol(protocol: CutterCommandLanguage): 'hpgl2' | 'gpgl' | 'gcode' {
+/** Map a native driver protocol onto the spooler's dedicated emitters. Every
+ *  language now has a genuine emitter — no lossy HP-GL fallback remains.
+ *  FCM (Brother ScanNCut) has no serial transport at all and must be
+ *  rejected by the dispatcher with export guidance. */
+export function toDispatchProtocol(
+  protocol: CutterCommandLanguage,
+): 'hpgl2' | 'rml1' | 'dmpl' | 'gpgl' | 'gcode' | 'fcm' {
   switch (protocol) {
+    case 'RML1':
+      return 'rml1';
+    case 'DMPL':
+      return 'dmpl';
     case 'GPGL':
       return 'gpgl';
     case 'GCODE':
       return 'gcode';
+    case 'FCM':
+      return 'fcm';
     case 'HPGL':
     case 'HPGL2':
-    case 'DMPL':
-    case 'RML1':
-    case 'FCM':
     case 'RAW':
     default:
       return 'hpgl2';
