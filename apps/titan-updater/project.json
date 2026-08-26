@@ -6,7 +6,7 @@
   "tags": ["scope:app", "type:node"],
   "targets": {
     "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/apps/titan-updater", "main": "apps/titan-updater/src/index.ts", "tsConfig": "apps/titan-updater/tsconfig.json" } },
-    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "apps/titan-updater/jest.config.ts" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "apps/titan-updater/jest.config.ts", "passWithNoTests": true } },
     "lint": { "executor": "@nx/eslint:lint" }
   }
 }

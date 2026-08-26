@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { useCanvasStore } from '../store/canvas-store.js';
-import type { BooleanOp } from '../engine/path-ops-engine.js';
+
 
 export function PathOperationsBar() {
   const selectedIds = useCanvasStore((s) => s.selectedIds);

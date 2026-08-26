@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { useState } from 'react';
+
 import { useHubStore, type HubTab } from '../../store/useHubStore.js';
 import type { Workspace } from '../../App.js';
 

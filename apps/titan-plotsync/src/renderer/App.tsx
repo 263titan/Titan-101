@@ -44,6 +44,7 @@ declare global {
         sendGcode(data: string): Promise<{ success: boolean; bytesSent?: number; unavailable?: boolean; error?: string }>;
         queueJob(job: { id: string; data: string; format: 'hpgl2' | 'gcode' | 'gpgl' | 'raster'; priority: number }): Promise<boolean>;
         cancelJob(jobId: string): Promise<{ success: boolean; cancelled?: boolean; unavailable?: boolean; error?: string }>;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         getQueueStatus(): Promise<{ success: boolean; status?: { queueLength: number; currentJob: any }; unavailable?: boolean; error?: string }>;
         sendData(data: string): Promise<{ success: boolean; bytesSent?: number; unavailable?: boolean; error?: string }>;
       };
@@ -58,11 +59,14 @@ declare global {
       fs: {
         readFile(path: string): Promise<string>;
         writeFile(path: string, content: string): Promise<boolean>;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         openDialog(options: any): Promise<string[] | null>;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         saveDialog(options: any): Promise<string | null>;
       };
       benchmark: {
         run(operation: string, iterations: number): Promise<{ success: boolean; timeMs?: number; unavailable?: boolean; error?: string }>;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         getResults(): Promise<{ success: boolean; results?: any }>;
         clear(): Promise<{ success: boolean }>;
       };

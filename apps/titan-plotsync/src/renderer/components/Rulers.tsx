@@ -86,7 +86,7 @@ export function HorizontalRuler() {
     ctx.font = `9px "Inter", system-ui, sans-serif`;
     ctx.textAlign = 'center';
 
-    const minorPx = minor * pxPerUnit;
+    const _minorPx = minor * pxPerUnit;
     const firstVal = Math.floor(startUnit / minor) * minor;
 
     for (let val = firstVal; val <= endUnit + minor; val += minor) {

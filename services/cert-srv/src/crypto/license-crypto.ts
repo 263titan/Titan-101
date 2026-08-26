@@ -10,7 +10,7 @@ import {
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { createLogger, generateId, now, daysFromNow } from '@titan/common';
+import { createLogger, generateId, daysFromNow } from '@titan/common';
 import type { LicenseType } from '@titan/common';
 
 const log = createLogger('cert-authority:crypto');

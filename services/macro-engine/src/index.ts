@@ -4,6 +4,7 @@ const log = createLogger('macro-engine');
 
 export interface MacroAction {
   type: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   payload: any;
   timestamp: number;
 }
@@ -23,6 +24,7 @@ export class MacroRecorder {
     log.info(`Started recording macro: ${macroName}`);
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   recordAction(type: string, payload: any) {
     if (!this.isRecording) return;
     this.actions.push({ type, payload, timestamp: Date.now() });

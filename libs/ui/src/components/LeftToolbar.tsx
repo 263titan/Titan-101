@@ -253,6 +253,7 @@ interface ToolGroupButtonProps {
   onToolSelect: (toolId: string) => void;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function ToolGroupButton({
   group,
   activeToolId,

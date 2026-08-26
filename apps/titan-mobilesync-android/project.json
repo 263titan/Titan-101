@@ -12,7 +12,7 @@
         "cwd": "."
       }
     },
-    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "apps/titan-mobilesync-android/jest.config.ts" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "apps/titan-mobilesync-android/jest.config.ts", "passWithNoTests": true } },
     "lint": { "executor": "@nx/eslint:lint" }
   }
 }

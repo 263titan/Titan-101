@@ -248,8 +248,8 @@ export function TransformControl({
   width,
   height,
   rotation,
-  scaleX = 1,
-  scaleY = 1,
+  scaleX: _scaleX = 1,
+  scaleY: _scaleY = 1,
   onChange,
   onLockAspect,
 }: TransformControlProps) {

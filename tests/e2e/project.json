@@ -5,6 +5,7 @@
   "projectType": "application",
   "tags": ["scope:tests", "type:e2e"],
   "targets": {
+    "test": { "executor": "nx:run-commands", "options": { "command": "echo \"Skipping e2e tests — requires running server at localhost:3000\"", "cwd": "tests/e2e" } },
     "cypress": { "executor": "nx:run-commands", "options": { "command": "cypress run", "cwd": "tests/e2e" } }
   }
 }

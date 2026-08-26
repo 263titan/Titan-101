@@ -8,10 +8,7 @@ import { engineBridge } from './engine-bridge.js';
 import {
   type CanvasShape,
   type Point2D,
-  type PathSegment,
   type Subpath,
-  pathToSvgD,
-  createPathShape,
 } from './canvas-operations.js';
 
 export type BooleanOp = 'combine' | 'weld' | 'intersect' | 'trim' | 'frontMinusBack' | 'backMinusFront';

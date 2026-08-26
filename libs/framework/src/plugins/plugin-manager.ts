@@ -4,7 +4,6 @@
 // e-commerce storefront integrations.
 // ─────────────────────────────────────────────────────────────────────────────
 import { EventEmitter } from 'events';
-import { randomUUID } from 'crypto';
 import { createLogger } from '@titan/common';
 import type { TitanDocument } from '../document/titan-document.js';
 import type { GfxPath, GfxImage } from '../graphics/gfx-engine.js';
@@ -163,7 +162,7 @@ export class PluginManager extends EventEmitter {
   }
 
   // ── Hook execution ────────────────────────────────────────────────────────
-  async executeHook(hookName: string, context: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+  async executeHook(hookName: string, _context: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
     const results: Record<string, unknown> = {};
 
     for (const [id, instance] of this.plugins) {

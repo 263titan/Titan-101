@@ -1,5 +1,4 @@
-import { HardwareBufferManager, TcpIOController } from './io-engine';
-import * as net from 'net';
+import { HardwareBufferManager } from './io-engine';
 
 jest.mock('net');
 

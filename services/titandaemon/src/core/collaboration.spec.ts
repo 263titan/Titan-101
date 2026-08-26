@@ -71,6 +71,7 @@ describe('LWWShapeSet', () => {
 describe('CollaborationSession', () => {
   it('should notify subscribers on local update', () => {
     const session = new CollaborationSession('peer-A');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const updates: any[] = [];
     session.onUpdate(shapes => updates.push(shapes));
     session.localUpdate({ id: 'shape-1', x: 5, y: 5, width: 100, height: 100, rotation: 0, fill: '#000' });

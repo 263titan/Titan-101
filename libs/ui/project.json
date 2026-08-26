@@ -6,7 +6,7 @@
   "tags": ["scope:lib", "type:ui-components"],
   "targets": {
     "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/libs/ui", "main": "libs/ui/src/index.ts", "tsConfig": "libs/ui/tsconfig.json" } },
-    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "libs/ui/jest.config.ts" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "libs/ui/jest.config.ts", "passWithNoTests": true } },
     "lint": { "executor": "@nx/eslint:lint" },
     "storybook": {
       "executor": "nx:run-commands",

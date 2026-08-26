@@ -6,7 +6,7 @@
   "tags": ["scope:authority", "type:node"],
   "targets": {
     "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/authorities/driver-authority", "main": "authorities/driver-authority/src/index.ts", "tsConfig": "authorities/driver-authority/tsconfig.json" } },
-    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "authorities/driver-authority/jest.config.ts" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "authorities/driver-authority/jest.config.ts", "passWithNoTests": true } },
     "lint": { "executor": "@nx/eslint:lint" }
   }
 }

@@ -8,12 +8,12 @@ import Database from 'better-sqlite3';
 import path from 'path';
 import os from 'os';
 import fs from 'fs';
-import { createLogger, generateId, now, isExpired, SERVICE_PORTS } from '@titan/common';
+import { createLogger, generateId, now, SERVICE_PORTS } from '@titan/common';
 import { CertAuthorityCrypto } from '../crypto/license-crypto.js';
 import type { IssueLicenseParams, VerifiedLicense } from '../crypto/license-crypto.js';
 import type { LicenseType } from '@titan/common';
 import { AuditLedger } from '../security/audit-ledger.js';
-import { generateMachineFingerprint, verifyMachineFingerprint } from '../security/machine-fingerprint.js';
+
 
 const log  = createLogger('cert-authority:server');
 const PORT = SERVICE_PORTS.CERT_AUTHORITY;

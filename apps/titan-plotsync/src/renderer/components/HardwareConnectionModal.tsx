@@ -5,7 +5,7 @@
 // plotter-bed visualizer with pinch-roller placement.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   CUTTER_DRIVER_REGISTRY,
   getExtendedProfileByModel,
@@ -14,12 +14,12 @@ import {
 } from '@titan/motion-hal';
 import {
   Cpu, RefreshCw, CheckCircle2, AlertCircle, X, ShieldCheck, Wifi, Usb, Radio,
-  SlidersHorizontal, Scissors, Move3d, Ruler, Lock, Download, Printer, Plus, Minus, Maximize,
+  SlidersHorizontal, Scissors, Move3d, Ruler, Lock, Download, Printer, Plus, Minus,
 } from 'lucide-react';
 import { CutterSettingsModal } from './CutterSettingsModal.js';
 import { useCanvasStore } from '../store/canvas-store.js';
 import { dispatchCutJob, readCutterDispatchSettings } from '../engine/cut-dispatch.js';
-import type { CanvasShape } from '../engine/canvas-operations.js';
+
 import { PlotterBedJobPreview, buildWorkspacePaths, boundsOfShapes } from './PlotterBedJobPreview.js';
 
 interface HardwareConnectionModalProps {

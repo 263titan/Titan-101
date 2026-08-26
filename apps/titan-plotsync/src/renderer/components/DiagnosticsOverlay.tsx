@@ -3,6 +3,7 @@ import { Activity, X } from 'lucide-react';
 
 export const DiagnosticsOverlay: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [stats, setStats] = useState<{ bufferMemoryMB?: number; leaksDetected?: boolean }>({});
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [benchResults, setBenchResults] = useState<any>(null);
   const [isRunningBench, setIsRunningBench] = useState(false);
 

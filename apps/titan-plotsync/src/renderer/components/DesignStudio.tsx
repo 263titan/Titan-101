@@ -20,7 +20,7 @@ import { TextToolBar } from './TextToolBar.js';
 import { useCanvasStore } from '../store/canvas-store.js';
 import { createArtworkShapes, type ImportedArtwork } from '../engine/artwork-import.js';
 import { getToolEngine } from '../engine/tool-engine.js';
-import { dispatchCutJob, readCutterDispatchSettings, readConfirmBeforeCut, readRegMarkCutOptions } from '../engine/cut-dispatch.js';
+import { dispatchCutJob, readCutterDispatchSettings } from '../engine/cut-dispatch.js';
 
 const PX_PER_MM = 96 / 25.4;
 
@@ -53,7 +53,7 @@ export function DesignStudio({ actionRequest, version }: DesignStudioProps) {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const shapes = useCanvasStore((s) => s.shapes);
+  const _shapes = useCanvasStore((s) => s.shapes);
   const addShapes = useCanvasStore((s) => s.addShapes);
   const selectShapes = useCanvasStore((s) => s.selectShapes);
   const pushUndo = useCanvasStore((s) => s.pushUndo);

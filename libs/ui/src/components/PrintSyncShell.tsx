@@ -7,9 +7,6 @@ import { RightDocker, DockerTab, ColorDocker, PropertiesInspector } from './Righ
 import {
   BottomPanel,
   SpoolerQueue,
-  DeviceLog,
-  HardwareDiagnostics,
-  EngineTelemetry,
 } from './BottomPanel.js';
 import { DefaultStatusBar } from './StatusBar.js';
 
@@ -41,7 +38,7 @@ export function PrintSyncShell({
   workspace,
   children,
   className = '',
-  onWorkspaceChange,
+  onWorkspaceChange: _onWorkspaceChange,
   onMenuAction,
   onToolSelect,
 }: PrintSyncShellProps) {

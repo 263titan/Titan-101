@@ -16,7 +16,7 @@ export function App() {
   const activeModule = useHubStore((s) => s.activeModule);
   const setActiveMode = useWorkspaceStore((s) => s.setActiveMode);
   const returnToDashboard = useHubStore((s) => s.returnToDashboard);
-  const activeModuleConfig = WORKSPACES.find((w) => w.id === activeModule);
+  const _activeModuleConfig = WORKSPACES.find((w) => w.id === activeModule);
 
   useEffect(() => {
     window.titanPrintsync?.app
@@ -43,11 +43,12 @@ export function App() {
     returnToDashboard();
   }, [returnToDashboard]);
 
-  const showDashboard = activeModule === null;
+  const _showDashboard = activeModule === null;
 
   if (activeModule) {
     return (
       <PrintSyncShell
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         workspace={activeModule as any}
         onToolSelect={(toolId) => console.log('Tool selected:', toolId)}
       >

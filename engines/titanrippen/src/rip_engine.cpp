@@ -1025,7 +1025,7 @@ RasterImage RipEngine::renderPageToBuffer(int pageIndex, int width, int height, 
 
 std::vector<uint8_t> RipEngine::applyHalftone(const std::vector<uint8_t>& raster,
                                                 int width, int height, int channels,
-                                                int linesPerInch) {
+                                                int /*linesPerInch*/) {
     return Halftone::threshold(raster, width, height, channels, 128.0f);
 }
 
@@ -1077,8 +1077,8 @@ RasterImage RipEngine::compositeOver(const RasterImage& fg, const RasterImage& b
 }
 
 RasterImage RipEngine::applyIccTransform(const RasterImage& src,
-                                           const float* srcProfile, int srcProfileSize,
-                                           const float* dstProfile, int dstProfileSize) {
+                                           const float* /*srcProfile*/, int /*srcProfileSize*/,
+                                           const float* /*dstProfile*/, int /*dstProfileSize*/) {
     // Simplified: just copy (full ICC LUT transform requires multi-dimensional interpolation)
     return src;
 }

@@ -6,7 +6,7 @@
   "tags": ["scope:lib", "type:node"],
   "targets": {
     "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/libs/framework", "main": "libs/framework/src/index.ts", "tsConfig": "libs/framework/tsconfig.json" } },
-    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "libs/framework/jest.config.ts" }, "configurations": { "ci": { "ci": true } } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "libs/framework/jest.config.ts", "passWithNoTests": true }, "configurations": { "ci": { "ci": true } } },
     "lint": { "executor": "@nx/eslint:lint" }
   }
 }

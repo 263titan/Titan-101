@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain } from 'electron';
+import { ipcMain } from 'electron';
 import { createLogger, SERVICE_PORTS } from '@titan/common';
 import {
   DeviceSyncClient,

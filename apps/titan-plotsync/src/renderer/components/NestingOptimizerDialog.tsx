@@ -141,6 +141,7 @@ export const NestingOptimizerDialog: React.FC<Props> = ({ visible, onClose }) =>
         spacing,
       });
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       setResult({
         placements: result.positions.map((p: any) => ({
           id: p.id,
@@ -471,7 +472,7 @@ function fallbackNest(
     if (h > maxH) maxH = h;
   }
 
-  const totalArea = shapes.reduce((sum, s) => {
+  const _totalArea = shapes.reduce((sum, s) => {
     const c = contourXY(s.contour);
     const w = Math.max(...c.xs) - Math.min(...c.xs);
     const h = Math.max(...c.ys) - Math.min(...c.ys);
@@ -479,7 +480,7 @@ function fallbackNest(
   }, 0);
 
   const rollLen = curY + maxH;
-  const rollArea = rollWidth * rollLen;
+  const _rollArea = rollWidth * rollLen;
 
   return {
     placements,

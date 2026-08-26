@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { engineBridge } from '../engine/engine-bridge.js';
 import { useCanvasStore } from '../store/canvas-store.js';
 import { Sliders } from 'lucide-react';

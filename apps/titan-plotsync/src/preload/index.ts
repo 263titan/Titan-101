@@ -33,10 +33,12 @@ contextBridge.exposeInMainWorld('titanPlotsync', {
   engine: {
     // Expose the native engine bridge for real Rust engine operations
     getEngineVersions: () => ipcRenderer.invoke('engine:getVersions'),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     nestShapes: (shapes: any[][], containerWidth: number, containerHeight: number, options?: { iterations?: number; angleStep?: number; spacing?: number }) =>
       ipcRenderer.invoke('engine:nestShapes', shapes, containerWidth, containerHeight, options),
     detectContour: (imageData: ImageData, threshold: number) => 
       ipcRenderer.invoke('engine:detectContour', imageData, threshold),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     optimizeCutPath: (path: any[], bladeWidth: number, overcut: number) =>
       ipcRenderer.invoke('engine:optimizeCutPath', path, bladeWidth, overcut),
     // Exact Rust geometry (async IPC — never blocks the renderer).

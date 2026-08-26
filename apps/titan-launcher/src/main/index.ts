@@ -11,7 +11,7 @@ import os from 'os';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { spawn, type ChildProcess } from 'child_process';
-import { createHmac, randomBytes, createCipheriv, createDecipheriv } from 'crypto';
+import { createHmac, randomBytes, createCipheriv } from 'crypto';
 import { createLogger, TITAN_VERSION } from '@titan/common';
 import { AuthClient } from '@titan/networking';
 import type { AuthConfig } from '@titan/networking';

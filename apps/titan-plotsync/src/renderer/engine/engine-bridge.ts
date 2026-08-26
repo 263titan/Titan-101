@@ -18,10 +18,12 @@ let nativeAvailable = false;
 let engineVersions: Record<string, string> = {};
 
 // Check if the preload API is available
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 if (typeof window !== 'undefined' && (window as any).titanPlotsync?.engine) {
   nativeAvailable = true;
   
   // Get engine versions asynchronously
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (window as any).titanPlotsync.engine.getEngineVersions().then((result: { success: boolean; versions: Record<string, string> }) => {
     if (result.success) {
       engineVersions = result.versions;
@@ -314,6 +316,7 @@ export interface EngineBridge {
   isNative(): boolean;
   engineVersions(): Record<string, string>;
   nestShapes(shapes: JsPoint[][], containerWidth: number, containerHeight: number, options?: { iterations?: number; angleStep?: number; spacing?: number }): Promise<{
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     positions: Array<{ x: number; y: number; rotation: number; id: number; vertices: any[] }>;
     efficiency: number;
     usedArea: number;
@@ -378,6 +381,7 @@ const bridge: EngineBridge = {
 
   // ── Real nesting functionality using Rust engine ─────────────────────────
   async nestShapes(shapes: JsPoint[][], containerWidth: number, containerHeight: number, options?: { iterations?: number; angleStep?: number; spacing?: number }): Promise<{
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     positions: Array<{ x: number; y: number; rotation: number; id: number; vertices: any[] }>;
     efficiency: number;
     usedArea: number;
@@ -389,8 +393,10 @@ const bridge: EngineBridge = {
     efficiencyScore: number;
     nfpQueries: number;
   }> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     if (nativeAvailable && (window as any).titanPlotsync?.engine?.nestShapes) {
       try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const result = await (window as any).titanPlotsync.engine.nestShapes(shapes, containerWidth, containerHeight, options);
         if (result.success) {
           return result.result;
@@ -401,6 +407,7 @@ const bridge: EngineBridge = {
     }
     
     // Fallback: simple row-based nesting
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const positions: Array<{ x: number; y: number; rotation: number; id: number; vertices: any[] }> = [];
     let currentX = 0;
     let currentY = 0;
@@ -462,8 +469,10 @@ const bridge: EngineBridge = {
 
   // ── Real contour detection for print-then-cut ───────────────────────────
   async detectContour(imageData: ImageData, threshold: number): Promise<JsPoint[]> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     if (nativeAvailable && (window as any).titanPlotsync?.engine?.detectContour) {
       try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const result = await (window as any).titanPlotsync.engine.detectContour(imageData, threshold);
         if (result.success) {
           return result.result;
@@ -494,8 +503,10 @@ const bridge: EngineBridge = {
 
   // ── Real TruePath cut optimization ───────────────────────────────────────
   async optimizeCutPath(path: JsPoint[], bladeWidth: number, overcut: number): Promise<JsPoint[]> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     if (nativeAvailable && (window as any).titanPlotsync?.engine?.optimizeCutPath) {
       try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const result = await (window as any).titanPlotsync.engine.optimizeCutPath(path, bladeWidth, overcut);
         if (result.success) {
           return result.result;

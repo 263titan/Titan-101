@@ -5,7 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { EventEmitter } from 'events';
 import { randomUUID } from 'crypto';
-import type { GfxPath, GfxImage, GfxTransform, GfxColor, PathTag } from '../graphics/gfx-engine.js';
+import type { GfxPath, GfxImage, GfxColor, PathTag } from '../graphics/gfx-engine.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Document Types

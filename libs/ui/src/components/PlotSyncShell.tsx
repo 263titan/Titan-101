@@ -45,7 +45,7 @@ export interface PlotSyncShellProps {
 }
 
 export function PlotSyncShell({
-  workspace = 'studio',
+  workspace: _workspace = 'studio',
   children,
   className = '',
   header,

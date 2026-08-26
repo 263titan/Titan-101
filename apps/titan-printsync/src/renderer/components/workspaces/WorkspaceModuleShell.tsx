@@ -13,7 +13,7 @@ interface Props {
 }
 
 export function WorkspaceModuleShell({ config, onBack, children }: Props) {
-  const { devices, startRipJob, cancelRipJob } = useWorkspaceStore();
+  const { devices, startRipJob: _startRipJob, cancelRipJob: _cancelRipJob } = useWorkspaceStore();
   const activeCount = devices.filter((d) => d.status === 'printing').length;
 
   const [activeTool, setActiveTool] = useState('select');
@@ -26,7 +26,7 @@ export function WorkspaceModuleShell({ config, onBack, children }: Props) {
   );
   const [rightTab, setRightTab] = useState(config.rightTabs[0]?.id ?? 'layers');
   const [rightCollapsed, setRightCollapsed] = useState(false);
-  const [ripProgress, setRipProgress] = useState<Record<string, { progress: number; stage: string }>>({});
+  const [_ripProgress, setRipProgress] = useState<Record<string, { progress: number; stage: string }>>({});
 
   const toggleLayer = (id: string) => setLayerStates((prev) => ({ ...prev, [id]: !prev[id] }));
   const setToolValue = (id: string, val: number | boolean | string) => setToolValues((prev) => ({ ...prev, [id]: val }));
@@ -34,14 +34,14 @@ export function WorkspaceModuleShell({ config, onBack, children }: Props) {
 
   // Listen for RIP progress updates from main process
   useEffect(() => {
-    const handleRipProgress = (data: { jobId, stage, progress, message }) => {
+    const handleRipProgress = (_data: { jobId, stage, progress, message }) => {
       setRipProgress(prev => ({
         ...prev,
         [jobId]: { progress, stage, message },
       }));
     };
 
-    const handleRipComplete = (data: { jobId, success, bytesOutput, duration, stages }) => {
+    const handleRipComplete = (_data: { jobId, success, bytesOutput, duration, stages }) => {
       setRipProgress(prev => ({
         ...prev,
         [jobId]: { progress: 100, stage: 'complete', message: success ? 'Complete' : 'Failed' },
@@ -49,7 +49,9 @@ export function WorkspaceModuleShell({ config, onBack, children }: Props) {
     };
 
     // Use the proper IPC API from preload script
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const unsubscribeProgress = (window as any).titanPrintsync?.pipeline?.onProgress?.(handleRipProgress);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const unsubscribeComplete = (window as any).titanPrintsync?.pipeline?.onComplete?.(handleRipComplete);
 
     return () => {
@@ -63,6 +65,7 @@ export function WorkspaceModuleShell({ config, onBack, children }: Props) {
     if (toolId === 'gang-nest' || toolId === 'auto-panel') {
       // Call the real pipeline functions
       try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const result = await (window as any).titanPrintsync.print.startRip({
           width: activeOverlay.widthMm,
           height: activeOverlay.heightMm || activeOverlay.widthMm * 0.3,
@@ -207,7 +210,7 @@ export function WorkspaceModuleShell({ config, onBack, children }: Props) {
 
 /* ── Right Docker Agenda Content ──────────────────────────────────────── */
 
-function RightDockerAgenda({ module, activeTab, toolValues, onToolChange, onButtonClick }: {
+function RightDockerAgenda({ module, activeTab, toolValues, onToolChange, onButtonClick: _onButtonClick }: {
   module: ModuleConfig;
   activeTab: string;
   toolValues: Record<string, number | boolean | string>;
@@ -290,7 +293,7 @@ function LayerRow({ layer, active, onToggle }: { layer: LayerDef; active: boolea
 
 /* ── Tool Row ───────────────────────────────────────────────────────────── */
 
-function ToolRow({ tool, value, onChange, onButtonClick }: { 
+function ToolRow({ tool, value, onChange, onButtonClick: _onButtonClick }: { 
   tool: ToolDef; 
   value: number | boolean | string; 
   onChange: (v: number | boolean | string) => void;

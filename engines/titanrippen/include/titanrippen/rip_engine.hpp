@@ -16,8 +16,8 @@ struct RasterImage {
 
     RasterImage() : width(0), height(0), channels(3), dpi(72) {}
     RasterImage(int w, int h, int ch, int d = 72)
-        : width(w), height(h), channels(ch), dpi(d),
-          pixels(static_cast<size_t>(w) * h * ch, 0) {}
+        : width(w), height(h), channels(ch),
+          pixels(static_cast<size_t>(w) * h * ch, 0), dpi(d) {}
 
     uint8_t* scanline(int y) { return pixels.data() + static_cast<size_t>(y) * width * channels; }
     const uint8_t* scanline(int y) const { return pixels.data() + static_cast<size_t>(y) * width * channels; }

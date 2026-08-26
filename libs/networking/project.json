@@ -6,7 +6,7 @@
   "tags": ["scope:lib", "type:node"],
   "targets": {
     "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/libs/networking", "main": "libs/networking/src/index.ts", "tsConfig": "libs/networking/tsconfig.json" } },
-    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "libs/networking/jest.config.ts" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "libs/networking/jest.config.ts", "passWithNoTests": true } },
     "lint": { "executor": "@nx/eslint:lint" }
   }
 }

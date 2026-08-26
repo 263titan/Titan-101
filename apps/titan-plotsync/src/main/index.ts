@@ -9,7 +9,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { getHardwareDriver, resetHardwareDriver } from './hardware-driver';
+import { getHardwareDriver } from './hardware-driver';
 import { registerFontSyncIpc } from './font-sync';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -339,6 +339,7 @@ ipcMain.handle('engine:offsetPolygon', async (_e, points: Array<{ x: number; y: 
     const asAny = result as unknown as { Single?: Array<{ x: number; y: number }>; Multiple?: Array<Array<{ x: number; y: number }>> };
     const polygons = asAny.Single
       ? [asAny.Single]
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       : asAny.Multiple ?? (Array.isArray((result as any)?.[0]?.x) ? result : []) as unknown as Array<Array<{ x: number; y: number }>>;
     return { success: true, polygons, source: 'native-rust' };
   } catch (error) {
@@ -360,11 +361,14 @@ ipcMain.handle('engine:getVersions', async () => {
   }
 });
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 ipcMain.handle('engine:nestShapes', async (_e, shapes: any[][], containerWidth: number, containerHeight: number, options?: { iterations?: number; angleStep?: number; spacing?: number }) => {
   try {
     const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
     const bridge = await import(bridgePath) as {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       nest_shapes?: (shapes: any[][], width: number, height: number) => any;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       nest_shapes_with_options?: (shapes: any[][], width: number, height: number, iterations: number, angleStep: number, spacing: number) => any;
     };
     
@@ -426,6 +430,7 @@ ipcMain.handle('engine:nestShapes', async (_e, shapes: any[][], containerWidth: 
 ipcMain.handle('engine:detectContour', async (_e, imageData: ImageData, threshold: number) => {
   try {
     const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const bridge = await import(bridgePath) as { detect_contour?: (imageData: any, width: number, height: number, threshold: number) => any };
     
     if (bridge?.detect_contour) {
@@ -444,9 +449,11 @@ ipcMain.handle('engine:detectContour', async (_e, imageData: ImageData, threshol
   }
 });
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 ipcMain.handle('engine:optimizeCutPath', async (_e, cutPath: any[], bladeWidth: number, overcut: number) => {
   try {
     const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const bridge = await import(bridgePath) as { optimize_cut_path_simple?: (path: any[], bladeWidth: number, overcut: number) => any };
 
     if (bridge?.optimize_cut_path_simple) {

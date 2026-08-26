@@ -29,7 +29,7 @@ import {
   getArmsMarkSpec,
   resolveArmsMarkSpec,
   type ArmsBounds,
-  type ArmsMarkLayout,
+
   type ArmsMarkPrimitive,
 } from '@titan/motion-hal';
 

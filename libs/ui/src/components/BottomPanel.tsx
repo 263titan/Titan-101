@@ -143,7 +143,7 @@ export interface SpoolerQueueProps {
   className?: string;
 }
 
-export function SpoolerQueue({ jobs, onJobAction, className = '' }: SpoolerQueueProps) {
+export function SpoolerQueue({ jobs, onJobAction: _onJobAction, className = '' }: SpoolerQueueProps) {
   const statusColors = {
     queued: '#888',
     ripping: '#f59e0b',

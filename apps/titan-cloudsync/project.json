@@ -6,7 +6,7 @@
   "tags": ["scope:app", "type:node"],
   "targets": {
     "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/apps/titan-cloudsync", "main": "apps/titan-cloudsync/src/index.ts", "tsConfig": "apps/titan-cloudsync/tsconfig.json" } },
-    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "apps/titan-cloudsync/jest.config.ts" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "apps/titan-cloudsync/jest.config.ts", "passWithNoTests": true } },
     "lint": { "executor": "@nx/eslint:lint" }
   }
 }

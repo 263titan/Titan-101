@@ -739,7 +739,7 @@ function arcToCubics(start: Point2D, end: Point2D, rx: number, ry: number, rotat
   const cosPhi = Math.cos(phi); const sinPhi = Math.sin(phi);
   const dx = (start.x - end.x) / 2; const dy = (start.y - end.y) / 2;
   const x1p = cosPhi * dx + sinPhi * dy; const y1p = -sinPhi * dx + cosPhi * dy;
-  let scale = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+  const scale = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
   if (scale > 1) { const factor = Math.sqrt(scale); rx *= factor; ry *= factor; }
   const sign = largeArc === sweep ? -1 : 1;
   const numerator = Math.max(0, (rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p) / (rx * rx * y1p * y1p + ry * ry * x1p * x1p || 1));
@@ -901,8 +901,8 @@ function scalePlacedShapes(
   const minY = Math.min(...shapes.map((s) => s.y));
   const maxX = Math.max(...shapes.map((s) => s.x + s.width));
   const maxY = Math.max(...shapes.map((s) => s.y + s.height));
-  const rawW = maxX - minX || 1;
-  const rawH = maxY - minY || 1;
+  const _rawW = maxX - minX || 1;
+  const _rawH = maxY - minY || 1;
 
   // If artwork is larger than artboard, scale it down uniformly
   const offsetX = (artboardW - finalW) / 2 - minX * scale;
