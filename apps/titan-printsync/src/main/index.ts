@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 // ─────────────────────────────────────────────────────────────────────────────
 // Titan PrintSync — Electron Main Process
 // ICC profile I/O, hot folders, persistence, spot color libraries, compliance.

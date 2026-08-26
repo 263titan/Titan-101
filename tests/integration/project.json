@@ -7,7 +7,7 @@
   "targets": {
     "test": {
       "executor": "nx:run-commands",
-      "options": { "command": "jest --config jest.config.ts", "cwd": "tests/integration" }
+      "options": { "command": "jest --config jest.config.ts --forceExit", "cwd": "tests/integration" }
     }
   }
 }

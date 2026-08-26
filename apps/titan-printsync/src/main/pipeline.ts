@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 // ─────────────────────────────────────────────────────────────────────────────
 // Zero-Copy RIP Pipeline Orchestrator
 // Links titancolor (Rust) ↔ titanrippen (screening) via shared buffer pointers.

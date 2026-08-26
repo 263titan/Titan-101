@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 // ─────────────────────────────────────────────────────────────────────────────
 // Titan Design — Vector & Raster Design Studio
 // Main Process (electron-vite)

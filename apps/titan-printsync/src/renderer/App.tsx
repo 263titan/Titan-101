@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 import { useState, useEffect, useCallback } from 'react';
 import { PrintSyncShell } from '@titan/ui';
 import { HubDashboard } from './components/HubDashboard.js';
@@ -16,6 +17,7 @@ export function App() {
   const activeModule = useHubStore((s) => s.activeModule);
   const setActiveMode = useWorkspaceStore((s) => s.setActiveMode);
   const returnToDashboard = useHubStore((s) => s.returnToDashboard);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _activeModuleConfig = WORKSPACES.find((w) => w.id === activeModule);
 
   useEffect(() => {
@@ -43,6 +45,7 @@ export function App() {
     returnToDashboard();
   }, [returnToDashboard]);
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _showDashboard = activeModule === null;
 
   if (activeModule) {

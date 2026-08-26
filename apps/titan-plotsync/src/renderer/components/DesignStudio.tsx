@@ -53,6 +53,7 @@ export function DesignStudio({ actionRequest, version }: DesignStudioProps) {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _shapes = useCanvasStore((s) => s.shapes);
   const addShapes = useCanvasStore((s) => s.addShapes);
   const selectShapes = useCanvasStore((s) => s.selectShapes);

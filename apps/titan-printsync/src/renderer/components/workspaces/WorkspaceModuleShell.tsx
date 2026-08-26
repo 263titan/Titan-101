@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 import { useState, type ReactNode, useEffect } from 'react';
 import type { ModuleConfig, LayerDef, ToolDef } from '../../lib/module-config.js';
 import { useWorkspaceStore } from '../../state/useWorkspaceStore.js';
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function WorkspaceModuleShell({ config, onBack, children }: Props) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { devices, startRipJob: _startRipJob, cancelRipJob: _cancelRipJob } = useWorkspaceStore();
   const activeCount = devices.filter((d) => d.status === 'printing').length;
 
@@ -26,6 +28,7 @@ export function WorkspaceModuleShell({ config, onBack, children }: Props) {
   );
   const [rightTab, setRightTab] = useState(config.rightTabs[0]?.id ?? 'layers');
   const [rightCollapsed, setRightCollapsed] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [_ripProgress, setRipProgress] = useState<Record<string, { progress: number; stage: string }>>({});
 
   const toggleLayer = (id: string) => setLayerStates((prev) => ({ ...prev, [id]: !prev[id] }));

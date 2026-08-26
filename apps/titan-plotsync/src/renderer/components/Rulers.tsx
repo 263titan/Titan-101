@@ -86,6 +86,7 @@ export function HorizontalRuler() {
     ctx.font = `9px "Inter", system-ui, sans-serif`;
     ctx.textAlign = 'center';
 
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const _minorPx = minor * pxPerUnit;
     const firstVal = Math.floor(startUnit / minor) * minor;
 

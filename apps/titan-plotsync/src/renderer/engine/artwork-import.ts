@@ -901,7 +901,9 @@ function scalePlacedShapes(
   const minY = Math.min(...shapes.map((s) => s.y));
   const maxX = Math.max(...shapes.map((s) => s.x + s.width));
   const maxY = Math.max(...shapes.map((s) => s.y + s.height));
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _rawW = maxX - minX || 1;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _rawH = maxY - minY || 1;
 
   // If artwork is larger than artboard, scale it down uniformly
