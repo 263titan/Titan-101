@@ -510,6 +510,8 @@ private:
     }
 
     void parseContentStream(const std::vector<uint8_t>& stream, PageContent& content) {
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-but-set-variable"
         size_t p = 0;
         float curX = 0, curY = 0;
         float r = 0, g = 0, b = 0;
@@ -527,7 +529,6 @@ private:
             if ((stream[p] >= '0' && stream[p] <= '9') || stream[p] == '.' ||
                 stream[p] == '-' || stream[p] == '+') {
                 // Read a number and push to operand stack
-                size_t start = p;
                 if (stream[p] == '-' || stream[p] == '+') p++;
                 while (p < stream.size() && stream[p] >= '0' && stream[p] <= '9') p++;
                 if (p < stream.size() && stream[p] == '.') {
@@ -637,6 +638,7 @@ private:
                 }
             }
         }
+#pragma GCC diagnostic pop
     }
 };
 
@@ -677,7 +679,7 @@ public:
 
 private:
     static void renderPathOp(const PageContent::PathOp& op, RasterImage& img,
-                              const PageContent& page, float scale) {
+                              const PageContent& /*page*/, float /*scale*/) {
         if (op.type == PageContent::PathOp::FILL ||
             op.type == PageContent::PathOp::FILL_STROKE) {
             // Simplified fill: draw a filled rectangle approximation
@@ -808,7 +810,7 @@ public:
     }
 
     static std::vector<uint8_t> threshold(const std::vector<uint8_t>& src,
-                                            int width, int height, int channels,
+                                            int /*width*/, int /*height*/, int /*channels*/,
                                             float thresh = 128.0f) {
         std::vector<uint8_t> result(src.size());
         for (size_t i = 0; i < src.size(); i++) {
@@ -838,11 +840,6 @@ public:
 
         // XYZ to Lab
         float xn = 0.95047f, yn = 1.0f, zn = 1.08883f;
-        auto f_inv = [](float t) {
-            float eps = 216.0f / 24389.0f;
-            float kappa = 24389.0f / 27.0f;
-            return t > eps ? t * t * t : (116.0f * t - 16.0f) / kappa;
-        };
         float fx = x / xn, fy = y / yn, fz = z / zn;
         auto f = [](float t) {
             float eps = 216.0f / 24389.0f;

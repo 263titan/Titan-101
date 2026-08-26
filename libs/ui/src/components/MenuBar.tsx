@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import './MenuBar.css';
 

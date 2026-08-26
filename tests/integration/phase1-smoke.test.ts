@@ -51,7 +51,7 @@ describe('Phase 1 — libs/common', () => {
 
   describe('Logger', () => {
     it('creates without throwing', () => {
-      const log = createLogger('test', { level: 'warn' });
+      const log = createLogger('test', { level: 'warn', sinks: [() => {}] });
       expect(() => {
         log.info('this should be suppressed');
         log.warn('this should emit');
