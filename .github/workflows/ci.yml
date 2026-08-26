@@ -205,4 +205,6 @@ jobs:
       - run: pnpm nx affected --target=lint --base=${{ github.event.pull_request.base.sha || github.event.before }} --parallel=4
       - run: pnpm nx affected --target=typecheck --base=${{ github.event.pull_request.base.sha || github.event.before }} --parallel=4
       - run: cargo fmt --all -- --check
+      - name: Install system dependencies for Rust crates
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev
       - run: cargo clippy --workspace -- -D warnings
