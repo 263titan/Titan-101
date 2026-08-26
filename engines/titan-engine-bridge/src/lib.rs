@@ -956,7 +956,7 @@ pub fn verify_hpgl2_output(hpgl: String) -> serde_json::Value {
 
         // Validate HP-GL/2 commands
         if trimmed.ends_with(';') {
-            let command = &trimmed[..trimmed.len() - 1];
+            let command = trimmed.strip_suffix(';').unwrap_or(trimmed);
 
             match command {
                 "IN" | "IP" | "PU" | "PD" | "PA" | "PR" | "AA" | "AR" | "LT" | "PM" | "PG"
@@ -2652,8 +2652,7 @@ pub struct JsTile {
 /// Probe artwork header — reads only metadata, zero pixel decode. <5ms for any file size.
 #[napi]
 pub fn probe_artwork(file_path: String) -> Result<JsArtworkHeader, napi::Error> {
-    let h =
-        titan_imagedecode::probe_artwork(&file_path).map_err(|e| napi::Error::from_reason(e))?;
+    let h = titan_imagedecode::probe_artwork(&file_path).map_err(napi::Error::from_reason)?;
     Ok(JsArtworkHeader {
         width_px: h.width_px,
         height_px: h.height_px,
@@ -2668,7 +2667,7 @@ pub fn probe_artwork(file_path: String) -> Result<JsArtworkHeader, napi::Error> 
 #[napi]
 pub fn decode_thumbnail(file_path: String, max_dim: u32) -> Result<JsThumbnail, napi::Error> {
     let t = titan_imagedecode::decode_thumbnail(&file_path, max_dim)
-        .map_err(|e| napi::Error::from_reason(e))?;
+        .map_err(napi::Error::from_reason)?;
     Ok(JsThumbnail {
         width: t.width,
         height: t.height,
@@ -2686,7 +2685,7 @@ pub fn decode_tile(
     scale: f64,
 ) -> Result<JsTile, napi::Error> {
     let t = titan_imagedecode::decode_tile(&file_path, tile_x, tile_y, tile_size, scale as f32)
-        .map_err(|e| napi::Error::from_reason(e))?;
+        .map_err(napi::Error::from_reason)?;
     Ok(JsTile {
         tile_x: t.tile_x,
         tile_y: t.tile_y,
@@ -2902,6 +2901,7 @@ pub fn interlace_split_channel(
 ///
 /// Input: 4 packed 2-bit buffers in CMYK order `[C, M, Y, K]`.
 /// Output: JSON with `passBuffers` (N arrays of 4 channel buffers) and stats.
+#[allow(clippy::too_many_arguments)]
 #[napi]
 pub fn interlace_split_cmyk(
     c_buffers: Buffer,
@@ -2947,7 +2947,7 @@ pub fn interlace_split_cmyk(
     let mut dots_per_pass = vec![0u64; pass_count as usize];
 
     for y_idx in 0..height as usize {
-        let bytes_per_line = (width as usize + 3) / 4;
+        let bytes_per_line = (width as usize).div_ceil(4);
         let line_start = y_idx * bytes_per_line;
         for x_idx in 0..width as usize {
             let byte_idx = line_start + (x_idx / 4);
@@ -2976,10 +2976,7 @@ pub fn interlace_split_cmyk(
 
     let distributed: u64 = dots_per_pass.iter().sum();
 
-    let pass_buffers_json: Vec<Vec<Vec<u8>>> = pass_groups
-        .into_iter()
-        .map(|pass_group| pass_group)
-        .collect();
+    let pass_buffers_json: Vec<Vec<Vec<u8>>> = pass_groups.into_iter().collect();
 
     serde_json::json!({
         "passBuffers": pass_buffers_json,
@@ -3047,7 +3044,7 @@ pub fn tpp_load(file_path: String) -> Result<Buffer, napi::Error> {
     let file = File::open(&file_path)
         .map_err(|e| napi::Error::from_reason(format!("Failed to open .tpp file: {e}")))?;
 
-    let bundle = TppBundle::read_from_archive(file).map_err(|e| napi::Error::from_reason(e))?;
+    let bundle = TppBundle::read_from_archive(file).map_err(napi::Error::from_reason)?;
 
     let json_summary = serde_json::json!({
         "manifest": bundle.manifest,
@@ -3122,7 +3119,7 @@ pub fn tpp_save(
 
     bundle
         .write_to_archive(file)
-        .map_err(|e| napi::Error::from_reason(e))?;
+        .map_err(napi::Error::from_reason)?;
 
     Ok(true)
 }
@@ -3134,7 +3131,7 @@ pub fn tpp_probe(file_path: String) -> Result<Buffer, napi::Error> {
     let file = File::open(&file_path)
         .map_err(|e| napi::Error::from_reason(format!("Failed to open .tpp file: {e}")))?;
 
-    let bundle = TppBundle::read_from_archive(file).map_err(|e| napi::Error::from_reason(e))?;
+    let bundle = TppBundle::read_from_archive(file).map_err(napi::Error::from_reason)?;
 
     let manifest_json = serde_json::to_string_pretty(&bundle.manifest)
         .map_err(|e| napi::Error::from_reason(format!("Manifest serialization failed: {e}")))?;
@@ -3194,7 +3191,7 @@ pub fn tpp_create_identity(
 
     bundle
         .write_to_archive(file)
-        .map_err(|e| napi::Error::from_reason(e))?;
+        .map_err(napi::Error::from_reason)?;
 
     Ok(true)
 }
