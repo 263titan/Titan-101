@@ -64,10 +64,10 @@ pub trait LazyTileReader: Send + Sync {
 
 /// Number of tile columns for the full image.
 pub fn tile_cols(width_px: u32) -> u32 {
-    (width_px + TILE_SIZE - 1) / TILE_SIZE
+    width_px.div_ceil(TILE_SIZE)
 }
 
 /// Number of tile rows for the full image.
 pub fn tile_rows(height_px: u32) -> u32 {
-    (height_px + TILE_SIZE - 1) / TILE_SIZE
+    height_px.div_ceil(TILE_SIZE)
 }

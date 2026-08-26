@@ -58,12 +58,12 @@ impl<V> LodPriorityLruCache<V> {
 
         let mut evicted = None;
 
-        if self.map.len() >= self.capacity {
-            if let Some(evict_idx) = self.find_eviction_candidate() {
-                let evicted_key = self.nodes[evict_idx].as_ref().unwrap().key;
-                let evicted_val = self.remove_node(evict_idx);
-                evicted = Some((evicted_key, evicted_val));
-            }
+        if self.map.len() >= self.capacity
+            && let Some(evict_idx) = self.find_eviction_candidate()
+        {
+            let evicted_key = self.nodes[evict_idx].as_ref().unwrap().key;
+            let evicted_val = self.remove_node(evict_idx);
+            evicted = Some((evicted_key, evicted_val));
         }
 
         let slot = self.free_slots.pop().unwrap_or_else(|| {

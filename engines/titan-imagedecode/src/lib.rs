@@ -85,17 +85,17 @@ pub fn decode_tile(
     // Check cache — get() needs &mut self (moves to MRU), so use write lock
     {
         let mut cache_guard = TILE_CACHE.write().map_err(|e| format!("cache: {e}"))?;
-        if let Some(cache) = cache_guard.as_mut() {
-            if let Some(cached) = cache.get(&key) {
-                let rgba = scale_tile(cached, TILE_SIZE, tile_size)?;
-                return Ok(TileResult {
-                    tile_x,
-                    tile_y,
-                    width: tile_size,
-                    height: tile_size,
-                    rgba,
-                });
-            }
+        if let Some(cache) = cache_guard.as_mut()
+            && let Some(cached) = cache.get(&key)
+        {
+            let rgba = scale_tile(cached, TILE_SIZE, tile_size)?;
+            return Ok(TileResult {
+                tile_x,
+                tile_y,
+                width: tile_size,
+                height: tile_size,
+                rgba,
+            });
         }
     }
 

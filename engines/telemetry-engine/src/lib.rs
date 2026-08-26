@@ -44,9 +44,7 @@ impl TelemetryAggregator {
     /// Ingests a new telemetry event from the field
     pub fn ingest(&self, event: TelemetryEvent) {
         let mut map = self.events.lock().unwrap();
-        map.entry(event.machine_id.clone())
-            .or_insert_with(Vec::new)
-            .push(event);
+        map.entry(event.machine_id.clone()).or_default().push(event);
     }
 
     /// Retrieves all events for a given machine
