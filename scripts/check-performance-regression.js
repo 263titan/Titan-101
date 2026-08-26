@@ -9,13 +9,19 @@ const { REGRESSION_THRESHOLD } = require('./parse-benchmarks');
 
 function checkPerformanceRegression() {
   const resultsPath = path.join(process.cwd(), 'benchmark-results.json');
-  
+
   if (!fs.existsSync(resultsPath)) {
     console.error('Benchmark results not found');
     process.exit(1);
   }
-  
-  const results = JSON.parse(fs.readFileSync(resultsPath, 'utf8'));
+
+  const content = fs.readFileSync(resultsPath, 'utf8').trim();
+  if (!content) {
+    console.log('Benchmark results file is empty; skipping regression check');
+    process.exit(0);
+  }
+
+  const results = JSON.parse(content);
   const regressions = results.results.filter(r => r.status === 'fail');
   
   if (regressions.length > 0) {

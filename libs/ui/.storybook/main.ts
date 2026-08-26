@@ -13,6 +13,9 @@ const config: StorybookConfig = {
   docs: {
     autodocs: 'tag',
   },
+  typescript: {
+    reactDocgen: false,
+  },
   viteFinal: async (config) => {
     config.optimizeDeps = config.optimizeDeps || {};
     config.optimizeDeps.esbuildOptions = config.optimizeDeps.esbuildOptions || {};

@@ -67,3 +67,8 @@ allowBuilds:
   cypress: true
   '@swc/core': true
   '@serialport/bindings-cpp': true
+
+peerDependencyRules:
+  allowedVersions:
+    vite: "8"
+    eslint: "10"

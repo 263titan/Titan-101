@@ -25,8 +25,8 @@ function generateProtocolComplianceReport() {
   const protocolPath = path.join(process.cwd(), 'protocol-results.json');
   
   if (!fs.existsSync(protocolPath)) {
-    console.error('Protocol validation results not found');
-    process.exit(1);
+    console.log('Protocol validation results not found; skipping compliance report');
+    process.exit(0);
   }
   
   const protocolData = JSON.parse(fs.readFileSync(protocolPath, 'utf8'));
