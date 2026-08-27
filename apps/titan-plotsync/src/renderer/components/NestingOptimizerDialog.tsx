@@ -142,7 +142,7 @@ export const NestingOptimizerDialog: React.FC<Props> = ({ visible, onClose }) =>
       });
 
       setResult({
-        placements: result.positions.map((p: { x: number; y: number; rotation: number; id: number; vertices: any[] }) => ({
+        placements: result.positions.map((p: { x: number; y: number; rotation: number; id: number; vertices: number[][] }) => ({
           id: p.id,
           x_mm: p.x,
           y_mm: p.y,
