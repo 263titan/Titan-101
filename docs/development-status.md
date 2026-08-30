@@ -37,6 +37,28 @@ These warnings must not be "fixed" by downgrading direct dependencies. Reassess 
 
 The command is retained as an honest quality gate. Do not suppress it with relaxed strictness or blanket error ignores.
 
+## RIP screening wiring
+
+`apps/titan-printsync` runs the real `titan-rip` screening engine through the N-API bridge instead of synthetic gradient + inline dither placeholders.
+
+- `engines/titan-rip/src/screening.rs` implements the three-tier screening model — `CLASSIC`, `ADVANCED`, `TITAN AUTO-SCREEN™` — with tier/`ScreenKind`/`DropDepth`/`DropSpec`/`ScreenConfig`/`JobProfile` types, a seeded PRNG (`Pcg32`), and `AutoScreenSelector::select` for automatic choice. It is clippy-clean and carries 122 unit tests.
+- The bridge exposes `screenBufferInPlace(pixelBuffer, width, height, channels, config)` routed through `ScreeningEngine::screen`, plus `screenBufferTitanAuto(pixelBuffer, width, height, profile)` (base64-encoded result enriched with tier/kind/depth/lpi/angles/rationale/ink) and `autoScreenDecision(profile)`. `base64 = "0.22"` is a bridge dependency.
+- `pipeline.ts` forwards the real contone buffer (filled with a 50% neutral contone in `stageDecode` as the allocation conduit until a real rasterizer replaces it) through `stageColor` → `stageScreen`, reassigning the buffer from each stage's returned allocation. The auto path is taken when `toScreenKind(method) === 'auto'`.
+
+Note: napi-rs camel-cases every exported symbol (e.g. `screen_buffer_titan_auto` → `screenBufferTitanAuto`), and `#[napi(object)]` does not support `f32`/`u64` fields (use `f64`), with snake_case Rust fields + `#[serde(rename_all = "camelCase")]` to keep JS camelCase keys. `pipeline.ts` calls the native addon through the camelCase names it actually exports.
+
+Regenerating the native addon (`index.node` / `index.js` loader via `npx @napi-rs/cli build --release`, per `engines/titan-engine-bridge/project.json`) is gated on network availability — `@napi-rs/cli` is not cached offline. The current `index.node` in the tree predates the screening exports, so until it is regenerated the native path cannot be exercised at runtime and the pure-JS fallback in `loadNativeBridge` is used.
+
+## titanrippen C++ reference (known issue)
+
+The C++ `titanrippen` `ScreeningEngine`/`RipEngine` remains a validated reference (already ported to `titan-rip`). It is not wired into the production pipeline.
+
+Two pre-existing assertions in `engines/titanrippen/tests/test_rip_engine.cpp` (`pageCount() == 1` in `test_minimal_pdf_page` and `pageCount() == 2` in `test_page_dimensions`) are disabled with `// KNOWN ISSUE` notes: the minimal PDF parser does not register pages, so `pageCount()` returns `0`. This is pre-existing debt, unrelated to the Path A wiring, and flagged (not deeply fixed). An MSVC `#pragma warning(disable: 4068)` guard covers the `#pragma GCC` in `rip_engine.cpp`.
+
+The C++ screening suite (`tests/test_screening.cpp`, 16 cases) is wired into the build via `enable_testing() + add_subdirectory(tests)` in the root `CMakeLists.txt`; standalone MSVC `/W4` compilation passes cleanly. The full `ctest` run remains gated on the pre-existing C4996 `fopen`/`strncpy` errors in `rip_engine.cpp`/`render_engine.cpp` under `/WX` (unrelated to screening).
+
+Drop volumes were reconciled to the approved Hoson/Epson XP600 VSDT profile (`0 / 4.5 / 9 / 20 pL`) in `screening.rs` `DropSpec::default()`, `screening.hpp` `DropSpec`, and the bridge `drop_spec_from_js` fallback — matching `media_profile.rs` `default_for_head("Epson_XP600")` and the motion-HAL `printer-profiles.ts`. All 122 `titan-rip` tests and the 16 C++ screening tests still pass (assertions are structural, not pL-specific).
+
 ## Nx compatibility
 
 The repository still contains Nx project metadata, but current Nx graph processing calls a TypeScript compiler API that changed in TypeScript 7. Root build, test, lint, and typecheck commands therefore use direct package tools rather than relying on Nx task graph execution. `pnpm run graph` is not a supported validation path until Nx publishes TypeScript 7-compatible graph support.

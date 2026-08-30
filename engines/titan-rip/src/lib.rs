@@ -19,6 +19,7 @@ pub mod interlacer;
 pub mod pipeline;
 pub mod profile;
 pub mod router;
+pub mod screening;
 pub mod simulator;
 pub mod spooler;
 

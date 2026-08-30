@@ -1,3 +1,9 @@
+// MSVC warns C4068 on the GCC diagnostic pragmas used by the vector parser.
+// Guard cross-compiler pragmas to keep strict /W4 /WX builds clean.
+#ifdef _MSC_VER
+#pragma warning(disable: 4068) // Suppress unknown pragma ('GCC')
+#endif
+
 #include "titanrippen/rip_engine.hpp"
 #include <cstring>
 #include <cmath>

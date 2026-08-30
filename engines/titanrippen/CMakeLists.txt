@@ -9,6 +9,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(TITANRIPPEN_SOURCES
     src/rip_engine.cpp
     src/render_engine.cpp
+    src/screening.cpp
 )
 
 # Shared / Static Library
@@ -30,3 +31,8 @@ if (MSVC)
 else()
     target_compile_options(titanrippen PRIVATE -Wall -Wextra -Werror -pedantic)
 endif()
+
+# Unit tests (test_rip_engine + screening). Built and registered for `ctest`
+# so `nx test titanrippen` exercises the full screening suite.
+enable_testing()
+add_subdirectory(tests)

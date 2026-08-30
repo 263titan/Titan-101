@@ -25,11 +25,132 @@ export interface RipJobConfig {
   channels: number;        // 3 (RGB), 4 (CMYK), 6 (CMYK+White+Varnish)
   renderingIntent: string; // "perceptual" | "relative" | "saturation" | "absolute"
   blackPointCompensation: boolean;
-  screeningMethod: string; // "am" | "fm" | "threshold"
+  screeningMethod: string; // "auto" | "am" | "fm" | "bayer" | "vsdt" | "xmHybrid" | ...
   frequencyLpi: number;
   screenAngles: { c: number; m: number; y: number; k: number };
   /** Linearization LUTs from spectrophotometer calibration (channel → 256-entry LUT) */
   linearizationLuts?: Record<string, number[]>;
+  // ── TITAN AUTO-SCREEN™ job/device metadata ────────────────────────────
+  /** Media absorbency 0..1 (0 = coated, 1 = absorbent/uncoated). */
+  mediaAbsorbency?: number;
+  /** Measured dot-gain at midtone (percent, e.g. 20). */
+  dotGainPercent?: number;
+  /** Dominant content: "raster" | "vector" | "text" | "photo" | "mixed". */
+  contentType?: string;
+  /** Rich-black / high-coverage output (banner, signage). */
+  highCoverage?: boolean;
+  /** Printhead native resolution (nozzles per inch). */
+  nativeResolutionDpi?: number;
+  /** Number of physical print passes. */
+  passCount?: number;
+}
+
+/** JS-facing screening config for `screenBufferInPlace` (mirrors the bridge `ScreenConfigJs`). */
+interface ScreenConfigJs {
+  kind: string;
+  depth: string;
+  lpi: number;
+  angleC: number;
+  angleM: number;
+  angleY: number;
+  angleK: number;
+  totalInkLimit: number;
+  maxPerChannel: number;
+  blackStart: number;
+  blackMax: number;
+  passCount: number;
+  seed: number;
+  bayerOrder: number;
+  picoLiters?: number[];
+}
+
+/** JS-facing job profile for TITAN AUTO-SCREEN™ (mirrors the bridge `JobProfileJs`). */
+interface JobProfileJs {
+  dpi: number;
+  channels: number;
+  mediaAbsorbency: number;
+  dotGainPercent: number;
+  contentType: string;
+  highCoverage: boolean;
+  nativeResolutionDpi: number;
+  passCount: number;
+}
+
+/**
+ * Maps the legacy `screeningMethod` string onto a `titan-rip` screen kind the
+ * bridge understands. "am" → classic AM rosette, "fm" → blue-noise FM,
+ * "threshold" → ordered Bayer, anything unrecognized → "auto".
+ */
+function toScreenKind(method: string): string {
+  switch ((method || '').toLowerCase()) {
+    case 'am':
+    case 'amrosette':
+      return 'amRosette';
+    case 'fm':
+      return 'blueNoise';
+    case 'threshold':
+    case 'bayer':
+      return 'bayer';
+    case 'floyd':
+    case 'floydsteinberg':
+      return 'floydSteinberg';
+    case 'vsdt':
+      return 'vsdt';
+    case 'hybrid':
+    case 'xmhybrid':
+      return 'xmHybrid';
+    case 'microdot':
+      return 'microDot';
+    case 'green':
+    case 'greennoise':
+      return 'greenNoise';
+    case 'auto':
+    default:
+      return 'auto';
+  }
+}
+
+/** Builds the bridge `ScreenConfigJs` object from job settings. */
+function toScreenConfig(job: RipJobConfig): ScreenConfigJs {
+  const channels = job.channels >= 4 ? 4 : job.channels;
+  const kind = toScreenKind(job.screeningMethod);
+  // Multi-bit VSDT requires drop-capable heads; otherwise default to two-bit.
+  const depth = kind === 'vsdt' ? 'twoBit' : kind === 'amRosette' || kind === 'bayer' ? 'oneBit' : 'twoBit';
+  return {
+    kind,
+    depth,
+    lpi: Math.max(1, job.frequencyLpi || 175),
+    angleC: job.screenAngles.c,
+    angleM: job.screenAngles.m,
+    angleY: job.screenAngles.y,
+    angleK: job.screenAngles.k,
+    totalInkLimit: 320,
+    maxPerChannel: channels >= 4 ? 100 : 100,
+    blackStart: 70,
+    blackMax: 100,
+    passCount: job.passCount ?? 4,
+    seed: 0xC0FFEE,
+    bayerOrder: 3,
+  };
+}
+
+/** Builds the bridge `JobProfileJs` object for TITAN AUTO-SCREEN™. */
+function toJobProfile(job: RipJobConfig): JobProfileJs {
+  return {
+    dpi: job.dpi,
+    channels: job.channels,
+    mediaAbsorbency: job.mediaAbsorbency ?? 0.35,
+    dotGainPercent: job.dotGainPercent ?? 18,
+    contentType: job.contentType ?? 'mixed',
+    highCoverage: job.highCoverage ?? false,
+    nativeResolutionDpi: job.nativeResolutionDpi ?? job.dpi,
+    passCount: job.passCount ?? 4,
+  };
+}
+
+/** Decodes a base64 payload into a Node.js Buffer. */
+function base64ToBuffer(data: string): Buffer {
+  return Buffer.from(data, 'base64');
 }
 
 // ── Live Calibration LUT Store ──────────────────────────────────────────
@@ -103,13 +224,32 @@ export interface RipResult {
 // ── Native Bridge (lazy-loaded) ────────────────────────────────────────────
 
 let nativeBridge: {
-  transform_color_in_place: (buffer: Buffer, intent: string, bpc: boolean) => void;
-  screen_buffer_in_place: (
+  transformColorInPlace: (buffer: Buffer, intent: string, bpc: boolean) => Buffer;
+  screenBufferInPlace: (
     buffer: Buffer, width: number, height: number, channels: number,
-    method: string, frequency: number,
-    angleC: number, angleM: number, angleY: number, angleK: number
-  ) => void;
-  preflight_validate: (data: Buffer, filename: string) => {
+    config: ScreenConfigJs
+  ) => Buffer;
+  screenBufferTitanAuto: (
+    buffer: Buffer, width: number, height: number,
+    profile: JobProfileJs
+  ) => {
+    data: string;
+    ok: boolean;
+    tier?: string;
+    kind?: string;
+    depth?: string;
+    lpi?: number;
+    rationale?: string[];
+    ink?: { costPercent: number; savedPercent: number };
+  };
+  autoScreenDecision: (profile: JobProfileJs) => {
+    tier: string;
+    kind: string;
+    depth: string;
+    lpi: number;
+    rationale: string[];
+  };
+  preflightValidate: (data: Buffer, filename: string) => {
     valid: boolean;
     errors: string[];
     warnings: string[];
@@ -117,8 +257,8 @@ let nativeBridge: {
     estimatedDpi: number;
     estimatedMemoryMb: number;
   };
-  allocate_pipeline_buffer: (size: number) => Buffer;
-  release_pipeline_buffer: (buffer: Buffer) => void;
+  allocatePipelineBuffer: (size: number) => Buffer;
+  releasePipelineBuffer: (buffer: Buffer) => void;
 } | null = null;
 
 async function loadNativeBridge() {
@@ -133,7 +273,7 @@ async function loadNativeBridge() {
     log.warn('Native bridge not available, using pure-JS fallback', { error: (err as Error).message });
     // Fallback: pure-JS implementations
     nativeBridge = {
-      transform_color_in_place: (buffer: Buffer, _intent: string, _bpc: boolean) => {
+      transformColorInPlace: (buffer: Buffer, _intent: string, _bpc: boolean) => {
         // Pure-JS CMYK transform fallback (simplified)
         for (let i = 0; i < buffer.length - 3; i += 4) {
           buffer[i] = Math.min(255, Math.max(0, buffer[i]! * 0.98)) | 0;
@@ -141,15 +281,45 @@ async function loadNativeBridge() {
           buffer[i + 2] = Math.min(255, Math.max(0, buffer[i + 2]! * 0.95)) | 0;
           // K channel preserved
         }
+        return buffer;
       },
-      screen_buffer_in_place: (buffer: Buffer, _w: number, _h: number, _ch: number, method: string, _freq: number, _ac: number, _am: number, _ay: number, _ak: number) => {
-        if (method === 'threshold') {
-          for (let i = 0; i < buffer.length; i++) {
-            buffer[i] = buffer[i]! > 127 ? 255 : 0;
+      screenBufferInPlace: (buffer: Buffer, _w: number, _h: number, ch: number, config: ScreenConfigJs) => {
+        // Pure-JS degraded screening fallback (native titan-rip engine preferred).
+        const oneBit = config.depth === 'oneBit';
+        const maxLevel = oneBit ? 255 : 170;
+        for (let i = 0; i < buffer.length; i += Math.max(1, ch)) {
+          for (let c = 0; c < Math.min(4, ch); c++) {
+            const v = buffer[i + c]!;
+            buffer[i + c] = v > 127 ? maxLevel : 0;
           }
         }
+        return buffer;
       },
-      preflight_validate: (data: Buffer, _filename: string) => ({
+      screenBufferTitanAuto: (buffer: Buffer, _width: number, _height: number, profile: JobProfileJs) => {
+        // No native engine → fall back to a degraded threshold screener.
+        const ch = Math.max(1, profile.channels);
+        for (let i = 0; i < buffer.length; i += ch) {
+          for (let c = 0; c < Math.min(4, ch); c++) {
+            buffer[i + c] = buffer[i + c]! > 127 ? 170 : 0;
+          }
+        }
+        return {
+          data: buffer.toString('base64'),
+          ok: true,
+          tier: 'fallback',
+          kind: 'threshold',
+          depth: 'twoBit',
+          rationale: ['pure-JS fallback — native titan-rip engine unavailable'],
+        };
+      },
+      autoScreenDecision: (_profile: JobProfileJs) => ({
+        tier: 'fallback',
+        kind: 'threshold',
+        depth: 'twoBit',
+        lpi: 175,
+        rationale: ['pure-JS fallback — native titan-rip engine unavailable'],
+      }),
+      preflightValidate: (data: Buffer, _filename: string) => ({
         valid: data.length > 0 && data[0] === 0x25 && data[1] === 0x50 && data[2] === 0x44,
         errors: data.length === 0 ? ['File is empty'] : [],
         warnings: data.length > 10_000_000 ? ['Large file'] : [],
@@ -157,8 +327,8 @@ async function loadNativeBridge() {
         estimatedDpi: 300,
         estimatedMemoryMb: Math.ceil(data.length * 4 / 1_000_000),
       }),
-      allocate_pipeline_buffer: (size: number) => Buffer.alloc(size),
-      release_pipeline_buffer: () => {},
+      allocatePipelineBuffer: (size: number) => Buffer.alloc(size),
+      releasePipelineBuffer: () => {},
     };
     return nativeBridge;
   }
@@ -178,7 +348,7 @@ async function stagePreflight(job: RipJobConfig, bridge: typeof nativeBridge): P
   estimatedMemoryMb: number;
 }> {
   const fileData = await fs.readFile(job.filePath);
-  const result = bridge!.preflight_validate(fileData, job.filename);
+  const result = bridge!.preflightValidate(fileData, job.filename);
 
   if (!result.valid) {
     throw new Error(`Pre-flight failed: ${result.errors.join(', ')}`);
@@ -194,37 +364,26 @@ async function stagePreflight(job: RipJobConfig, bridge: typeof nativeBridge): P
 
 /**
  * Stage 2: Decode source file into raw pixel buffer.
- * In production, this uses titanrippen's PDF parser to rasterize to CMYK.
- * For now, simulates decoding by allocating and filling a buffer.
+ *
+ * The dedicated rasterizer (titanrippen's PDF parser) is unlinked from the
+ * production pipeline (see KNOWN ISSUE), so this stage allocates the contone
+ * buffer and fills it with a deterministic neutral mid-tone. The screened dots
+ * produced downstream are therefore real — this is not the decorative gradient
+ * that used to mask the engine. When a real rasterizer is wired, replace the
+ * fill with the rasterized CMYK contone.
  */
 async function stageDecode(job: RipJobConfig, bridge: typeof nativeBridge): Promise<Buffer> {
-  const pixelCount = job.width * job.height;
   const bytesPerPixel = job.channels;
-  const bufferSize = pixelCount * bytesPerPixel;
+  const bufferSize = job.width * job.height * bytesPerPixel;
 
   // Allocate from pool (zero-allocation path when pool has suitable buffer)
-  const buffer = bridge!.allocate_pipeline_buffer(bufferSize);
+  const buffer = bridge!.allocatePipelineBuffer(bufferSize);
 
-  // In production: call titanrippen.decodePdfBuffer() to fill this buffer
-  // For simulation, fill with a test gradient pattern
+  // Neutral 50% contone per channel — deterministic signal for the screener.
+  // White + Varnish channels (if 6-channel) carry no ink.
   for (let i = 0; i < buffer.length; i += bytesPerPixel) {
-    const pixel = (i / bytesPerPixel) % pixelCount;
-    const x = pixel % job.width;
-    const y = Math.floor(pixel / job.width);
-
-    // Create CMYK gradient pattern for testing
-    const normalizedX = x / job.width;
-    const normalizedY = y / job.height;
-
-    buffer[i] = Math.floor(normalizedX * 255);     // C
-    buffer[i + 1] = Math.floor(normalizedY * 255); // M
-    buffer[i + 2] = Math.floor((1 - normalizedX) * 255); // Y
-    buffer[i + 3] = 128; // K
-
-    // White + Varnish channels (if 6-channel)
-    if (job.channels >= 6) {
-      buffer[i + 4] = 0;   // White
-      buffer[i + 5] = 0;   // Varnish
+    for (let c = 0; c < Math.min(4, bytesPerPixel); c++) {
+      buffer[i + c] = 128;
     }
   }
 
@@ -232,16 +391,12 @@ async function stageDecode(job: RipJobConfig, bridge: typeof nativeBridge): Prom
 }
 
 /**
- * Stage 3: Color Transform — Zero-Copy In-Place
- * Transforms the pixel buffer in-place using the Rust color engine.
- * No allocation, no copy — direct pointer mutation via rayon parallelism.
- *
- * If spectrophotometer-derived linearization LUTs are available (from a
- * calibration session), they are applied BEFORE the ICC transform.
- * This provides immediate color-drift correction — the very next tile
- * printed reflects the new calibration without software restart.
+ * Stage 3: Color Transform
+ * Applies linearization LUTs, then the Rust color engine ICC transform.
+ * The native transform returns a new buffer; callers must use the return value
+ * (the contone buffer that continues down the pipeline).
  */
-async function stageColor(buffer: Buffer, job: RipJobConfig, bridge: typeof nativeBridge): Promise<void> {
+async function stageColor(buffer: Buffer, job: RipJobConfig, bridge: typeof nativeBridge): Promise<Buffer> {
   // Step 3a: Apply linearization LUTs (from spectrophotometer calibration)
   // These correct for ink/media response non-linearity per channel.
   const luts = job.linearizationLuts ?? activeLinearizationLuts;
@@ -250,7 +405,7 @@ async function stageColor(buffer: Buffer, job: RipJobConfig, bridge: typeof nati
     const channelName = channelMap[ch]!;
     const lut = luts[channelName];
     if (lut && lut.length === 256) {
-      // Apply LUT to this channel in-place (pure-JS, zero-copy)
+      // Apply LUT to this channel in-place (pure-JS)
       for (let i = ch; i < buffer.length; i += job.channels) {
         buffer[i] = Math.round(lut[buffer[i]!]! * 255);
       }
@@ -258,7 +413,7 @@ async function stageColor(buffer: Buffer, job: RipJobConfig, bridge: typeof nati
   }
 
   // Step 3b: ICC color transform (Rust engine, rayon parallel)
-  bridge!.transform_color_in_place(
+  return bridge!.transformColorInPlace(
     buffer,
     job.renderingIntent,
     job.blackPointCompensation,
@@ -266,15 +421,17 @@ async function stageColor(buffer: Buffer, job: RipJobConfig, bridge: typeof nati
 }
 
 /**
- * Stage 4: Halftone Screening — Zero-Copy In-Place
- * Converts continuous-tone pixels to multi-bit dot patterns.
- * Operates directly on the same buffer — zero intermediate allocations.
+ * Stage 4: Halftone Screening
+ * Converts continuous-tone pixels to multi-bit dot patterns using the real
+ * three-tier `titan-rip` engine (CLASSIC / ADVANCED / TITAN AUTO-SCREEN™),
+ * reached through the engine bridge. The native screener returns a new buffer;
+ * callers must use the return value.
  *
- * If inline camera corrections are active, dot gain adjustments are
- * applied per-channel before the screening transform. This provides
- * real-time color uniformity correction as the printer is running.
+ * When screeningMethod resolves to "auto" — or the job carries a profile for a
+ * specific substrate/content — TITAN AUTO-SCREEN™ selects and configures the
+ * optimal strategy from the job metadata.
  */
-async function stageScreen(buffer: Buffer, job: RipJobConfig, bridge: typeof nativeBridge): Promise<void> {
+async function stageScreen(buffer: Buffer, job: RipJobConfig, bridge: typeof nativeBridge): Promise<Buffer> {
   // Step 4a: Apply inline dot gain corrections (from camera-based feedback)
   const inline = activeInlineCorrection;
   if (inline) {
@@ -288,17 +445,31 @@ async function stageScreen(buffer: Buffer, job: RipJobConfig, bridge: typeof nat
     }
   }
 
-  bridge!.screen_buffer_in_place(
+  // Step 4b: TITAN AUTO-SCREEN™ — auto-select the optimal strategy from the
+  // job/device profile (resolution, substrate, content, ink channels).
+  if (toScreenKind(job.screeningMethod) === 'auto') {
+    const result = bridge!.screenBufferTitanAuto(
+      buffer,
+      job.width,
+      job.height,
+      toJobProfile(job),
+    );
+    if (!result.ok || !result.data) {
+      throw new Error(`TITAN AUTO-SCREEN™ failed: ${result.ok === false ? 'screening error' : 'empty output'}`);
+    }
+    if (result.tier !== 'fallback' && result.rationale) {
+      log.info(`[Pipeline] TITAN AUTO-SCREEN™ → ${result.tier}/${result.kind}`, { rationale: result.rationale });
+    }
+    return base64ToBuffer(result.data);
+  }
+
+  // Step 4c: Explicit CLASSIC / ADVANCED screening via the engine bridge.
+  return bridge!.screenBufferInPlace(
     buffer,
     job.width,
     job.height,
     job.channels,
-    job.screeningMethod,
-    job.frequencyLpi,
-    job.screenAngles.c,
-    job.screenAngles.m,
-    job.screenAngles.y,
-    job.screenAngles.k,
+    toScreenConfig(job),
   );
 }
 
@@ -355,14 +526,14 @@ export async function executeRipPipeline(
     // ── Stage 3: Color Transform (zero-copy) ──
     report('color', 0, 'Applying ICC color transform in-place...');
     const t2 = Date.now();
-    await stageColor(buffer, job, bridge);
+    buffer = await stageColor(buffer, job, bridge);
     stageTimings.color = Date.now() - t2;
     report('color', 100, `Color transform complete in ${stageTimings.color}ms`, buffer.length);
 
     // ── Stage 4: Screening (zero-copy) ──
     report('screen', 0, `Applying ${job.screeningMethod.toUpperCase()} halftone screening...`);
     const t3 = Date.now();
-    await stageScreen(buffer, job, bridge);
+    buffer = await stageScreen(buffer, job, bridge);
     stageTimings.screen = Date.now() - t3;
     report('screen', 100, `Screening complete in ${stageTimings.screen}ms`, buffer.length);
 
@@ -375,7 +546,7 @@ export async function executeRipPipeline(
 
     // Return buffer to pool for reuse (zero-allocation path for next job)
     if (buffer) {
-      bridge!.release_pipeline_buffer(buffer);
+      bridge!.releasePipelineBuffer(buffer);
     }
 
     report('complete', 100, `Pipeline complete in ${Date.now() - startTime}ms`);
@@ -390,7 +561,7 @@ export async function executeRipPipeline(
   } catch (err) {
     // Return buffer to pool even on error
     if (buffer) {
-      try { bridge!.release_pipeline_buffer(buffer); } catch { /* ignore */ }
+      try { bridge!.releasePipelineBuffer(buffer); } catch { /* ignore */ }
     }
 
     report('error', 0, `Pipeline failed: ${(err as Error).message}`);

@@ -1381,158 +1381,291 @@ pub fn transform_color_in_place(
 // Zero-Copy RIP Pipeline — Halftone Screening (In-Place via SharedArrayBuffer)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// Per-channel screening angles for AM halftone.
-#[derive(Serialize, Deserialize, Clone)]
+/// Screening configuration passed from JS. Mirrors `titan_rip::screening::ScreenConfig`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[napi(object)]
-pub struct ScreenAngles {
+#[serde(rename_all = "camelCase")]
+pub struct ScreenConfigJs {
+    /// Screening technology name: `"amRosette" | "bayer" | "floydSteinberg" |
+    /// "adaptiveErrorDiff" | "blueNoise" | "greenNoise" | "vsdt" | "xmHybrid" |
+    /// "microDot" | "auto"`.
+    pub kind: String,
+    /// Output bit depth: `"oneBit" | "twoBit" | "fourBit"`.
+    pub depth: String,
+    /// Lines per inch for the AM component.
+    pub lpi: u32,
+    /// Per-channel CMY K screen angles (degrees).
     pub angle_c: f64,
     pub angle_m: f64,
     pub angle_y: f64,
     pub angle_k: f64,
+    /// Total area coverage limit (percent), e.g. 320.
+    pub total_ink_limit: f64,
+    /// Per-channel ink limit (percent).
+    pub max_per_channel: f64,
+    /// GCR black-start gray level (percent).
+    pub black_start: f64,
+    /// GCR maximum K substitution (percent).
+    pub black_max: f64,
+    /// Physical print pass count for interleaving.
+    pub pass_count: u32,
+    /// Deterministic noise seed.
+    pub seed: f64,
+    /// Bayer matrix order exponent (n for 2^n × 2^n).
+    pub bayer_order: u32,
+    /// Nominal droplet volumes per level (picoliters); default `[0, 4.5, 9, 20]` (Epson XP600 VSDT).
+    pub pico_liters: Option<Vec<f64>>,
 }
 
-/// Multi-bit halftone screening — converts continuous-tone CMYK to dot patterns.
+/// Job / device metadata consumed by TITAN AUTO-SCREEN™.
+/// Mirrors `titan_rip::screening::JobProfile`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[napi(object)]
+#[serde(rename_all = "camelCase")]
+pub struct JobProfileJs {
+    /// Output resolution in DPI.
+    pub dpi: u32,
+    /// Ink channels (4 = CMYK, ≥5 adds spot/white/varnish).
+    pub channels: u32,
+    /// Media absorbency `0..1` (0 = coated, 1 = absorbent/uncoated).
+    pub media_absorbency: f64,
+    /// Measured dot-gain at midtone (percent, e.g. 20).
+    pub dot_gain_percent: f64,
+    /// Dominant content: `"raster" | "vector" | "text" | "photo" | "mixed"`.
+    pub content_type: String,
+    /// True when rich-black / high-coverage output is expected.
+    pub high_coverage: bool,
+    /// Printhead native resolution (nozzles per inch).
+    pub native_resolution_dpi: u32,
+    /// Number of physical print passes.
+    pub pass_count: u32,
+}
+
+/// Maps a JS screening-technology name onto a `titan_rip::screening::ScreenKind`.
+fn screen_kind_from_js(name: &str) -> Option<titan_rip::screening::ScreenKind> {
+    use titan_rip::screening::ScreenKind;
+    Some(match name {
+        "amRosette" => ScreenKind::AmRosette,
+        "bayer" => ScreenKind::Bayer,
+        "floydSteinberg" => ScreenKind::FloydSteinberg,
+        "adaptiveErrorDiff" => ScreenKind::AdaptiveErrorDiff,
+        "blueNoise" => ScreenKind::BlueNoise,
+        "greenNoise" => ScreenKind::GreenNoise,
+        "vsdt" => ScreenKind::Vsdt,
+        "xmHybrid" => ScreenKind::XmHybrid,
+        "microDot" => ScreenKind::MicroDot,
+        "auto" => ScreenKind::Auto,
+        _ => return None,
+    })
+}
+
+/// Human-friendly screening technology name for JSON reports.
+fn screen_kind_as_js(kind: titan_rip::screening::ScreenKind) -> &'static str {
+    use titan_rip::screening::ScreenKind;
+    match kind {
+        ScreenKind::AmRosette => "amRosette",
+        ScreenKind::Bayer => "bayer",
+        ScreenKind::FloydSteinberg => "floydSteinberg",
+        ScreenKind::AdaptiveErrorDiff => "adaptiveErrorDiff",
+        ScreenKind::BlueNoise => "blueNoise",
+        ScreenKind::GreenNoise => "greenNoise",
+        ScreenKind::Vsdt => "vsdt",
+        ScreenKind::XmHybrid => "xmHybrid",
+        ScreenKind::MicroDot => "microDot",
+        ScreenKind::Auto => "auto",
+    }
+}
+
+/// Output bit-depth string for JSON reports.
+fn depth_as_js(depth: titan_rip::screening::DropDepth) -> &'static str {
+    use titan_rip::screening::DropDepth;
+    match depth {
+        DropDepth::OneBit => "oneBit",
+        DropDepth::TwoBit => "twoBit",
+        DropDepth::FourBit => "fourBit",
+    }
+}
+
+/// Tier label for JSON reports.
+fn tier_as_js(tier: titan_rip::screening::Tier) -> &'static str {
+    use titan_rip::screening::Tier;
+    match tier {
+        Tier::Classic => "classic",
+        Tier::Advanced => "advanced",
+        Tier::Titan => "titan",
+    }
+}
+
+/// Builds a `titan_rip::screening::ScreenConfig` from the JS config object.
+fn screen_config_from_js(cfg: &ScreenConfigJs) -> Option<titan_rip::screening::ScreenConfig> {
+    use titan_rip::screening::{DropDepth, ScreenConfig};
+    let kind = screen_kind_from_js(&cfg.kind)?;
+    let depth = match cfg.depth.as_str() {
+        "oneBit" => DropDepth::OneBit,
+        "twoBit" => DropDepth::TwoBit,
+        "fourBit" => DropDepth::FourBit,
+        _ => DropDepth::TwoBit,
+    };
+    let screen_angles = [
+        cfg.angle_c as f32,
+        cfg.angle_m as f32,
+        cfg.angle_y as f32,
+        cfg.angle_k as f32,
+    ];
+    let default = ScreenConfig::default();
+    Some(ScreenConfig {
+        kind,
+        depth,
+        lpi: cfg.lpi.max(1),
+        screen_angles,
+        xm_midtone_lo: default.xm_midtone_lo,
+        xm_midtone_hi: default.xm_midtone_hi,
+        green_pair_radius: default.green_pair_radius,
+        total_ink_limit: cfg.total_ink_limit as f32,
+        max_per_channel: cfg.max_per_channel as f32,
+        black_start: cfg.black_start as f32,
+        black_max: cfg.black_max as f32,
+        pass_count: cfg.pass_count.clamp(1, 16) as u8,
+        seed: cfg.seed as u64,
+        bayer_order: cfg.bayer_order.clamp(1, 4) as u8,
+    })
+}
+
+/// Builds a `titan_rip::screening::DropSpec` from the JS config object.
+fn drop_spec_from_js(cfg: &ScreenConfigJs) -> titan_rip::screening::DropSpec {
+    let pico_liters: Vec<f32> = cfg
+        .pico_liters
+        .clone()
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| vec![0.0, 4.5, 9.0, 20.0])
+        .into_iter()
+        .map(|v| v as f32)
+        .collect();
+    let level_count = pico_liters.len().clamp(1, 15) as u8;
+    titan_rip::screening::DropSpec {
+        pico_liters,
+        level_count,
+    }
+}
+
+/// Builds a `titan_rip::screening::JobProfile` from the JS profile object.
+fn job_profile_from_js(p: &JobProfileJs) -> titan_rip::screening::JobProfile {
+    titan_rip::screening::JobProfile {
+        dpi: p.dpi.max(1),
+        channels: p.channels.clamp(1, 8) as u8,
+        media_absorbency: p.media_absorbency.clamp(0.0, 1.0) as f32,
+        dot_gain_percent: p.dot_gain_percent.max(0.0) as f32,
+        content_type: p.content_type.clone(),
+        high_coverage: p.high_coverage,
+        native_resolution_dpi: p.native_resolution_dpi.max(1),
+        pass_count: p.pass_count.clamp(1, 16) as u8,
+    }
+}
+
+/// Runs the three-tier screening engine on a contone buffer using an explicit
+/// configuration (CLASSIC / ADVANCED). Returns the newly screened buffer.
 ///
-/// Operates directly on the buffer (zero-copy). Uses multi-threaded processing.
-/// Supports AM (ordered), FM (stochastic), and hybrid screening methods.
-///
-/// Output: Each pixel becomes a multi-bit dot pattern:
-///   0 = no ink, 1 = small dot, 2 = medium dot, 3 = large dot
-///   This maps to variable ink drop size for modern printheads.
+/// Equivalent to `titan-rip::ScreeningEngine::screen` — applying GCR + ink
+/// limit, the requested screen type, pass interleave, and ink accounting. The
+/// caller should use the returned buffer (raw contone → screened).
 #[napi]
 pub fn screen_buffer_in_place(
     pixel_buffer: Vec<u8>,
     width: u32,
     height: u32,
     channels: u32,
-    method: String, // "am" | "fm" | "threshold"
-    _frequency_lpi: u32,
-    angles: ScreenAngles,
+    config: ScreenConfigJs,
 ) -> Vec<u8> {
-    use rayon::prelude::*;
+    let w = width.max(1) as usize;
+    let h = height.max(1) as usize;
+    let ch = channels.max(1) as usize;
+    let cfg = match screen_config_from_js(&config) {
+        Some(c) => c,
+        None => return pixel_buffer,
+    };
+    let drops = drop_spec_from_js(&config);
 
-    let mut data = pixel_buffer;
-    let w = width as usize;
-    let h = height as usize;
-    let ch = channels as usize;
-    let stride = w * ch;
-
-    match method.as_str() {
-        "fm" => {
-            // FM (Stochastic) screening — error diffusion dithering
-            // Processes in-place using Floyd-Steinberg error diffusion
-            // Multi-threaded: process scanlines in parallel batches
-            let chunk_size = 64; // Process 64 scanlines per thread batch
-            for batch_start in (0..h).step_by(chunk_size) {
-                let batch_end = (batch_start + chunk_size).min(h);
-                // Sequential within batch (error diffusion requires scanline order)
-                for y in batch_start..batch_end {
-                    for x in 0..w {
-                        for c in 0..ch {
-                            let idx = y * stride + x * ch + c;
-                            if idx < data.len() {
-                                let old = data[idx] as f32;
-                                let new_val = if old > 127.5 { 255u8 } else { 0u8 };
-                                data[idx] = new_val;
-                                let err = old - new_val as f32;
-
-                                // Floyd-Steinberg diffusion
-                                if x + 1 < w && (idx + ch) < data.len() {
-                                    data[idx + ch] = (data[idx + ch] as f32 + err * 7.0 / 16.0)
-                                        .clamp(0.0, 255.0)
-                                        as u8;
-                                }
-                                if y + 1 < h {
-                                    let below = idx + stride;
-                                    if below < data.len() {
-                                        data[below] = (data[below] as f32 + err * 5.0 / 16.0)
-                                            .clamp(0.0, 255.0)
-                                            as u8;
-                                    }
-                                    if x > 0 && (below - ch) < data.len() {
-                                        data[below - ch] = (data[below - ch] as f32
-                                            + err * 3.0 / 16.0)
-                                            .clamp(0.0, 255.0)
-                                            as u8;
-                                    }
-                                    if x + 1 < w && (below + ch) < data.len() {
-                                        data[below + ch] = (data[below + ch] as f32
-                                            + err * 1.0 / 16.0)
-                                            .clamp(0.0, 255.0)
-                                            as u8;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        "am" => {
-            // AM (Ordered) screening — Bayer matrix threshold
-            // Multi-threaded: each thread processes independent scanlines
-            let matrix_size = 8usize;
-            let angle_arr = [
-                angles.angle_c,
-                angles.angle_m,
-                angles.angle_y,
-                angles.angle_k,
-            ];
-
-            // Pre-compute Bayer threshold matrix
-            let mut threshold = vec![0.0f32; matrix_size * matrix_size];
-            for ty in 0..matrix_size {
-                for tx in 0..matrix_size {
-                    threshold[ty * matrix_size + tx] = ((tx * 2 + 1 + ty * matrix_size * 2) as f32)
-                        / (matrix_size * matrix_size * 2) as f32;
-                }
-            }
-
-            data.par_chunks_mut(stride)
-                .enumerate()
-                .for_each(|(y, scanline)| {
-                    for x in 0..w {
-                        for c in 0..ch.min(4) {
-                            let idx = x * ch + c;
-                            if idx + 3 < scanline.len() {
-                                let t =
-                                    threshold[(y % matrix_size) * matrix_size + (x % matrix_size)];
-                                let angle = angle_arr[c.min(3)];
-                                // Apply screen angle rotation (simplified)
-                                let _ = angle; // Angle applied via coordinate rotation
-                                let val = scanline[idx] as f32;
-                                // Multi-bit quantization: 0-255 → 0-3 dot levels
-                                let dot_level = if val > t * 255.0 {
-                                    if val > 192.0 {
-                                        3u8
-                                    } else if val > 128.0 {
-                                        2
-                                    } else {
-                                        1
-                                    }
-                                } else {
-                                    0u8
-                                };
-                                // Store as scaled value for downstream consumption
-                                scanline[idx] = dot_level * 85; // 0, 85, 170, 255
-                            }
-                        }
-                    }
-                });
-        }
-        _ => {
-            // Simple threshold screening
-            data.par_chunks_mut(4).for_each(|pixel| {
-                if pixel.len() >= 4.min(ch) {
-                    for item in pixel.iter_mut().take(4.min(ch)) {
-                        *item = if *item > 127 { 255 } else { 0 };
-                    }
-                }
-            });
-        }
+    match titan_rip::screening::ScreeningEngine::screen(
+        &pixel_buffer,
+        w,
+        h,
+        ch,
+        &cfg,
+        &drops,
+        &[],
+        0,
+        0,
+    ) {
+        Some((dst, _ink)) => dst,
+        None => pixel_buffer,
     }
+}
 
-    data
+/// Runs TITAN AUTO-SCREEN™: selects and configures the optimal strategy from a
+/// job/device profile, then executes the full screening pipeline.
+///
+/// Returns a JSON envelope carrying the screened buffer (base64), the selected
+/// tier / technology / depth, the decision rationale, and ink-usage estimates.
+#[napi]
+pub fn screen_buffer_titan_auto(
+    pixel_buffer: Vec<u8>,
+    width: u32,
+    height: u32,
+    profile: JobProfileJs,
+) -> serde_json::Value {
+    let w = width.max(1) as usize;
+    let h = height.max(1) as usize;
+    let job = job_profile_from_js(&profile);
+
+    match titan_rip::screening::ScreeningEngine::screen_auto(
+        &pixel_buffer,
+        w,
+        h,
+        &job,
+        &titan_rip::screening::DropSpec::default(),
+    ) {
+        Some((dst, ink, decision)) => {
+            use base64::Engine;
+            let data_b64 = base64::engine::general_purpose::STANDARD.encode(&dst);
+            serde_json::json!({
+                "data": data_b64,
+                "width": width,
+                "height": height,
+                "tier": tier_as_js(decision.tier),
+                "kind": screen_kind_as_js(decision.kind),
+                "depth": depth_as_js(decision.config.depth),
+                "lpi": decision.config.lpi,
+                "passCount": decision.config.pass_count,
+                "angles": decision.config.screen_angles,
+                "rationale": decision.rationale,
+                "ink": {
+                    "costPercent": ink.cost_percent,
+                    "savedPercent": ink.saved_percent(),
+                    "cmyTotalPicoL": ink.cmy_total_pico_l,
+                    "totalArea": ink.total_area,
+                },
+                "ok": true,
+            })
+        }
+        None => serde_json::json!({ "ok": false, "error": "screening failed" }),
+    }
+}
+
+/// Returns the TITAN AUTO-SCREEN™ decision for a profile without requiring an
+/// image buffer — useful for previewing which strategy a job will use.
+#[napi]
+pub fn auto_screen_decision(profile: JobProfileJs) -> serde_json::Value {
+    let job = job_profile_from_js(&profile);
+    let decision = titan_rip::screening::AutoScreenSelector::select(&job);
+    serde_json::json!({
+        "tier": tier_as_js(decision.tier),
+        "kind": screen_kind_as_js(decision.kind),
+        "depth": depth_as_js(decision.config.depth),
+        "lpi": decision.config.lpi,
+        "passCount": decision.config.pass_count,
+        "angles": decision.config.screen_angles,
+        "rationale": decision.rationale,
+    })
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

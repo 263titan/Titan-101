@@ -2340,6 +2340,7 @@ dependencies = [
 name = "titan-engine-bridge"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "motion-hal",
  "napi",
  "napi-build",
