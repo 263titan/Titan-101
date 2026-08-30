@@ -24,7 +24,7 @@ import { setupTruePathIPCHandlers } from './cutPipeline.js';
 import { setupInterpolationHandlers } from './interpolationPipeline.js';
 import { setupProductionIntelHandlers } from './intelPipeline.js';
 import { setupDaemonBridge } from './daemonBridge.js';
-import { spectralToLab, estimateSpectral, type LabTriple } from './colorvision-bridge.js';
+import { computeDeltaE, validateICC, mapToGamut, findNearestSpotColor, verifyG7, convertColor, inferSpectralFromRgb, computeInlineCorrections, type LabTriple } from './colorvision-bridge.js';
 import { setupGoogleOAuthHandlers } from './auth/google-oauth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -699,15 +699,38 @@ function registerIpcHandlers(): void {
     return { correction: getInlineCorrection() };
   });
 
-  // ── ColorVision gRPC Bridge (native Rust engine) ─────────────────────────
+  // ── ColorVision gRPC Bridge (native color engine) ────────────────────────
 
-  ipcMain.handle('colorvision:spectral-to-lab', async (_e, { bands, illuminant }: { bands: number[]; illuminant?: string }) => {
-    return spectralToLab(bands, illuminant);
+  ipcMain.handle('colorvision:compute-delta-e', async (_e, { lab1, lab2, formula }: { lab1: LabTriple; lab2: LabTriple; formula?: number }) => {
+    return computeDeltaE(lab1, lab2, formula);
   });
 
-  ipcMain.handle('colorvision:estimate-spectral', async (_e, { lab, cmykDensities, substrateId }: { lab: LabTriple | null; cmykDensities: number[] | null; substrateId: string }) => {
-    const cmyk = cmykDensities ? new Uint8Array(cmykDensities) : null;
-    return estimateSpectral(lab, cmyk, substrateId);
+  ipcMain.handle('colorvision:validate-icc', async (_e, { profileData }: { profileData: string }) => {
+    return validateICC(profileData);
+  });
+
+  ipcMain.handle('colorvision:map-to-gamut', async (_e, { lab, intent }: { lab: LabTriple; intent?: number }) => {
+    return mapToGamut(lab, intent);
+  });
+
+  ipcMain.handle('colorvision:find-nearest-spot-color', async (_e, { lab, library }: { lab: LabTriple; library?: number }) => {
+    return findNearestSpotColor(lab, library);
+  });
+
+  ipcMain.handle('colorvision:verify-g7', async (_e, { measurements }: { measurements: Array<{ density: number; lab: LabTriple }> }) => {
+    return verifyG7(measurements);
+  });
+
+  ipcMain.handle('colorvision:convert-color', async (_e, { from, toType, intent }: { from: { type: string; values: number[] }; toType: string; intent?: string }) => {
+    return convertColor(from, toType, intent);
+  });
+
+  ipcMain.handle('colorvision:infer-spectral-from-rgb', async (_e, { rgbPixels, substrateReflectance, inkDensityTarget, illuminant }: { rgbPixels: number[]; substrateReflectance?: number; inkDensityTarget?: number; illuminant?: string }) => {
+    return inferSpectralFromRgb(Uint8Array.from(rgbPixels), substrateReflectance, inkDensityTarget, illuminant);
+  });
+
+  ipcMain.handle('colorvision:compute-inline-corrections', async (_e, { frameAnalyses }: { frameAnalyses: Array<{ targetAnalyses: Array<{ channel: string; deltaE: number; density: number }> }> }) => {
+    return computeInlineCorrections(frameAnalyses);
   });
 
   // ── Nesting & Spooler IPC ──────────────────────────────────────────────

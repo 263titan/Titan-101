@@ -4,3 +4,4 @@
 export * as truepath from './generated/truepath.js';
 export * as certSrv from './generated/cert_srv.js';
 export * as titanflow from './generated/titanflow.js';
+export * as colorvision from './generated/colorvision.js';

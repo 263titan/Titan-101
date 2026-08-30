@@ -16,7 +16,7 @@ export function SpectralGamutView() {
     setGamutComputing(true);
     try {
       const api = window.titanPrintsync;
-      if (!api?.colorvision?.estimateSpectral) {
+      if (!api?.colorvision?.mapToGamut) {
         // Generate synthetic gamut for demo
         const points = generateSyntheticGamut();
         setGamutBoundary(points);
@@ -24,23 +24,15 @@ export function SpectralGamutView() {
       }
 
       const points: Array<{ a: number; b: number; L: number }> = [];
-      // Sample 2000 random recipes for gamut boundary
-      for (let i = 0; i < 2000; i++) {
-        const c = Math.random() * 100;
-        const m = Math.random() * 100;
-        const y = Math.random() * 100;
-        const k = Math.random() * 50;
+      // Sample Lab space and collect gamut-mapped boundary points
+      for (let i = 0; i < 1400; i++) {
+        const L = 20 + Math.random() * 70;
+        const a = (Math.random() - 0.5) * 200;
+        const b = (Math.random() - 0.5) * 200;
         try {
-          const result = await api.colorvision.estimateSpectral(
-            null,
-            Array.from(new Uint8Array([c, m, y, k, 0, 0, 0])),
-            'coated_white',
-          );
-          if (result.spectralReflectance?.length > 0) {
-            const lab = await api.colorvision.spectralToLab(result.spectralReflectance);
-            if (lab?.lab) {
-              points.push({ a: lab.lab.a, b: lab.lab.b, L: lab.lab.l });
-            }
+          const result = await api.colorvision.mapToGamut({ l: L, a, b }, 1 /* perceptual */);
+          if (!result.inGamut) {
+            points.push({ a: result.mapped.a, b: result.mapped.b, L: result.mapped.l });
           }
         } catch { /* skip failed samples */ }
       }
@@ -161,8 +153,8 @@ export function SpectralGamutView() {
       <div className="flex-1 relative min-h-0">
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full rounded-lg" />
       </div>
-      <div className="text-[9px] text-slate-600 mt-2 text-center">
-        CIELab a*b* chromaticity projection · {gamutBoundary.length} samples
+<div className="text-[9px] text-slate-600 mt-2 text-center">
+        CIELab a*b* gamut projection · {gamutBoundary.length} mapped samples
       </div>
     </div>
   );

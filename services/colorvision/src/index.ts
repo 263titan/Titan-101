@@ -1,6 +1,7 @@
 import * as grpc from '@grpc/grpc-js';
 import http from 'http';
 import { createLogger, SERVICE_PORTS, G7_DELTA_E_PASS_THRESHOLD, getHealthCheckPort } from '@titan/common';
+import { colorvision as cv } from '@titan/networking';
 
 const log = createLogger('colorvision');
 const PORT = SERVICE_PORTS.COLORVISION;
@@ -10,6 +11,39 @@ interface XYZ { X: number; Y: number; Z: number }
 interface RGB { r: number; g: number; b: number }
 
 const D50: XYZ = { X: 0.9642, Y: 1.0, Z: 0.8249 };
+
+function fromProtoLab(lab: cv.LabColor | undefined): Lab {
+  return { L: lab?.l ?? 0, a: lab?.a ?? 0, b: lab?.b ?? 0 };
+}
+
+function toProtoLab(lab: Lab): cv.LabColor {
+  return { l: lab.L, a: lab.a, b: lab.b };
+}
+
+function formulaFromEnum(f: cv.DeltaEFormula): 'de76' | 'de94' | 'de2000' | 'cmc' | 'din99' | 'unsupported' {
+  switch (f) {
+    case cv.DeltaEFormula.DELTA_E_76: return 'de76';
+    case cv.DeltaEFormula.DELTA_E_94: return 'de94';
+    case cv.DeltaEFormula.DELTA_E_2000: return 'de2000';
+    case cv.DeltaEFormula.DELTA_E_CMC: return 'cmc';
+    case cv.DeltaEFormula.DELTA_E_DIN99: return 'din99';
+    default: return 'unsupported';
+  }
+}
+
+function intentFromEnum(i: cv.GamutIntent): string {
+  switch (i) {
+    case cv.GamutIntent.GAMUT_INTENT_PERCEPTUAL: return 'perceptual';
+    case cv.GamutIntent.GAMUT_INTENT_SATURATION: return 'saturation';
+    case cv.GamutIntent.GAMUT_INTENT_RELATIVE: return 'relative';
+    case cv.GamutIntent.GAMUT_INTENT_ABSOLUTE: return 'absolute';
+    default: return 'relative';
+  }
+}
+
+function libraryFromEnum(l: cv.SpotLibrary): 'pantone' | 'hks' {
+  return l === cv.SpotLibrary.SPOT_LIBRARY_HKS ? 'hks' : 'pantone';
+}
 
 function labToXYZ(lab: Lab): XYZ {
   const fy = (lab.L + 16) / 116;
@@ -341,318 +375,290 @@ function computeNPDC(measurements: Array<{ density: number; LAB: Lab }>): Array<
 
 async function main(): Promise<void> {
   const server = new grpc.Server();
-  const mkMethod = (p: string) => ({
-    path: p, requestStream: false, responseStream: false,
-    requestSerialize: (r: unknown) => Buffer.from(JSON.stringify(r)),
-    requestDeserialize: (b: Buffer) => JSON.parse(b.toString()) as unknown,
-    responseSerialize: (r: unknown) => Buffer.from(JSON.stringify(r)),
-    responseDeserialize: (b: Buffer) => JSON.parse(b.toString()) as unknown,
-  });
-
-  server.addService({
-    ComputeDeltaE: mkMethod('/titan.colorvision.v1.ColorVision/ComputeDeltaE'),
-    ValidateICC: mkMethod('/titan.colorvision.v1.ColorVision/ValidateICC'),
-    MapToGamut: mkMethod('/titan.colorvision.v1.ColorVision/MapToGamut'),
-    FindNearestSpotColor: mkMethod('/titan.colorvision.v1.ColorVision/FindNearestSpotColor'),
-    VerifyG7: mkMethod('/titan.colorvision.v1.ColorVision/VerifyG7'),
-    ConvertColor: mkMethod('/titan.colorvision.v1.ColorVision/ConvertColor'),
-  } as unknown as grpc.ServiceDefinition, {
-    ComputeDeltaE: (call: grpc.ServerUnaryCall<{
-      lab1: Lab; lab2: Lab; formula: 'de76' | 'de94' | 'de2000' | 'cmc' | 'din99';
-    }, unknown>, cb: grpc.sendUnaryData<unknown>) => {
-      try {
-        const req = call.request;
-        let deltaE: number;
-        switch (req.formula) {
-          case 'de76': deltaE = deltaE76(req.lab1, req.lab2); break;
-          case 'de94': deltaE = deltaE94(req.lab1, req.lab2); break;
-          case 'de2000': deltaE = deltaE2000(req.lab1, req.lab2); break;
-          case 'cmc': deltaE = deltaECMC(req.lab1, req.lab2); break;
-          case 'din99': deltaE = deltaEDIN99(req.lab1, req.lab2); break;
-          default: cb({ code: grpc.status.INVALID_ARGUMENT, message: `Unknown formula: ${req.formula}` }); return;
-        }
-        deltaE = Math.round(deltaE * 1000) / 1000;
-        cb(null, { deltaE, formula: req.formula, perceptualDifference: perceptualLabel(deltaE) });
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        log.error('ComputeDeltaE failed', new Error(msg));
-        cb({ code: grpc.status.INTERNAL, message: msg });
-      }
-    },
-
-    ValidateICC: (call: grpc.ServerUnaryCall<{ profileData: string }, unknown>, cb: grpc.sendUnaryData<unknown>) => {
-      try {
-        const data = Buffer.from(call.request.profileData, 'base64');
-        const result = parseICCHeader(data);
-        cb(null, result);
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        log.error('ValidateICC failed', new Error(msg));
-        cb({ code: grpc.status.INTERNAL, message: msg });
-      }
-    },
-
-    MapToGamut: (call: grpc.ServerUnaryCall<{
-      lab: Lab; intent: 'perceptual' | 'saturation' | 'relative' | 'absolute';
-    }, unknown>, cb: grpc.sendUnaryData<unknown>) => {
-      try {
-        const result = mapToGamut(call.request.lab, call.request.intent);
-        cb(null, {
-          mapped: { L: Math.round(result.mapped.L * 100) / 100, a: Math.round(result.mapped.a * 100) / 100, b: Math.round(result.mapped.b * 100) / 100 },
-          inGamut: result.inGamut,
-          distance: result.distance,
-        });
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        log.error('MapToGamut failed', new Error(msg));
-        cb({ code: grpc.status.INTERNAL, message: msg });
-      }
-    },
-
-    FindNearestSpotColor: (call: grpc.ServerUnaryCall<{
-      lab: Lab; library: 'pantone' | 'hks';
-    }, unknown>, cb: grpc.sendUnaryData<unknown>) => {
-      try {
-        const library = call.request.library === 'pantone' ? PANTONE_LIBRARY : HKS_LIBRARY;
-        const result = findNearestSpotColor(call.request.lab, library);
-        cb(null, {
-          name: result.name,
-          lab: { L: Math.round(result.lab.L * 100) / 100, a: Math.round(result.lab.a * 100) / 100, b: Math.round(result.lab.b * 100) / 100 },
-          deltaE: Math.round(result.deltaE * 1000) / 1000,
-        });
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        log.error('FindNearestSpotColor failed', new Error(msg));
-        cb({ code: grpc.status.INTERNAL, message: msg });
-      }
-    },
-
-    VerifyG7: (call: grpc.ServerUnaryCall<{
-      measurements: Array<{ density: number; LAB: Lab }>;
-    }, unknown>, cb: grpc.sendUnaryData<unknown>) => {
-      try {
-        const req = call.request;
-        if (req.measurements.length === 0) {
-          cb({ code: grpc.status.INVALID_ARGUMENT, message: 'No measurements provided' }); return;
-        }
-        const npdc = computeNPDC(req.measurements);
-        const neutralDeltas = req.measurements
-          .filter(m => Math.abs(m.LAB.a) < 5 && Math.abs(m.LAB.b) < 5)
-          .map(m => Math.sqrt(m.LAB.a * m.LAB.a + m.LAB.b * m.LAB.b));
-        const maxDeltaE = neutralDeltas.length > 0 ? Math.max(...neutralDeltas) : 0;
-        const pass = maxDeltaE <= G7_DELTA_E_PASS_THRESHOLD;
-        cb(null, { pass, npdc, maxDeltaE: Math.round(maxDeltaE * 100) / 100 });
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        log.error('VerifyG7 failed', new Error(msg));
-        cb({ code: grpc.status.INTERNAL, message: msg });
-      }
-    },
-
-    ConvertColor: (call: grpc.ServerUnaryCall<{
-      from: { type: string; values: number[] };
-      toType: string; intent?: string;
-    }, unknown>, cb: grpc.sendUnaryData<unknown>) => {
-      try {
-        const req = call.request;
-        const srcType = req.from.type.toLowerCase();
-        const dstType = req.toType.toLowerCase();
-        const v = req.from.values;
-        let values: number[];
-        let colorSpace: string;
-
-        if (srcType === 'srgb' && dstType === 'lab') {
-          const lab = srgbToLab({ r: v[0]!, g: v[1]!, b: v[2]! });
-          values = [Math.round(lab.L * 100) / 100, Math.round(lab.a * 100) / 100, Math.round(lab.b * 100) / 100];
-          colorSpace = 'lab';
-        } else if (srcType === 'lab' && dstType === 'srgb') {
-          const rgb = labToSRGB({ L: v[0]!, a: v[1]!, b: v[2]! });
-          values = [Math.round(rgb.r * 1000) / 1000, Math.round(rgb.g * 1000) / 1000, Math.round(rgb.b * 1000) / 1000];
-          colorSpace = 'srgb';
-        } else if (srcType === 'srgb' && dstType === 'xyz') {
-          const linear: RGB = { r: degammaSRGB(v[0]!), g: degammaSRGB(v[1]!), b: degammaSRGB(v[2]!) };
-          const xyz = linearSRGBToXYZ(linear);
-          values = [Math.round(xyz.X * 10000) / 10000, Math.round(xyz.Y * 10000) / 10000, Math.round(xyz.Z * 10000) / 10000];
-          colorSpace = 'xyz';
-        } else if (srcType === 'xyz' && dstType === 'lab') {
-          const lab = xyzToLab({ X: v[0]!, Y: v[1]!, Z: v[2]! });
-          values = [Math.round(lab.L * 100) / 100, Math.round(lab.a * 100) / 100, Math.round(lab.b * 100) / 100];
-          colorSpace = 'lab';
-        } else if (srcType === 'lab' && dstType === 'xyz') {
-          const xyz = labToXYZ({ L: v[0]!, a: v[1]!, b: v[2]! });
-          values = [Math.round(xyz.X * 10000) / 10000, Math.round(xyz.Y * 10000) / 10000, Math.round(xyz.Z * 10000) / 10000];
-          colorSpace = 'xyz';
-        } else if (srcType === 'xyz' && dstType === 'srgb') {
-          const linear = xyzToLinearSRGB({ X: v[0]!, Y: v[1]!, Z: v[2]! });
-          const rgb: RGB = { r: gammaSRGB(linear.r), g: gammaSRGB(linear.g), b: gammaSRGB(linear.b) };
-          values = [Math.round(rgb.r * 1000) / 1000, Math.round(rgb.g * 1000) / 1000, Math.round(rgb.b * 1000) / 1000];
-          colorSpace = 'srgb';
-        } else {
-          cb({ code: grpc.status.INVALID_ARGUMENT, message: `Unsupported conversion: ${srcType} -> ${dstType}` }); return;
-        }
-        cb(null, { values, colorSpace });
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        log.error('ConvertColor failed', new Error(msg));
-        cb({ code: grpc.status.INTERNAL, message: msg });
-      }
-    },
-  });
-
-  // ── Inline Spectral Analysis RPCs ──────────────────────────────────────
-
-  // InferSpectralFromRGB: Physics-informed spectral reconstruction from camera RGB
-  server.addService({
-    InferSpectralFromRGB: mkMethod('/titan.colorvision.v1.ColorVision/InferSpectralFromRGB'),
-    ComputeInlineCorrections: mkMethod('/titan.colorvision.v1.ColorVision/ComputeInlineCorrections'),
-  } as unknown as grpc.ServiceDefinition, {
-    InferSpectralFromRGB: (call: grpc.ServerUnaryCall<{ rgbPixels: Buffer; substrateReflectance: number; inkDensityTarget: number; illuminant: string }, { spectralReflectance: number[]; deltaE: number; isG7Compliant: boolean; metamerismIndex: number; confidence: number; lab: { L: number; a: number; b: number } }>, callback: grpc.sendUnaryData<{ spectralReflectance: number[]; deltaE: number; isG7Compliant: boolean; metamerismIndex: number; confidence: number; lab: { L: number; a: number; b: number } }>) => {
-      try {
-        const { rgbPixels, substrateReflectance = 0.92, illuminant = 'D65' } = call.request;
-        const pixels = Array.from(rgbPixels);
-
-        // Average RGB pixels
-        const pixelCount = Math.floor(pixels.length / 3);
-        let sumR = 0, sumG = 0, sumB = 0;
-        const step = pixelCount > 10000 ? Math.floor(pixelCount / 10000) : 1;
-        for (let i = 0; i < pixels.length - 2; i += 3 * step) {
-          sumR += pixels[i]!;
-          sumG += pixels[i + 1]!;
-          sumB += pixels[i + 2]!;
-        }
-        const count = Math.floor(pixelCount / step);
-        const avgR = sumR / count / 255;
-        const avgG = sumG / count / 255;
-        const avgB = sumB / count / 255;
-
-        // Linearize sRGB
-        const lin = (c: number) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-        const linRGB = [lin(avgR), lin(avgG), lin(avgB)];
-
-        // sRGB to XYZ (D65)
-        const xyz = [
-          0.4124564 * linRGB[0]! + 0.3575761 * linRGB[1]! + 0.1804375 * linRGB[2]!,
-          0.2126729 * linRGB[0]! + 0.7151522 * linRGB[1]! + 0.0721750 * linRGB[2]!,
-          0.0193339 * linRGB[0]! + 0.1191920 * linRGB[1]! + 0.9503041 * linRGB[2]!,
-        ];
-
-        // XYZ to Lab (D50 reference)
-        const f = (t: number) => t > (6 / 29) ** 3 ? Math.cbrt(t) : t / (3 * (6 / 29) ** 2) + 4 / 29;
-        const fx = f(xyz[0]! / 0.9642);
-        const fy = f(xyz[1]! / 1.0);
-        const fz = f(xyz[2]! / 0.8251);
-        const lab = { L: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
-
-        // Reconstruct 31-channel spectral reflectance via iterative inversion
-        const SPECTRAL_CHANNELS = 31;
-        const OBSERVER_X = [0.0143, 0.0233, 0.0435, 0.0776, 0.1344, 0.2148, 0.3282, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320, 0.0170, 0.0082, 0.0041, 0.0021, 0.0010, 0.0005, 0.0003];
-        const OBSERVER_Y = [0.0004, 0.0012, 0.0040, 0.0116, 0.0230, 0.0380, 0.0600, 0.0910, 0.1390, 0.2080, 0.3230, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320, 0.0170, 0.0082, 0.0041];
-        const OBSERVER_Z = [0.0679, 0.1102, 0.2074, 0.3713, 0.6456, 1.0390, 1.3856, 1.6229, 1.7471, 1.7826, 1.7721, 1.7441, 1.6692, 1.5281, 1.2876, 1.0419, 0.8130, 0.6162, 0.4652, 0.3533, 0.2720, 0.2123, 0.1582, 0.1117, 0.0782, 0.0573, 0.0422, 0.0298, 0.0203, 0.0134, 0.0087];
-        const ILLUMINANT = illuminant === 'D50' ? [0.8530, 0.8780, 0.9040, 0.9240, 0.9420, 0.9590, 0.9740, 0.9850, 0.9930, 0.9990, 1.0030, 1.0060, 1.0070, 1.0080, 1.0070, 1.0060, 1.0040, 1.0010, 0.9980, 0.9940, 0.9890, 0.9840, 0.9780, 0.9710, 0.9640, 0.9550, 0.9460, 0.9360, 0.9250, 0.9140, 0.9020] : [0.8275, 0.8712, 0.9149, 0.9250, 0.9340, 0.9710, 1.0040, 1.0140, 1.0070, 0.9970, 0.9920, 0.9850, 0.9780, 0.9720, 0.9680, 0.9640, 0.9610, 0.9570, 0.9490, 0.9420, 0.9350, 0.9280, 0.9190, 0.9070, 0.8960, 0.8950, 0.8930, 0.8940, 0.8960, 0.8970, 0.8990];
-
-        // Initial spectral guess
-        const spectral: number[] = [];
-        for (let i = 0; i < SPECTRAL_CHANNELS; i++) {
-          const total = OBSERVER_X[i]! + OBSERVER_Y[i]! + OBSERVER_Z[i]!;
-          spectral.push(total > 1e-10 ? (xyz[0]! * OBSERVER_X[i]! + xyz[1]! * OBSERVER_Y[i]! + xyz[2]! * OBSERVER_Z[i]!) / total : substrateReflectance);
-        }
-
-        // Iterative refinement (20 iterations)
-        for (let iter = 0; iter < 20; iter++) {
-          let rx = 0, ry = 0, rz = 0, ySum = 0;
-          for (let i = 0; i < SPECTRAL_CHANNELS; i++) {
-            rx += spectral[i]! * ILLUMINANT[i]! * OBSERVER_X[i]!;
-            ry += spectral[i]! * ILLUMINANT[i]! * OBSERVER_Y[i]!;
-            rz += spectral[i]! * ILLUMINANT[i]! * OBSERVER_Z[i]!;
-            ySum += ILLUMINANT[i]! * OBSERVER_Y[i]!;
+  server.addService(cv.ColorVisionServiceService, {
+      computeDeltaE: (call: grpc.ServerUnaryCall<cv.ComputeDeltaERequest, cv.ComputeDeltaEResponse>, cb: grpc.sendUnaryData<cv.ComputeDeltaEResponse>) => {
+        try {
+          const formula = formulaFromEnum(call.request.formula);
+          if (formula === 'unsupported') {
+            cb({ code: grpc.status.INVALID_ARGUMENT, message: `Unknown formula: ${call.request.formula}` }); return;
           }
-          if (ySum > 1e-10) { rx /= ySum; ry /= ySum; rz /= ySum; }
-          const err = [xyz[0]! - rx, xyz[1]! - ry, xyz[2]! - rz];
-          const totalErr = Math.sqrt(err[0]! ** 2 + err[1]! ** 2 + err[2]! ** 2);
-          if (totalErr < 1e-6) break;
-          for (let i = 0; i < SPECTRAL_CHANNELS; i++) {
-            spectral[i] = Math.max(0, Math.min(1, spectral[i]! + 0.3 * (err[0]! * OBSERVER_X[i]! + err[1]! * OBSERVER_Y[i]! + err[2]! * OBSERVER_Z[i]!)));
+          const lab1 = fromProtoLab(call.request.lab1);
+          const lab2 = fromProtoLab(call.request.lab2);
+          let deltaE: number;
+          switch (formula) {
+            case 'de76': deltaE = deltaE76(lab1, lab2); break;
+            case 'de94': deltaE = deltaE94(lab1, lab2); break;
+            case 'de2000': deltaE = deltaE2000(lab1, lab2); break;
+            case 'cmc': deltaE = deltaECMC(lab1, lab2); break;
+            case 'din99': deltaE = deltaEDIN99(lab1, lab2); break;
+            default: deltaE = deltaE76(lab1, lab2); break;
           }
+          deltaE = Math.round(deltaE * 1000) / 1000;
+          cb(null, { deltaE, formula: call.request.formula, perceptualDifference: perceptualLabel(deltaE) });
+        } catch (e: unknown) {
+          const msg = e instanceof Error ? e.message : String(e);
+          log.error('ComputeDeltaE failed', new Error(msg));
+          cb({ code: grpc.status.INTERNAL, message: msg });
         }
+      },
 
-        // Compute metamerism (ΔE between D50 and D65)
-        const toLab = (spec: number[], ill: number[]) => {
-          let x = 0, y = 0, z = 0, ys = 0;
-          for (let i = 0; i < SPECTRAL_CHANNELS; i++) { x += spec[i]! * ill[i]! * OBSERVER_X[i]!; y += spec[i]! * ill[i]! * OBSERVER_Y[i]!; z += spec[i]! * ill[i]! * OBSERVER_Z[i]!; ys += ill[i]! * OBSERVER_Y[i]!; }
-          if (ys > 1e-10) { x /= ys; y /= ys; z /= ys; }
-          const fx2 = f(x / 0.9642), fy2 = f(y), fz2 = f(z / 0.8251);
-          return { L: 116 * fy2 - 16, a: 500 * (fx2 - fy2), b: 200 * (fy2 - fz2) };
-        };
-        const labD50 = toLab(spectral, [0.8530, 0.8780, 0.9040, 0.9240, 0.9420, 0.9590, 0.9740, 0.9850, 0.9930, 0.9990, 1.0030, 1.0060, 1.0070, 1.0080, 1.0070, 1.0060, 1.0040, 1.0010, 0.9980, 0.9940, 0.9890, 0.9840, 0.9780, 0.9710, 0.9640, 0.9550, 0.9460, 0.9360, 0.9250, 0.9140, 0.9020]);
-        const labD65 = toLab(spectral, ILLUMINANT);
-        const metamerism = Math.sqrt((labD50.L - labD65.L) ** 2 + (labD50.a - labD65.a) ** 2 + (labD50.b - labD65.b) ** 2);
+      validateIcc: (call: grpc.ServerUnaryCall<cv.ValidateICCRequest, cv.ValidateICCResponse>, cb: grpc.sendUnaryData<cv.ValidateICCResponse>) => {
+        try {
+          const data = Buffer.from(call.request.profileData, 'base64');
+          const result = parseICCHeader(data);
+          cb(null, result);
+        } catch (e: unknown) {
+          const msg = e instanceof Error ? e.message : String(e);
+          log.error('ValidateICC failed', new Error(msg));
+          cb({ code: grpc.status.INTERNAL, message: msg });
+        }
+      },
 
-        // ΔE from target (paper white = Lab ~95,0,0)
-        const targetLab = { L: 95.0, a: -0.5, b: 1.0 };
-        const de = Math.sqrt((lab.L - targetLab.L) ** 2 + (lab.a - targetLab.a) ** 2 + (lab.b - targetLab.b) ** 2);
+      mapToGamut: (call: grpc.ServerUnaryCall<cv.MapToGamutRequest, cv.MapToGamutResponse>, cb: grpc.sendUnaryData<cv.MapToGamutResponse>) => {
+        try {
+          const result = mapToGamut(fromProtoLab(call.request.lab), intentFromEnum(call.request.intent));
+          const mapped = {
+            L: Math.round(result.mapped.L * 100) / 100,
+            a: Math.round(result.mapped.a * 100) / 100,
+            b: Math.round(result.mapped.b * 100) / 100,
+          };
+          cb(null, { mapped: toProtoLab(mapped), inGamut: result.inGamut, distance: result.distance });
+        } catch (e: unknown) {
+          const msg = e instanceof Error ? e.message : String(e);
+          log.error('MapToGamut failed', new Error(msg));
+          cb({ code: grpc.status.INTERNAL, message: msg });
+        }
+      },
 
-        callback(null, {
-          spectralReflectance: spectral,
-          deltaE: Math.round(de * 1000) / 1000,
-          isG7Compliant: de < 1.0,
-          metamerismIndex: Math.round(metamerism * 1000) / 1000,
-          confidence: Math.min(0.99, 1 / (1 + de * 0.5)),
-          lab,
-        });
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        log.error('InferSpectralFromRGB failed', new Error(msg));
-        callback({ code: grpc.status.INTERNAL, message: msg });
-      }
-    },
+      findNearestSpotColor: (call: grpc.ServerUnaryCall<cv.FindNearestSpotColorRequest, cv.FindNearestSpotColorResponse>, cb: grpc.sendUnaryData<cv.FindNearestSpotColorResponse>) => {
+        try {
+          const library = libraryFromEnum(call.request.library) === 'pantone' ? PANTONE_LIBRARY : HKS_LIBRARY;
+          const result = findNearestSpotColor(fromProtoLab(call.request.lab), library);
+          const lab = {
+            L: Math.round(result.lab.L * 100) / 100,
+            a: Math.round(result.lab.a * 100) / 100,
+            b: Math.round(result.lab.b * 100) / 100,
+          };
+          cb(null, { name: result.name, lab: toProtoLab(lab), deltaE: Math.round(result.deltaE * 1000) / 1000 });
+        } catch (e: unknown) {
+          const msg = e instanceof Error ? e.message : String(e);
+          log.error('FindNearestSpotColor failed', new Error(msg));
+          cb({ code: grpc.status.INTERNAL, message: msg });
+        }
+      },
 
-    // ComputeInlineCorrections: Compute correction factors from multiple frame analyses
-    ComputeInlineCorrections: (call: grpc.ServerUnaryCall<{ frameAnalyses: Array<{ targetAnalyses: Array<{ channel: string; deltaE: number; density: number }> }> }, { densityCorrections: number[]; dotGainCorrections: number[]; deltaEShift: number; needsCorrection: boolean; confidence: number }>, callback: grpc.sendUnaryData<{ densityCorrections: number[]; dotGainCorrections: number[]; deltaEShift: number; needsCorrection: boolean; confidence: number }>) => {
-      try {
-        const { frameAnalyses } = call.request;
-        const channelDeSum = [0, 0, 0, 0];
-        const channelDeCount = [0, 0, 0, 0];
+      verifyG7: (call: grpc.ServerUnaryCall<cv.VerifyG7Request, cv.VerifyG7Response>, cb: grpc.sendUnaryData<cv.VerifyG7Response>) => {
+        try {
+          const req = call.request;
+          if (req.measurements.length === 0) {
+            cb({ code: grpc.status.INVALID_ARGUMENT, message: 'No measurements provided' }); return;
+          }
+          const measurements = req.measurements.map(m => ({ density: m.density, LAB: fromProtoLab(m.lab) }));
+          const npdc = computeNPDC(measurements);
+          const neutralDeltas = measurements
+            .filter(m => Math.abs(m.LAB.a) < 5 && Math.abs(m.LAB.b) < 5)
+            .map(m => Math.sqrt(m.LAB.a * m.LAB.a + m.LAB.b * m.LAB.b));
+          const maxDeltaE = neutralDeltas.length > 0 ? Math.max(...neutralDeltas) : 0;
+          const pass = maxDeltaE <= G7_DELTA_E_PASS_THRESHOLD;
+          cb(null, { pass, npdc, maxDeltaE: Math.round(maxDeltaE * 100) / 100 });
+        } catch (e: unknown) {
+          const msg = e instanceof Error ? e.message : String(e);
+          log.error('VerifyG7 failed', new Error(msg));
+          cb({ code: grpc.status.INTERNAL, message: msg });
+        }
+      },
 
-        for (const frame of frameAnalyses) {
-          for (const target of frame.targetAnalyses) {
-            const chIdx = target.channel === 'c' ? 0 : target.channel === 'm' ? 1 : target.channel === 'y' ? 2 : target.channel === 'k' ? 3 : -1;
-            if (chIdx >= 0) {
-              channelDeSum[chIdx] = channelDeSum[chIdx]! + target.deltaE;
-              channelDeCount[chIdx] = channelDeCount[chIdx]! + 1;
+      convertColor: (call: grpc.ServerUnaryCall<cv.ConvertColorRequest, cv.ConvertColorResponse>, cb: grpc.sendUnaryData<cv.ConvertColorResponse>) => {
+        try {
+          const req = call.request;
+          const srcType = req.from?.type.toLowerCase() ?? '';
+          const dstType = req.toType.toLowerCase();
+          const v = req.from?.values ?? [];
+          let values: number[];
+          let colorSpace: string;
+
+          if (srcType === 'srgb' && dstType === 'lab') {
+            const lab = srgbToLab({ r: v[0]!, g: v[1]!, b: v[2]! });
+            values = [Math.round(lab.L * 100) / 100, Math.round(lab.a * 100) / 100, Math.round(lab.b * 100) / 100];
+            colorSpace = 'lab';
+          } else if (srcType === 'lab' && dstType === 'srgb') {
+            const rgb = labToSRGB({ L: v[0]!, a: v[1]!, b: v[2]! });
+            values = [Math.round(rgb.r * 1000) / 1000, Math.round(rgb.g * 1000) / 1000, Math.round(rgb.b * 1000) / 1000];
+            colorSpace = 'srgb';
+          } else if (srcType === 'srgb' && dstType === 'xyz') {
+            const linear: RGB = { r: degammaSRGB(v[0]!), g: degammaSRGB(v[1]!), b: degammaSRGB(v[2]!) };
+            const xyz = linearSRGBToXYZ(linear);
+            values = [Math.round(xyz.X * 10000) / 10000, Math.round(xyz.Y * 10000) / 10000, Math.round(xyz.Z * 10000) / 10000];
+            colorSpace = 'xyz';
+          } else if (srcType === 'xyz' && dstType === 'lab') {
+            const lab = xyzToLab({ X: v[0]!, Y: v[1]!, Z: v[2]! });
+            values = [Math.round(lab.L * 100) / 100, Math.round(lab.a * 100) / 100, Math.round(lab.b * 100) / 100];
+            colorSpace = 'lab';
+          } else if (srcType === 'lab' && dstType === 'xyz') {
+            const xyz = labToXYZ({ L: v[0]!, a: v[1]!, b: v[2]! });
+            values = [Math.round(xyz.X * 10000) / 10000, Math.round(xyz.Y * 10000) / 10000, Math.round(xyz.Z * 10000) / 10000];
+            colorSpace = 'xyz';
+          } else if (srcType === 'xyz' && dstType === 'srgb') {
+            const linear = xyzToLinearSRGB({ X: v[0]!, Y: v[1]!, Z: v[2]! });
+            const rgb: RGB = { r: gammaSRGB(linear.r), g: gammaSRGB(linear.g), b: gammaSRGB(linear.b) };
+            values = [Math.round(rgb.r * 1000) / 1000, Math.round(rgb.g * 1000) / 1000, Math.round(rgb.b * 1000) / 1000];
+            colorSpace = 'srgb';
+          } else {
+            cb({ code: grpc.status.INVALID_ARGUMENT, message: `Unsupported conversion: ${srcType} -> ${dstType}` }); return;
+          }
+          cb(null, { values, colorSpace });
+        } catch (e: unknown) {
+          const msg = e instanceof Error ? e.message : String(e);
+          log.error('ConvertColor failed', new Error(msg));
+          cb({ code: grpc.status.INTERNAL, message: msg });
+        }
+      },
+
+      inferSpectralFromRgb: (call: grpc.ServerUnaryCall<cv.InferSpectralFromRGBRequest, cv.InferSpectralFromRGBResponse>, cb: grpc.sendUnaryData<cv.InferSpectralFromRGBResponse>) => {
+        try {
+          const { rgbPixels, substrateReflectance = 0.92, illuminant = 'D65' } = call.request;
+          const pixels = Array.from(rgbPixels);
+
+          // Average RGB pixels
+          const pixelCount = Math.floor(pixels.length / 3);
+          let sumR = 0, sumG = 0, sumB = 0;
+          const step = pixelCount > 10000 ? Math.floor(pixelCount / 10000) : 1;
+          for (let i = 0; i < pixels.length - 2; i += 3 * step) {
+            sumR += pixels[i]!;
+            sumG += pixels[i + 1]!;
+            sumB += pixels[i + 2]!;
+          }
+          const count = Math.floor(pixelCount / step);
+          const avgR = sumR / count / 255;
+          const avgG = sumG / count / 255;
+          const avgB = sumB / count / 255;
+
+          // Linearize sRGB
+          const lin = (c: number) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          const linRGB = [lin(avgR), lin(avgG), lin(avgB)];
+
+          // sRGB to XYZ (D65)
+          const xyz = [
+            0.4124564 * linRGB[0]! + 0.3575761 * linRGB[1]! + 0.1804375 * linRGB[2]!,
+            0.2126729 * linRGB[0]! + 0.7151522 * linRGB[1]! + 0.0721750 * linRGB[2]!,
+            0.0193339 * linRGB[0]! + 0.1191920 * linRGB[1]! + 0.9503041 * linRGB[2]!,
+          ];
+
+          // XYZ to Lab (D50 reference)
+          const f = (t: number) => t > (6 / 29) ** 3 ? Math.cbrt(t) : t / (3 * (6 / 29) ** 2) + 4 / 29;
+          const fx = f(xyz[0]! / 0.9642);
+          const fy = f(xyz[1]! / 1.0);
+          const fz = f(xyz[2]! / 0.8251);
+          const lab = { L: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
+
+          // Reconstruct 31-channel spectral reflectance via iterative inversion
+          const SPECTRAL_CHANNELS = 31;
+          const OBSERVER_X = [0.0143, 0.0233, 0.0435, 0.0776, 0.1344, 0.2148, 0.3282, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320, 0.0170, 0.0082, 0.0041, 0.0021, 0.0010, 0.0005, 0.0003];
+          const OBSERVER_Y = [0.0004, 0.0012, 0.0040, 0.0116, 0.0230, 0.0380, 0.0600, 0.0910, 0.1390, 0.2080, 0.3230, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320, 0.0170, 0.0082, 0.0041];
+          const OBSERVER_Z = [0.0679, 0.1102, 0.2074, 0.3713, 0.6456, 1.0390, 1.3856, 1.6229, 1.7471, 1.7826, 1.7721, 1.7441, 1.6692, 1.5281, 1.2876, 1.0419, 0.8130, 0.6162, 0.4652, 0.3533, 0.2720, 0.2123, 0.1582, 0.1117, 0.0782, 0.0573, 0.0422, 0.0298, 0.0203, 0.0134, 0.0087];
+          const ILLUMINANT = illuminant === 'D50' ? [0.8530, 0.8780, 0.9040, 0.9240, 0.9420, 0.9590, 0.9740, 0.9850, 0.9930, 0.9990, 1.0030, 1.0060, 1.0070, 1.0080, 1.0070, 1.0060, 1.0040, 1.0010, 0.9980, 0.9940, 0.9890, 0.9840, 0.9780, 0.9710, 0.9640, 0.9550, 0.9460, 0.9360, 0.9250, 0.9140, 0.9020] : [0.8275, 0.8712, 0.9149, 0.9250, 0.9340, 0.9710, 1.0040, 1.0140, 1.0070, 0.9970, 0.9920, 0.9850, 0.9780, 0.9720, 0.9680, 0.9640, 0.9610, 0.9570, 0.9490, 0.9420, 0.9350, 0.9280, 0.9190, 0.9070, 0.8960, 0.8950, 0.8930, 0.8940, 0.8960, 0.8970, 0.8990];
+
+          // Initial spectral guess
+          const spectral: number[] = [];
+          for (let i = 0; i < SPECTRAL_CHANNELS; i++) {
+            const total = OBSERVER_X[i]! + OBSERVER_Y[i]! + OBSERVER_Z[i]!;
+            spectral.push(total > 1e-10 ? (xyz[0]! * OBSERVER_X[i]! + xyz[1]! * OBSERVER_Y[i]! + xyz[2]! * OBSERVER_Z[i]!) / total : substrateReflectance);
+          }
+
+          // Iterative refinement (20 iterations)
+          for (let iter = 0; iter < 20; iter++) {
+            let rx = 0, ry = 0, rz = 0, ySum = 0;
+            for (let i = 0; i < SPECTRAL_CHANNELS; i++) {
+              rx += spectral[i]! * ILLUMINANT[i]! * OBSERVER_X[i]!;
+              ry += spectral[i]! * ILLUMINANT[i]! * OBSERVER_Y[i]!;
+              rz += spectral[i]! * ILLUMINANT[i]! * OBSERVER_Z[i]!;
+              ySum += ILLUMINANT[i]! * OBSERVER_Y[i]!;
+            }
+            if (ySum > 1e-10) { rx /= ySum; ry /= ySum; rz /= ySum; }
+            const err = [xyz[0]! - rx, xyz[1]! - ry, xyz[2]! - rz];
+            const totalErr = Math.sqrt(err[0]! ** 2 + err[1]! ** 2 + err[2]! ** 2);
+            if (totalErr < 1e-6) break;
+            for (let i = 0; i < SPECTRAL_CHANNELS; i++) {
+              spectral[i] = Math.max(0, Math.min(1, spectral[i]! + 0.3 * (err[0]! * OBSERVER_X[i]! + err[1]! * OBSERVER_Y[i]! + err[2]! * OBSERVER_Z[i]!)));
             }
           }
+
+          // Compute metamerism (deltaE between D50 and D65)
+          const toLab = (spec: number[], ill: number[]) => {
+            let x = 0, y = 0, z = 0, ys = 0;
+            for (let i = 0; i < SPECTRAL_CHANNELS; i++) { x += spec[i]! * ill[i]! * OBSERVER_X[i]!; y += spec[i]! * ill[i]! * OBSERVER_Y[i]!; z += spec[i]! * ill[i]! * OBSERVER_Z[i]!; ys += ill[i]! * OBSERVER_Y[i]!; }
+            if (ys > 1e-10) { x /= ys; y /= ys; z /= ys; }
+            const fx2 = f(x / 0.9642), fy2 = f(y), fz2 = f(z / 0.8251);
+            return { L: 116 * fy2 - 16, a: 500 * (fx2 - fy2), b: 200 * (fy2 - fz2) };
+          };
+          const labD50 = toLab(spectral, [0.8530, 0.8780, 0.9040, 0.9240, 0.9420, 0.9590, 0.9740, 0.9850, 0.9930, 0.9990, 1.0030, 1.0060, 1.0070, 1.0080, 1.0070, 1.0060, 1.0040, 1.0010, 0.9980, 0.9940, 0.9890, 0.9840, 0.9780, 0.9710, 0.9640, 0.9550, 0.9460, 0.9360, 0.9250, 0.9140, 0.9020]);
+          const labD65 = toLab(spectral, ILLUMINANT);
+          const metamerism = Math.sqrt((labD50.L - labD65.L) ** 2 + (labD50.a - labD65.a) ** 2 + (labD50.b - labD65.b) ** 2);
+
+          // DeltaE from target (paper white = Lab ~95,0,0)
+          const targetLab = { L: 95.0, a: -0.5, b: 1.0 };
+          const de = Math.sqrt((lab.L - targetLab.L) ** 2 + (lab.a - targetLab.a) ** 2 + (lab.b - targetLab.b) ** 2);
+
+          cb(null, {
+            spectralReflectance: { bands: spectral },
+            deltaE: Math.round(de * 1000) / 1000,
+            isG7Compliant: de < 1.0,
+            metamerismIndex: Math.round(metamerism * 1000) / 1000,
+            confidence: Math.min(0.99, 1 / (1 + de * 0.5)),
+            lab: toProtoLab(lab),
+          });
+        } catch (e: unknown) {
+          const msg = e instanceof Error ? e.message : String(e);
+          log.error('InferSpectralFromRGB failed', new Error(msg));
+          cb({ code: grpc.status.INTERNAL, message: msg });
         }
+      },
 
-        const densityCorrections = [1.0, 1.0, 1.0, 1.0];
-        const dotGainCorrections = [1.0, 1.0, 1.0, 1.0];
-        let totalDe = 0, totalCount = 0;
+      computeInlineCorrections: (call: grpc.ServerUnaryCall<cv.ComputeInlineCorrectionsRequest, cv.ComputeInlineCorrectionsResponse>, cb: grpc.sendUnaryData<cv.ComputeInlineCorrectionsResponse>) => {
+        try {
+          const { frameAnalyses } = call.request;
+          const channelDeSum = [0, 0, 0, 0];
+          const channelDeCount = [0, 0, 0, 0];
 
-        for (let i = 0; i < 4; i++) {
-          if (channelDeCount[i]! > 0) {
-            const avgDe = channelDeSum[i]! / channelDeCount[i]!;
-            totalDe += channelDeSum[i]!;
-            totalCount += channelDeCount[i]!;
-            densityCorrections[i] = Math.max(0.85, Math.min(1.15, 1.0 - avgDe * 0.02));
-            dotGainCorrections[i] = Math.max(0.90, Math.min(1.10, 1.0 - avgDe * 0.015));
+          for (const frame of frameAnalyses) {
+            for (const target of frame.targetAnalyses) {
+              const chIdx = target.channel === 'c' ? 0 : target.channel === 'm' ? 1 : target.channel === 'y' ? 2 : target.channel === 'k' ? 3 : -1;
+              if (chIdx >= 0) {
+                channelDeSum[chIdx] = channelDeSum[chIdx]! + target.deltaE;
+                channelDeCount[chIdx] = channelDeCount[chIdx]! + 1;
+              }
+            }
           }
+
+          const densityCorrections = [1.0, 1.0, 1.0, 1.0];
+          const dotGainCorrections = [1.0, 1.0, 1.0, 1.0];
+          let totalDe = 0, totalCount = 0;
+
+          for (let i = 0; i < 4; i++) {
+            if (channelDeCount[i]! > 0) {
+              const avgDe = channelDeSum[i]! / channelDeCount[i]!;
+              totalDe += channelDeSum[i]!;
+              totalCount += channelDeCount[i]!;
+              densityCorrections[i] = Math.max(0.85, Math.min(1.15, 1.0 - avgDe * 0.02));
+              dotGainCorrections[i] = Math.max(0.90, Math.min(1.10, 1.0 - avgDe * 0.015));
+            }
+          }
+
+          const avgDe = totalCount > 0 ? totalDe / totalCount : 0;
+          cb(null, {
+            densityCorrections,
+            dotGainCorrections,
+            deltaEShift: Math.round(avgDe * 1000) / 1000,
+            needsCorrection: avgDe > 1.0,
+            confidence: totalCount > 0 ? Math.min(0.99, 1 / (1 + avgDe * 0.5)) : 0,
+          });
+        } catch (e: unknown) {
+          const msg = e instanceof Error ? e.message : String(e);
+          log.error('ComputeInlineCorrections failed', new Error(msg));
+          cb({ code: grpc.status.INTERNAL, message: msg });
         }
-
-        const avgDe = totalCount > 0 ? totalDe / totalCount : 0;
-        callback(null, {
-          densityCorrections,
-          dotGainCorrections,
-          deltaEShift: Math.round(avgDe * 1000) / 1000,
-          needsCorrection: avgDe > 1.0,
-          confidence: totalCount > 0 ? Math.min(0.99, 1 / (1 + avgDe * 0.5)) : 0,
-        });
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        log.error('ComputeInlineCorrections failed', new Error(msg));
-        callback({ code: grpc.status.INTERNAL, message: msg });
-      }
-    },
-  });
-
+      },
+    });
   await new Promise<void>((resolve, reject) => {
     server.bindAsync(`0.0.0.0:${PORT}`, grpc.ServerCredentials.createInsecure(), (err) => {
       if (err) { reject(err); return; }

@@ -1,8 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// ColorVision Bridge — connects Electron IPC to native Rust gRPC color engine
-// Replaces hand-rolled CIE76 with proper CIEDE2000 from titancolor.
+// ColorVision Bridge — connects Electron IPC to the native color gRPC engine.
+// Exposes the actual service capabilities as typed, promise-based IPC handlers:
+// delta-E validation, ICC profiling, gamut mapping, spot-color matching,
+// G7 verification, color conversion, spectral inference, inline corrections.
 // ─────────────────────────────────────────────────────────────────────────────
-import { ColorVisionClient, StandardIlluminant, StandardObserver } from '@titan/networking';
+import { ColorVisionClient, DeltaEFormula, GamutIntent, SpotLibrary } from '@titan/networking';
 import { SERVICE_PORTS } from '@titan/common';
 import { createLogger } from '@titan/common';
 
@@ -26,178 +28,150 @@ function getClient(): ColorVisionClient {
 
 export interface LabTriple { l: number; a: number; b: number }
 
-export interface DeltaEResult {
-  deltaE2000: number;
-  deltaE76: number;
-  passesThreshold: boolean;
-  label: 'imperceptible' | 'very-slight' | 'slight' | 'noticeable' | 'appreciable' | 'large';
-}
-
-export interface SpectralToLabResult {
-  lab: LabTriple;
-}
-
-export interface EstimateSpectralResult {
-  spectralReflectance: number[];
-  confidenceScore: number;
-}
-
-export interface MetamerismCheckResult {
-  illuminants: Array<{
-    illuminant: string;
-    deltaE2000: number;
-  }>;
-  passesThreshold: boolean;
-}
-
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function deltaELabel(de: number): DeltaEResult['label'] {
-  if (de < 0.5) return 'imperceptible';
-  if (de < 1.0) return 'very-slight';
-  if (de < 2.0) return 'slight';
-  if (de < 5.0) return 'noticeable';
-  if (de < 10.0) return 'appreciable';
-  return 'large';
+function toProtoLab(lab: LabTriple): { l: number; a: number; b: number } {
+  return { l: lab.l, a: lab.a, b: lab.b };
 }
 
-function illuminantName(val: number): string {
-  switch (val) {
-    case StandardIlluminant.STANDARD_ILLUMINANT_D50: return 'D50';
-    case StandardIlluminant.STANDARD_ILLUMINANT_D65: return 'D65';
-    case StandardIlluminant.STANDARD_ILLUMINANT_F11: return 'F11';
-    case StandardIlluminant.STANDARD_ILLUMINANT_LED_3000K: return 'LED_3000K';
-    case StandardIlluminant.STANDARD_ILLUMINANT_CUSTOM: return 'CUSTOM';
-    default: return 'D50';
-  }
+function toLabTriple(lab: { l: number; a: number; b: number }): LabTriple {
+  return { l: lab.l, a: lab.a, b: lab.b };
+}
+
+function perceptualLabel(deltaE: number): string {
+  if (deltaE < 1) return 'imperceptible';
+  if (deltaE < 2) return 'very slight';
+  if (deltaE < 3) return 'slight';
+  if (deltaE < 6) return 'noticeable';
+  if (deltaE < 12) return 'appreciable';
+  return 'large';
 }
 
 // ── IPC Handlers (called from index.ts registerIpcHandlers) ──────────────────
 
-/** Compute CIEDE2000 between two Lab colors via native Rust engine. */
+/** Compute delta-E between two Lab colors via the native color engine. */
 export async function computeDeltaE(
   lab1: LabTriple,
   lab2: LabTriple,
-): Promise<DeltaEResult> {
+  formula: DeltaEFormula = DeltaEFormula.DELTA_E_2000,
+): Promise<{ deltaE: number; formula: DeltaEFormula; perceptualDifference: string }> {
   try {
     const cv = getClient();
-    const response = await cv.spectralToLab({
-      spectrum: {
-        bands: [
-          lab1.l, lab1.a, lab1.b,
-          lab2.l, lab2.a, lab2.b,
-          0, 0, 0, 0, 0, 0,
-          0, 0, 0, 0, 0, 0,
-          0, 0, 0, 0, 0, 0,
-          0, 0, 0, 0, 0, 0,
-          0, 0, 0, 0, 0, 0,
-        ],
-      },
-      illuminant: StandardIlluminant.STANDARD_ILLUMINANT_D50,
-      observer: StandardObserver.STANDARD_OBSERVER_CIE_1931_2DEG,
-    });
-
-    // The native engine can compute this — but the RPC is spectral→Lab,
-    // not Lab→deltaE. We need to use EstimateSpectral + re-measure or
-    // use a dedicated deltaE RPC. For now, fall through to local CIEDE2000.
-    void response;
+    return await cv.computeDeltaE({ lab1: toProtoLab(lab1), lab2: toProtoLab(lab2), formula });
   } catch (err) {
-    log.debug('ColorVision service unavailable, falling back to local deltaE', { error: String(err) });
+    log.debug('ColorVision service unavailable, falling back to local CIEDE2000', { error: String(err) });
+    const de = ciede2000(lab1, lab2);
+    return { deltaE: Math.round(de * 1000) / 1000, formula, perceptualDifference: perceptualLabel(de) };
   }
-
-  // Local CIEDE2000 implementation (used when service is down)
-  const de = ciede2000(lab1, lab2);
-  const de76 = Math.sqrt(
-    (lab1.l - lab2.l) ** 2 + (lab1.a - lab2.a) ** 2 + (lab1.b - lab2.b) ** 2,
-  );
-
-  return {
-    deltaE2000: Math.round(de * 1000) / 1000,
-    deltaE76: Math.round(de76 * 1000) / 1000,
-    passesThreshold: de <= 2.0,
-    label: deltaELabel(de),
-  };
 }
 
-/** Convert spectral reflectance to Lab via native Rust engine. */
-export async function spectralToLab(
-  spectralBands: number[],
-  illuminant: string = 'D50',
-): Promise<SpectralToLabResult> {
+/** Validate an ICC profile (base64-encoded) and summarize its attributes. */
+export async function validateICC(
+  profileData: string,
+): Promise<{ valid: boolean; colorSpace: string; renderingIntent: string; profileType: string; warnings: string[] }> {
   const cv = getClient();
-  const ill = parseIlluminant(illuminant);
-
-  const response = await cv.spectralToLab({
-    spectrum: { bands: spectralBands },
-    illuminant: ill,
-    observer: StandardObserver.STANDARD_OBSERVER_CIE_1931_2DEG,
-  });
-
-  if (!response.lab) {
-    throw new Error('ColorVision service returned empty Lab result');
-  }
-
-  return {
-    lab: { l: response.lab.l, a: response.lab.a, b: response.lab.b },
-  };
+  return cv.validateICC({ profileData });
 }
 
-/** Estimate spectral reflectance from Lab or CMYK via native Rust engine. */
-export async function estimateSpectral(
-  lab: LabTriple | null,
-  cmykDensities: Uint8Array | null,
-  substrateId: string,
-): Promise<EstimateSpectralResult> {
+/** Map a Lab color into the printable gamut under a given intent. */
+export async function mapToGamut(
+  lab: LabTriple,
+  intent?: GamutIntent,
+): Promise<{ mapped: LabTriple; inGamut: boolean; distance: number }> {
   const cv = getClient();
-
-  const response = await cv.estimateSpectral({
-    lab: lab ? { l: lab.l, a: lab.a, b: lab.b } : undefined,
-    cmykDensities: cmykDensities ?? undefined,
-    substrateId,
+  const res = await cv.mapToGamut({
+    lab: toProtoLab(lab),
+    intent: intent ?? GamutIntent.GAMUT_INTENT_RELATIVE,
   });
-
   return {
-    spectralReflectance: response.estimatedSpectrum?.bands ?? [],
-    confidenceScore: response.confidenceScore,
+    mapped: res.mapped ? toLabTriple(res.mapped) : lab,
+    inGamut: res.inGamut,
+    distance: res.distance,
   };
 }
 
-/** Check metamerism across multiple illuminants via native Rust engine. */
-export async function checkMetamerism(
-  referenceSpectrum: number[],
-  sampleSpectrum: number[],
-  illuminants: string[] = ['D50', 'D65', 'F11'],
-): Promise<MetamerismCheckResult> {
+/** Find the nearest spot color from PANTONE / HKS. */
+export async function findNearestSpotColor(
+  lab: LabTriple,
+  library?: SpotLibrary,
+): Promise<{ name: string; lab: LabTriple; deltaE: number }> {
   const cv = getClient();
-
-  const response = await cv.evaluateMetamerism({
-    referenceSpectrum: { bands: referenceSpectrum },
-    sampleSpectrum: { bands: sampleSpectrum },
-    testIlluminants: illuminants.map(parseIlluminant),
-    observer: StandardObserver.STANDARD_OBSERVER_CIE_1931_2DEG,
+  const res = await cv.findNearestSpotColor({
+    lab: toProtoLab(lab),
+    library: library ?? SpotLibrary.SPOT_LIBRARY_PANTONE,
   });
-
   return {
-    illuminants: response.results.map((r) => ({
-      illuminant: illuminantName(r.illuminant),
-      deltaE2000: Math.round(r.deltaE2000 * 1000) / 1000,
-    })),
-    passesThreshold: response.passesThreshold,
+    name: res.name,
+    lab: res.lab ? toLabTriple(res.lab) : lab,
+    deltaE: res.deltaE,
   };
 }
 
-/** Check if the native Rust service is reachable. */
-export async function healthCheck(): Promise<{ healthy: boolean; version: string }> {
-  try {
-    const cv = getClient();
-    return await cv.healthCheck(3_000);
-  } catch {
-    return { healthy: false, version: 'unavailable' };
-  }
+/** Verify G7 gray balance from patch density/Lab measurements. */
+export async function verifyG7(
+  measurements: Array<{ density: number; lab: LabTriple }>,
+): Promise<{ pass: boolean; npdc: Array<{ input: number; output: number }>; maxDeltaE: number }> {
+  const cv = getClient();
+  return cv.verifyG7({ measurements: measurements.map(m => ({ density: m.density, lab: toProtoLab(m.lab) })) });
+}
+
+/** Convert a color between supported spaces (sRGB, Lab, XYZ). */
+export async function convertColor(
+  from: { type: string; values: number[] },
+  toType: string,
+  intent?: string,
+): Promise<{ values: number[]; colorSpace: string }> {
+  const cv = getClient();
+  return cv.convertColor({ from, toType, intent });
+}
+
+/** Infer spectral reflectance and inline metrics from camera RGB pixels. */
+export async function inferSpectralFromRgb(
+  rgbPixels: Uint8Array,
+  substrateReflectance?: number,
+  inkDensityTarget?: number,
+  illuminant?: string,
+): Promise<{
+  spectralReflectance: number[];
+  deltaE: number;
+  isG7Compliant: boolean;
+  metamerismIndex: number;
+  confidence: number;
+  lab: LabTriple | null;
+}> {
+  const cv = getClient();
+  const res = await cv.inferSpectralFromRgb({
+    rgbPixels,
+    substrateReflectance: substrateReflectance ?? 0.92,
+    inkDensityTarget: inkDensityTarget ?? 1.4,
+    illuminant: illuminant ?? 'D65',
+  });
+  return {
+    spectralReflectance: res.spectralReflectance?.bands ?? [],
+    deltaE: res.deltaE,
+    isG7Compliant: res.isG7Compliant,
+    metamerismIndex: res.metamerismIndex,
+    confidence: res.confidence,
+    lab: res.lab ? toLabTriple(res.lab) : null,
+  };
+}
+
+/** Compute per-channel density / dot-gain corrections from frame analyses. */
+export async function computeInlineCorrections(
+  frameAnalyses: Array<{ targetAnalyses: Array<{ channel: string; deltaE: number; density: number }> }>,
+): Promise<{
+  densityCorrections: number[];
+  dotGainCorrections: number[];
+  deltaEShift: number;
+  needsCorrection: boolean;
+  confidence: number;
+}> {
+  const cv = getClient();
+  return cv.computeInlineCorrections({ frameAnalyses });
 }
 
 // ── Local CIEDE2000 Fallback ─────────────────────────────────────────────────
-// Used when the Rust service is unavailable. Full CIEDE2000 implementation.
+// Used when the native service is unavailable. Full CIEDE2000 implementation.
 
 function ciede2000(lab1: LabTriple, lab2: LabTriple): number {
   const [l1, a1, b1] = [lab1.l, lab1.a, lab1.b];
@@ -276,17 +250,4 @@ function ciede2000(lab1: LabTriple, lab2: LabTriple): number {
     + dHp2 / (kH * kH * SH * SH)
     + RT * dCp / (kC * kC * SC * SC) * dHp / (kH * kH * SH * SH),
   );
-}
-
-// ── Utility ──────────────────────────────────────────────────────────────────
-
-function parseIlluminant(name: string): StandardIlluminant {
-  switch (name.toUpperCase()) {
-    case 'D50': return StandardIlluminant.STANDARD_ILLUMINANT_D50;
-    case 'D65': return StandardIlluminant.STANDARD_ILLUMINANT_D65;
-    case 'F11': return StandardIlluminant.STANDARD_ILLUMINANT_F11;
-    case 'LED_3000K':
-    case 'LED': return StandardIlluminant.STANDARD_ILLUMINANT_LED_3000K;
-    default: return StandardIlluminant.STANDARD_ILLUMINANT_D50;
-  }
 }

@@ -2,145 +2,221 @@ syntax = "proto3";
 
 package titan.colorvision.v1;
 
+// ColorVision — inline spectrophotometric color engine for the RIP previewer,
+// 3D mockup renderer, ICC profiling and spot-color matching.
+//
+// Service capabilities were aligned to the actual implementation: delta-E
+// validation, ICC profile validation, gamut mapping, spot-color matching,
+// G7 verification, color conversions, spectral inference and inline
+// correction computation.
 service ColorVisionService {
-  // Converts a physical spectral reflectance vector into a standard CIE Lab coordinate
-  rpc SpectralToLab (SpectralToLabRequest) returns (SpectralToLabResponse);
+  // Computes delta-E between two Lab colors using a selectable formula.
+  rpc ComputeDeltaE (ComputeDeltaERequest) returns (ComputeDeltaEResponse);
 
-  // Estimates a full spectral curve from standard Lab/CMYK input values and a substrate ID
-  rpc EstimateSpectral (SpectralEstimationRequest) returns (SpectralEstimationResponse);
+  // Validates an ICC profile header and summarizes its attributes.
+  rpc ValidateICC (ValidateICCRequest) returns (ValidateICCResponse);
 
-  // Evaluates delta-E across multiple light sources to check for metamerism failures
-  rpc EvaluateMetamerism (MetamerismRequest) returns (MetamerismResponse);
+  // Maps a Lab color into the printable gamut under a given intent.
+  rpc MapToGamut (MapToGamutRequest) returns (MapToGamutResponse);
 
-  // Computes optimal CMYK+OGV ink recipe to spectrally match a target reflectance curve
-  rpc OptimizeInkRecipe (OptimizeInkRecipeRequest) returns (OptimizeInkRecipeResponse);
+  // Finds the nearest name from a spot-color library (PANTONE / HKS).
+  rpc FindNearestSpotColor (FindNearestSpotColorRequest) returns (FindNearestSpotColorResponse);
 
-  // Health check for load balancers and orchestrators
-  rpc HealthCheck (HealthCheckRequest) returns (HealthCheckResponse);
+  // Verifies G7 gray balance from patch density/Lab measurements.
+  rpc VerifyG7 (VerifyG7Request) returns (VerifyG7Response);
+
+  // Converts a color between supported spaces (sRGB, Lab, XYZ).
+  rpc ConvertColor (ConvertColorRequest) returns (ConvertColorResponse);
+
+  // Infers spectral reflectance and inline metrics from camera RGB pixels.
+  rpc InferSpectralFromRGB (InferSpectralFromRGBRequest) returns (InferSpectralFromRGBResponse);
+
+  // Computes per-channel density / dot-gain corrections from frame analyses.
+  rpc ComputeInlineCorrections (ComputeInlineCorrectionsRequest) returns (ComputeInlineCorrectionsResponse);
 }
 
-enum StandardIlluminant {
-  STANDARD_ILLUMINANT_UNSPECIFIED = 0;
-  STANDARD_ILLUMINANT_D50 = 1;
-  STANDARD_ILLUMINANT_D65 = 2;
-  STANDARD_ILLUMINANT_F11 = 3;       // Fluorescent storefront (TL84)
-  STANDARD_ILLUMINANT_LED_3000K = 4;  // Warm retail LED
-  STANDARD_ILLUMINANT_CUSTOM = 5;
-}
+// ── Shared primitives ────────────────────────────────────────────────────────
 
-enum StandardObserver {
-  STANDARD_OBSERVER_UNSPECIFIED = 0;
-  STANDARD_OBSERVER_CIE_1931_2DEG = 1;
-  STANDARD_OBSERVER_CIE_1964_10DEG = 2;
-}
-
-message SpectralVector {
-  // 36 float values representing wavelengths from 380nm to 730nm in 10nm steps
-  repeated float bands = 1;
-}
-
+// CIE Lab color (0..100 for L, approx -128..127 for a/b).
 message LabColor {
   float l = 1;
   float a = 2;
   float b = 3;
 }
 
-message CustomIlluminant {
-  SpectralVector spectral_power_distribution = 1;
+// Spectral reflectance bands (nm-aligned per the service's channel model).
+message SpectralVector {
+  repeated float bands = 1;
 }
 
-message SpectralToLabRequest {
-  SpectralVector spectrum = 1;
-  StandardIlluminant illuminant = 2;
-  StandardObserver observer = 3;
-  optional CustomIlluminant custom_illuminant = 4;
+// Delta-E formula selector.
+enum DeltaEFormula {
+  DELTA_E_FORMULA_UNSPECIFIED = 0;
+  DELTA_E_76 = 1;
+  DELTA_E_94 = 2;
+  DELTA_E_2000 = 3;
+  DELTA_E_CMC = 4;
+  DELTA_E_DIN99 = 5;
 }
 
-message SpectralToLabResponse {
+// Gamut mapping intent.
+enum GamutIntent {
+  GAMUT_INTENT_UNSPECIFIED = 0;
+  GAMUT_INTENT_PERCEPTUAL = 1;
+  GAMUT_INTENT_SATURATION = 2;
+  GAMUT_INTENT_RELATIVE = 3;
+  GAMUT_INTENT_ABSOLUTE = 4;
+}
+
+// Spot-color library selector.
+enum SpotLibrary {
+  SPOT_LIBRARY_UNSPECIFIED = 0;
+  SPOT_LIBRARY_PANTONE = 1;
+  SPOT_LIBRARY_HKS = 2;
+}
+
+// ── ComputeDeltaE ────────────────────────────────────────────────────────────
+
+message ComputeDeltaERequest {
+  LabColor lab1 = 1;
+  LabColor lab2 = 2;
+  DeltaEFormula formula = 3;
+}
+
+message ComputeDeltaEResponse {
+  float delta_e = 1;
+  DeltaEFormula formula = 2;
+  // Perceptual label: imperceptible / very slight / slight / noticeable /
+  // appreciable / large.
+  string perceptual_difference = 3;
+}
+
+// ── ValidateICC ──────────────────────────────────────────────────────────────
+
+message ValidateICCRequest {
+  // Base64-encoded ICC profile bytes.
+  string profile_data = 1;
+}
+
+message ValidateICCResponse {
+  bool valid = 1;
+  string color_space = 2;
+  string rendering_intent = 3;
+  string profile_type = 4;
+  repeated string warnings = 5;
+}
+
+// ── MapToGamut ───────────────────────────────────────────────────────────────
+
+message MapToGamutRequest {
   LabColor lab = 1;
+  GamutIntent intent = 2;
 }
 
-message SpectralEstimationRequest {
-  oneof source_color {
-    LabColor lab = 1;
-    bytes cmyk_densities = 2;  // Raw ink configurations matching printer crossbar matrix
-  }
-  string substrate_id = 3;
+message MapToGamutResponse {
+  LabColor mapped = 1;
+  bool in_gamut = 2;
+  float distance = 3;
 }
 
-message SpectralEstimationResponse {
-  SpectralVector estimated_spectrum = 1;
-  float confidence_score = 2;
+// ── FindNearestSpotColor ─────────────────────────────────────────────────────
+
+message FindNearestSpotColorRequest {
+  LabColor lab = 1;
+  SpotLibrary library = 2;
 }
 
-message MetamerismRequest {
-  SpectralVector reference_spectrum = 1;
-  SpectralVector sample_spectrum = 2;
-  repeated StandardIlluminant test_illuminants = 3;
-  StandardObserver observer = 4;
+message FindNearestSpotColorResponse {
+  // Matched spot-color name, e.g. "PANTONE 185 C" or "HKS 3 K".
+  string name = 1;
+  LabColor lab = 2;
+  float delta_e = 3;
 }
 
-message MetamerismResult {
-  StandardIlluminant illuminant = 1;
-  float delta_e_2000 = 2;
+// ── VerifyG7 ─────────────────────────────────────────────────────────────────
+
+message PatchMeasurement {
+  float density = 1;
+  LabColor lab = 2;
 }
 
-message MetamerismResponse {
-  repeated MetamerismResult results = 1;
-  bool passes_threshold = 2;  // True if delta-E is within tolerance across all light sources
+// One point on the Neutral Print Density Curve (input density → output tone).
+message NPDCPoint {
+  float input = 1;
+  float output = 2;
 }
 
-message HealthCheckRequest {}
-message HealthCheckResponse {
-  bool healthy = 1;
-  string version = 2;
+message VerifyG7Request {
+  repeated PatchMeasurement measurements = 1;
 }
 
-// ── Ink Recipe Optimization ──────────────────────────────────────────────
-
-message OptimizeInkRecipeRequest {
-  // Target spectral reflectance curve (36 bands, 380–730nm, 0.0–1.0).
-  SpectralVector target_spectrum = 1;
-
-  // Substrate identifier: "coated_white", "uncoated_white", "matte_white", etc.
-  string substrate_id = 2;
-
-  // Maximum total ink coverage (sum of all channels). 0 = use server default (300%).
-  float total_ink_limit = 3;
-
-  // Maximum per-channel coverage (0–1). 0 = use server default (100%).
-  float channel_limit = 4;
-
-  // Maximum optimization iterations. 0 = use server default (2000).
-  uint32 max_iterations = 5;
+message VerifyG7Response {
+  bool pass = 1;
+  repeated NPDCPoint npdc = 2;
+  float max_delta_e = 3;
 }
 
-message InkRecipe {
-  float cyan = 1;
-  float magenta = 2;
-  float yellow = 3;
-  float key = 4;
-  float orange = 5;
-  float green = 6;
-  float violet = 7;
+// ── ConvertColor ─────────────────────────────────────────────────────────────
+
+message ColorValue {
+  // Space name: "srgb" | "lab" | "xyz".
+  string type = 1;
+  repeated float values = 2;
 }
 
-message MetamericIndex {
-  float delta_e_d65 = 1;
-  float delta_e_d50 = 2;
-  float delta_e_a = 3;
-  float delta_e_f11 = 4;
-  float max_delta_e = 5;
-  bool is_metameric = 6;
+message ConvertColorRequest {
+  ColorValue from = 1;
+  // Destination space: "srgb" | "lab" | "xyz".
+  string to_type = 2;
+  optional string intent = 3;
 }
 
-message OptimizeInkRecipeResponse {
-  InkRecipe recipe = 1;
-  SpectralVector predicted_spectrum = 2;
-  float spectral_rms = 3;
-  float delta_e_2000 = 4;
-  MetamericIndex metameric_index = 5;
-  float total_ink_coverage = 6;
-  uint32 iterations = 7;
-  bool converged = 8;
+message ConvertColorResponse {
+  repeated float values = 1;
+  string color_space = 2;
+}
+
+// ── InferSpectralFromRGB ─────────────────────────────────────────────────────
+
+message InferSpectralFromRGBRequest {
+  // Packed RGB triples (bytes).
+  bytes rgb_pixels = 1;
+  float substrate_reflectance = 2;
+  float ink_density_target = 3;
+  // "D50" | "D65".
+  string illuminant = 4;
+}
+
+message InferSpectralFromRGBResponse {
+  SpectralVector spectral_reflectance = 1;
+  float delta_e = 2;
+  bool is_g7_compliant = 3;
+  float metamerism_index = 4;
+  float confidence = 5;
+  LabColor lab = 6;
+}
+
+// ── ComputeInlineCorrections ─────────────────────────────────────────────────
+
+message TargetAnalysis {
+  // "c" | "m" | "y" | "k".
+  string channel = 1;
+  float delta_e = 2;
+  float density = 3;
+}
+
+message FrameAnalysis {
+  repeated TargetAnalysis target_analyses = 1;
+}
+
+message ComputeInlineCorrectionsRequest {
+  repeated FrameAnalysis frame_analyses = 1;
+}
+
+message ComputeInlineCorrectionsResponse {
+  repeated float density_corrections = 1;
+  repeated float dot_gain_corrections = 2;
+  float delta_e_shift = 3;
+  bool needs_correction = 4;
+  float confidence = 5;
 }

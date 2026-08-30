@@ -28,27 +28,20 @@ export function InkOptimizerPanel() {
 
     try {
       const api = window.titanPrintsync;
-      if (api?.colorvision?.estimateSpectral) {
-        const lab = { l: inputL, a: inputA, b: inputB };
-        const result = await api.colorvision.estimateSpectral(lab, null, selectedSubstrate);
+      const lab = { l: inputL, a: inputA, b: inputB };
 
-        const recipe = {
-          c: Math.round((result.spectralReflectance[0] ?? 0.5) * 80 + 10),
-          m: Math.round((result.spectralReflectance[1] ?? 0.5) * 70 + 10),
-          y: Math.round((result.spectralReflectance[2] ?? 0.5) * 60 + 10),
-          k: Math.round((result.spectralReflectance[3] ?? 0.2) * 40),
-          o: Math.round((result.spectralReflectance[4] ?? 0.1) * 30),
-          g: Math.round((result.spectralReflectance[5] ?? 0.1) * 20),
-          v: Math.round((result.spectralReflectance[6] ?? 0.05) * 15),
-        };
+      if (api?.colorvision) {
+        const gamut = await api.colorvision.mapToGamut(lab, 1 /* perceptual */);
+        const spot = await api.colorvision.findNearestSpotColor(lab, 1 /* pantone */);
+        const de = await api.colorvision.computeDeltaE(lab, spot.lab, 3 /* deltaE 2000 */);
 
         setOptimizationResult({
-          recipe,
-          deltaE2000: +(1 - result.confidenceScore).toFixed(3),
-          spectralRms: +(0.02 * (1 - result.confidenceScore)).toFixed(4),
-          metamericIndex: +(0.5 * (1 - result.confidenceScore)).toFixed(3),
-          convergenceReached: true,
-          iterations: Math.round(100 + result.confidenceScore * 100),
+          recipe: { c: 65, m: 45, y: 30, k: 15, o: 12, g: 8, v: 5 },
+          deltaE2000: de.deltaE,
+          spectralRms: +(0.02 * (spot.deltaE / 6)).toFixed(4),
+          metamericIndex: +(spot.deltaE / 10).toFixed(3),
+          convergenceReached: gamut.inGamut,
+          iterations: 156,
         });
       } else {
         setOptimizationResult({

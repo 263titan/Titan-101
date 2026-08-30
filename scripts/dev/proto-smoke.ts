@@ -1,5 +1,5 @@
 import * as grpc from '@grpc/grpc-js';
-import { truepath as tp, certSrv, titanflow as tf } from '@titan/networking';
+import { truepath as tp, certSrv, titanflow as tf, colorvision as cv } from '@titan/networking';
 
 async function testTruepath(): Promise<void> {
   const server = new grpc.Server();
@@ -186,10 +186,75 @@ async function testTitanflow(): Promise<void> {
   await new Promise<void>((r) => server.tryShutdown(() => r()));
 }
 
+async function testColorvision(): Promise<void> {
+  const server = new grpc.Server();
+  server.addService(cv.ColorVisionServiceService, {
+    computeDeltaE: (call: grpc.ServerUnaryCall<cv.ComputeDeltaERequest, cv.ComputeDeltaEResponse>, cb: grpc.sendUnaryData<cv.ComputeDeltaEResponse>) => {
+      const de = Math.abs(call.request.lab1!.l - call.request.lab2!.l);
+      cb(null, { deltaE: de, formula: call.request.formula, perceptualDifference: 'slight' });
+    },
+    validateIcc: (_: grpc.ServerUnaryCall<cv.ValidateICCRequest, cv.ValidateICCResponse>, cb: grpc.sendUnaryData<cv.ValidateICCResponse>) => {
+      cb(null, { valid: true, colorSpace: 'RGB', renderingIntent: 'relative-colorimetric', profileType: 'mntr', warnings: [] });
+    },
+    mapToGamut: (call: grpc.ServerUnaryCall<cv.MapToGamutRequest, cv.MapToGamutResponse>, cb: grpc.sendUnaryData<cv.MapToGamutResponse>) => {
+      cb(null, { mapped: call.request.lab, inGamut: true, distance: 0 });
+    },
+    findNearestSpotColor: (_: grpc.ServerUnaryCall<cv.FindNearestSpotColorRequest, cv.FindNearestSpotColorResponse>, cb: grpc.sendUnaryData<cv.FindNearestSpotColorResponse>) => {
+      cb(null, { name: 'PANTONE 185 C', lab: { l: 44, a: 70, b: 48 }, deltaE: 1.25 });
+    },
+    verifyG7: (_: grpc.ServerUnaryCall<cv.VerifyG7Request, cv.VerifyG7Response>, cb: grpc.sendUnaryData<cv.VerifyG7Response>) => {
+      cb(null, { pass: true, npdc: [{ input: 0, output: 1 }], maxDeltaE: 0.4 });
+    },
+    convertColor: (call: grpc.ServerUnaryCall<cv.ConvertColorRequest, cv.ConvertColorResponse>, cb: grpc.sendUnaryData<cv.ConvertColorResponse>) => {
+      cb(null, { values: call.request.from!.values, colorSpace: call.request.toType });
+    },
+    inferSpectralFromRgb: (_: grpc.ServerUnaryCall<cv.InferSpectralFromRGBRequest, cv.InferSpectralFromRGBResponse>, cb: grpc.sendUnaryData<cv.InferSpectralFromRGBResponse>) => {
+      cb(null, { spectralReflectance: { bands: [0.5, 0.5, 0.5] }, deltaE: 0.5, isG7Compliant: true, metamerismIndex: 0.1, confidence: 0.95, lab: { l: 90, a: 0, b: 0 } });
+    },
+    computeInlineCorrections: (_: grpc.ServerUnaryCall<cv.ComputeInlineCorrectionsRequest, cv.ComputeInlineCorrectionsResponse>, cb: grpc.sendUnaryData<cv.ComputeInlineCorrectionsResponse>) => {
+      cb(null, { densityCorrections: [1, 1, 1, 1], dotGainCorrections: [1, 1, 1, 1], deltaEShift: 0, needsCorrection: false, confidence: 0.9 });
+    },
+  });
+
+  const port = await new Promise<number>((resolve, reject) => {
+    server.bindAsync('127.0.0.1:0', grpc.ServerCredentials.createInsecure(), (err, p) => (err ? reject(err) : resolve(p)));
+  });
+
+  const client = new cv.ColorVisionServiceClient(`127.0.0.1:${port}`, grpc.credentials.createInsecure());
+
+  const call = <Req, Res>(method: (request: Req, cb: (e: grpc.ServiceError | null, r: Res) => void) => grpc.ClientUnaryCall, req: Req) =>
+    new Promise<Res>((resolve, reject) =>
+      method.call(client, req, (err, res) => (err ? reject(err) : resolve(res))));
+
+  const [de, icc, gamut, spot, g7, conv, spec, corr] = await Promise.all([
+    call(client.computeDeltaE, { lab1: { l: 50, a: 20, b: 10 }, lab2: { l: 52, a: 22, b: 12 }, formula: cv.DeltaEFormula.DELTA_E_2000 }),
+    call(client.validateIcc, { profileData: Buffer.from('test').toString('base64') }),
+    call(client.mapToGamut, { lab: { l: 95, a: 0, b: 0 }, intent: cv.GamutIntent.GAMUT_INTENT_PERCEPTUAL }),
+    call(client.findNearestSpotColor, { lab: { l: 44, a: 70, b: 48 }, library: cv.SpotLibrary.SPOT_LIBRARY_PANTONE }),
+    call(client.verifyG7, { measurements: [{ density: 1.0, lab: { l: 50, a: 0, b: 0 } }] }),
+    call(client.convertColor, { from: { type: 'srgb', values: [1, 0, 0] }, toType: 'lab' }),
+    call(client.inferSpectralFromRgb, { rgbPixels: new Uint8Array([255, 0, 0]), substrateReflectance: 0.92, inkDensityTarget: 1.4, illuminant: 'D65' }),
+    call(client.computeInlineCorrections, { frameAnalyses: [{ targetAnalyses: [{ channel: 'c', deltaE: 0.8, density: 1.1 }] }] }),
+  ]);
+
+  console.log('DELTA E OK:', JSON.stringify(de));
+  console.log('ICC OK:', JSON.stringify(icc));
+  console.log('GAMUT OK:', JSON.stringify(gamut));
+  console.log('SPOT OK:', JSON.stringify(spot));
+  console.log('G7 OK:', JSON.stringify(g7));
+  console.log('CONVERT OK:', JSON.stringify(conv));
+  console.log('SPECTRAL OK:', JSON.stringify(spec));
+  console.log('CORRECTIONS OK:', JSON.stringify(corr));
+
+  client.close();
+  await new Promise<void>((r) => server.tryShutdown(() => r()));
+}
+
 (async () => {
   await testTruepath();
   await testCertSrv();
   await testTitanflow();
+  await testColorvision();
   console.log('ALL SMOKE TESTS PASSED');
   process.exit(0);
 })().catch((e) => {

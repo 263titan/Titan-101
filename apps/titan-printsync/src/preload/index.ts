@@ -74,8 +74,14 @@ export interface PrintSyncBridgeApi {
     onSessionComplete: (cb: (data: { linearizationLuts?: Record<string, number[]>; deltaEResult?: unknown; status: string }) => void) => () => void;
   };
   colorvision: {
-    spectralToLab: (bands: number[], illuminant?: string) => Promise<{ lab: { l: number; a: number; b: number } }>;
-    estimateSpectral: (lab: { l: number; a: number; b: number } | null, cmykDensities: number[] | null, substrateId: string) => Promise<{ spectralReflectance: number[]; confidenceScore: number }>;
+    computeDeltaE: (lab1: { l: number; a: number; b: number }, lab2: { l: number; a: number; b: number }, formula?: number) => Promise<{ deltaE: number; formula: number; perceptualDifference: string }>;
+    validateICC: (profileData: string) => Promise<{ valid: boolean; colorSpace: string; renderingIntent: string; profileType: string; warnings: string[] }>;
+    mapToGamut: (lab: { l: number; a: number; b: number }, intent?: number) => Promise<{ mapped: { l: number; a: number; b: number }; inGamut: boolean; distance: number }>;
+    findNearestSpotColor: (lab: { l: number; a: number; b: number }, library?: number) => Promise<{ name: string; lab: { l: number; a: number; b: number }; deltaE: number }>;
+    verifyG7: (measurements: Array<{ density: number; lab: { l: number; a: number; b: number } }>) => Promise<{ pass: boolean; npdc: Array<{ input: number; output: number }>; maxDeltaE: number }>;
+    convertColor: (from: { type: string; values: number[] }, toType: string, intent?: string) => Promise<{ values: number[]; colorSpace: string }>;
+    inferSpectralFromRgb: (rgbPixels: number[], substrateReflectance?: number, inkDensityTarget?: number, illuminant?: string) => Promise<{ spectralReflectance: number[]; deltaE: number; isG7Compliant: boolean; metamerismIndex: number; confidence: number; lab: { l: number; a: number; b: number } | null }>;
+    computeInlineCorrections: (frameAnalyses: Array<{ targetAnalyses: Array<{ channel: string; deltaE: number; density: number }> }>) => Promise<{ densityCorrections: number[]; dotGainCorrections: number[]; deltaEShift: number; needsCorrection: boolean; confidence: number }>;
   };
   spooler: {
     listPrinters: () => Promise<Array<{ name: string; port: string; driver: string; status: number; isDefault: boolean }>>;
@@ -308,8 +314,14 @@ const api: PrintSyncBridgeApi = {
     },
   },
   colorvision: {
-    spectralToLab: (bands, illuminant) => ipcRenderer.invoke('colorvision:spectral-to-lab', { bands, illuminant }),
-    estimateSpectral: (lab, cmykDensities, substrateId) => ipcRenderer.invoke('colorvision:estimate-spectral', { lab, cmykDensities, substrateId }),
+    computeDeltaE: (lab1, lab2, formula) => ipcRenderer.invoke('colorvision:compute-delta-e', { lab1, lab2, formula }),
+    validateICC: (profileData) => ipcRenderer.invoke('colorvision:validate-icc', { profileData }),
+    mapToGamut: (lab, intent) => ipcRenderer.invoke('colorvision:map-to-gamut', { lab, intent }),
+    findNearestSpotColor: (lab, library) => ipcRenderer.invoke('colorvision:find-nearest-spot-color', { lab, library }),
+    verifyG7: (measurements) => ipcRenderer.invoke('colorvision:verify-g7', { measurements }),
+    convertColor: (from, toType, intent) => ipcRenderer.invoke('colorvision:convert-color', { from, toType, intent }),
+    inferSpectralFromRgb: (rgbPixels, substrateReflectance, inkDensityTarget, illuminant) => ipcRenderer.invoke('colorvision:infer-spectral-from-rgb', { rgbPixels, substrateReflectance, inkDensityTarget, illuminant }),
+    computeInlineCorrections: (frameAnalyses) => ipcRenderer.invoke('colorvision:compute-inline-corrections', { frameAnalyses }),
   },
   spooler: {
     listPrinters: () => ipcRenderer.invoke('spooler:list-printers'),

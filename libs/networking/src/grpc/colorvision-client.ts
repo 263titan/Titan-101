@@ -1,21 +1,30 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // ColorVision Client — Promise-based wrapper over generated gRPC stubs
 // Plugs into @titan/networking's circuit breaker + retry + deadline infra.
+// Aligned to the actual service capabilities documented in proto/colorvision.proto:
+// delta-E validation, ICC profiling, gamut mapping, spot-color matching,
+// G7 verification, color conversion, spectral inference, inline corrections.
 // ─────────────────────────────────────────────────────────────────────────────
 import * as grpc from '@grpc/grpc-js';
 import { callRpc } from './client.js';
 import {
   ColorVisionServiceClient,
-  type SpectralToLabRequest,
-  type SpectralToLabResponse,
-  type SpectralEstimationRequest,
-  type SpectralEstimationResponse,
-  type MetamerismRequest,
-  type MetamerismResponse,
-  type OptimizeInkRecipeRequest,
-  type OptimizeInkRecipeResponse,
-  type HealthCheckRequest,
-  type HealthCheckResponse,
+  type ComputeDeltaERequest,
+  type ComputeDeltaEResponse,
+  type ValidateICCRequest,
+  type ValidateICCResponse,
+  type MapToGamutRequest,
+  type MapToGamutResponse,
+  type FindNearestSpotColorRequest,
+  type FindNearestSpotColorResponse,
+  type VerifyG7Request,
+  type VerifyG7Response,
+  type ConvertColorRequest,
+  type ConvertColorResponse,
+  type InferSpectralFromRGBRequest,
+  type InferSpectralFromRGBResponse,
+  type ComputeInlineCorrectionsRequest,
+  type ComputeInlineCorrectionsResponse,
 } from './generated/colorvision.js';
 
 const SERVICE_NAME = 'colorvision';
@@ -101,63 +110,74 @@ export class ColorVisionClient {
     this.raw.close();
   }
 
-  async spectralToLab(
-    request: SpectralToLabRequest,
-    deadlineMs?: number,
-  ): Promise<SpectralToLabResponse> {
-    const rpc = adaptUnary(this.raw.spectralToLab, this.raw.spectralToLab.bind(this.raw));
+  async computeDeltaE(request: ComputeDeltaERequest, deadlineMs?: number): Promise<ComputeDeltaEResponse> {
+    const rpc = adaptUnary(this.raw.computeDeltaE, this.raw.computeDeltaE.bind(this.raw));
     return callRpc(rpc, request, { deadlineMs: deadlineMs ?? this.defaultDeadlineMs, serviceName: SERVICE_NAME, retries: 2 });
   }
 
-  async estimateSpectral(
-    request: SpectralEstimationRequest,
-    deadlineMs?: number,
-  ): Promise<SpectralEstimationResponse> {
-    const rpc = adaptUnary(this.raw.estimateSpectral, this.raw.estimateSpectral.bind(this.raw));
+  async validateICC(request: ValidateICCRequest, deadlineMs?: number): Promise<ValidateICCResponse> {
+    const rpc = adaptUnary(this.raw.validateIcc, this.raw.validateIcc.bind(this.raw));
     return callRpc(rpc, request, { deadlineMs: deadlineMs ?? this.defaultDeadlineMs, serviceName: SERVICE_NAME, retries: 2 });
   }
 
-  async evaluateMetamerism(
-    request: MetamerismRequest,
-    deadlineMs?: number,
-  ): Promise<MetamerismResponse> {
-    const rpc = adaptUnary(this.raw.evaluateMetamerism, this.raw.evaluateMetamerism.bind(this.raw));
-    return callRpc(rpc, request, { deadlineMs: deadlineMs ?? this.defaultDeadlineMs, serviceName: SERVICE_NAME, retries: 1 });
+  async mapToGamut(request: MapToGamutRequest, deadlineMs?: number): Promise<MapToGamutResponse> {
+    const rpc = adaptUnary(this.raw.mapToGamut, this.raw.mapToGamut.bind(this.raw));
+    return callRpc(rpc, request, { deadlineMs: deadlineMs ?? this.defaultDeadlineMs, serviceName: SERVICE_NAME, retries: 2 });
   }
 
-  async optimizeInkRecipe(
-    request: OptimizeInkRecipeRequest,
-    deadlineMs?: number,
-  ): Promise<OptimizeInkRecipeResponse> {
-    const rpc = adaptUnary(this.raw.optimizeInkRecipe, this.raw.optimizeInkRecipe.bind(this.raw));
+  async findNearestSpotColor(request: FindNearestSpotColorRequest, deadlineMs?: number): Promise<FindNearestSpotColorResponse> {
+    const rpc = adaptUnary(this.raw.findNearestSpotColor, this.raw.findNearestSpotColor.bind(this.raw));
+    return callRpc(rpc, request, { deadlineMs: deadlineMs ?? this.defaultDeadlineMs, serviceName: SERVICE_NAME, retries: 2 });
+  }
+
+  async verifyG7(request: VerifyG7Request, deadlineMs?: number): Promise<VerifyG7Response> {
+    const rpc = adaptUnary(this.raw.verifyG7, this.raw.verifyG7.bind(this.raw));
+    return callRpc(rpc, request, { deadlineMs: deadlineMs ?? this.defaultDeadlineMs, serviceName: SERVICE_NAME, retries: 2 });
+  }
+
+  async convertColor(request: ConvertColorRequest, deadlineMs?: number): Promise<ConvertColorResponse> {
+    const rpc = adaptUnary(this.raw.convertColor, this.raw.convertColor.bind(this.raw));
+    return callRpc(rpc, request, { deadlineMs: deadlineMs ?? this.defaultDeadlineMs, serviceName: SERVICE_NAME, retries: 2 });
+  }
+
+  async inferSpectralFromRgb(request: InferSpectralFromRGBRequest, deadlineMs?: number): Promise<InferSpectralFromRGBResponse> {
+    const rpc = adaptUnary(this.raw.inferSpectralFromRgb, this.raw.inferSpectralFromRgb.bind(this.raw));
     return callRpc(rpc, request, { deadlineMs: deadlineMs ?? 30_000, serviceName: SERVICE_NAME, retries: 1 });
   }
 
-  async healthCheck(deadlineMs?: number): Promise<HealthCheckResponse> {
-    const rpc = adaptUnary(this.raw.healthCheck, this.raw.healthCheck.bind(this.raw));
-    return callRpc(rpc, {} as HealthCheckRequest, { deadlineMs: deadlineMs ?? 5_000, serviceName: SERVICE_NAME, retries: 0 });
+  async computeInlineCorrections(request: ComputeInlineCorrectionsRequest, deadlineMs?: number): Promise<ComputeInlineCorrectionsResponse> {
+    const rpc = adaptUnary(this.raw.computeInlineCorrections, this.raw.computeInlineCorrections.bind(this.raw));
+    return callRpc(rpc, request, { deadlineMs: deadlineMs ?? this.defaultDeadlineMs, serviceName: SERVICE_NAME, retries: 1 });
   }
 }
 
 // Re-export generated types so consumers don't need a separate import
 export {
-  StandardIlluminant,
-  StandardObserver,
+  DeltaEFormula,
+  GamutIntent,
+  SpotLibrary,
   ColorVisionServiceClient,
+  type LabColor,
   type SpectralVector,
-  type LabColor as ProtoLabColor,
-  type CustomIlluminant,
-  type SpectralToLabRequest,
-  type SpectralToLabResponse,
-  type SpectralEstimationRequest,
-  type SpectralEstimationResponse,
-  type MetamerismRequest,
-  type MetamerismResponse,
-  type MetamerismResult,
-  type OptimizeInkRecipeRequest,
-  type OptimizeInkRecipeResponse,
-  type InkRecipe,
-  type MetamericIndex,
-  type HealthCheckRequest,
-  type HealthCheckResponse,
+  type ComputeDeltaERequest,
+  type ComputeDeltaEResponse,
+  type ValidateICCRequest,
+  type ValidateICCResponse,
+  type MapToGamutRequest,
+  type MapToGamutResponse,
+  type FindNearestSpotColorRequest,
+  type FindNearestSpotColorResponse,
+  type PatchMeasurement,
+  type NPDCPoint,
+  type VerifyG7Request,
+  type VerifyG7Response,
+  type ColorValue,
+  type ConvertColorRequest,
+  type ConvertColorResponse,
+  type InferSpectralFromRGBRequest,
+  type InferSpectralFromRGBResponse,
+  type TargetAnalysis,
+  type FrameAnalysis,
+  type ComputeInlineCorrectionsRequest,
+  type ComputeInlineCorrectionsResponse,
 } from './generated/colorvision.js';
