@@ -23,6 +23,17 @@ interface PortRow {
 const CACHE_TTL_MS = 5000;
 let cache: { at: number; devices: DiscoveredDevice[] } | null = null;
 
+/**
+ * Hoson XP600 printer USB pinning (Cypress FX2/FX3 class controller).
+ *
+ * DeviceSync discovered-device matching is profile-driven: the authoritative
+ * pin lives in the motion-HAL printer profile (`ExtendedPrinterProfile.
+ * usbPinning`), which `findExtendedPrinterProfileByUsbId` resolves during the
+ * streamConnectedDevices sweep. This constant documents the pin for scan-side
+ * consumers and must stay in sync with the profile.
+ */
+export const HOSON_PRINTER_USB_IDS = { vendorId: 0x04b4, productId: 0x5448 } as const;
+
 function parseUsbInstanceId(instanceId: string): { vendorId: number; productId: number; serial?: string } | null {
   const match = instanceId.match(/^USB\\VID_([0-9A-F]{4})&PID_([0-9A-F]{4})(?:\\(.*))?$/i);
   const vendorHex = match?.[1];

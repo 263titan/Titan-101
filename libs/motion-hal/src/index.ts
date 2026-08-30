@@ -7,6 +7,21 @@ export {
 export type { CutterDriverProfile, CutterCommandLanguage } from './drivers/cutter-registry.js';
 
 export {
+  PRINTER_PROFILES,
+  getExtendedPrinterProfileByModel,
+  getExtendedPrinterProfileById,
+  findExtendedPrinterProfileByUsbId,
+  getAllExtendedPrinterProfiles,
+} from './drivers/printer-profiles.js';
+export type {
+  DropVolumeSpec,
+  PrintheadSpec,
+  PrinterUsbPinning,
+  PrinterWireProtocol,
+  ExtendedPrinterProfile,
+} from './drivers/printer-profiles.js';
+
+export {
   EXTENDED_CUTTER_PROFILES,
   getExtendedProfileByModel,
   getExtendedProfileById,

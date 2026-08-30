@@ -7,11 +7,18 @@ import { DriverManager } from './drivers/driver-manager.js';
 import { RolandDriver } from './drivers/roland-driver.js';
 import { MimakiDriver } from './drivers/mimaki-driver.js';
 import { HpLatexDriver } from './drivers/hp-latex-driver.js';
+import { HosonXp600Driver } from './drivers/hoson-xp600-driver.js';
 import { UsbDiscovery } from './discovery/usb-discovery.js';
 import { EthernetDiscovery } from './discovery/ethernet-discovery.js';
 import { MockRasterStream } from './mock-raster-stream.js';
 import { TcpPrintServer } from './tcp-print-server.js';
-import { getExtendedProfileByModel, getExtendedProfileById, findExtendedProfileByUsbId, matchExtendedModel } from '@titan/motion-hal';
+import {
+  getExtendedProfileByModel,
+  getExtendedProfileById,
+  findExtendedProfileByUsbId,
+  findExtendedPrinterProfileByUsbId,
+  matchExtendedModel,
+} from '@titan/motion-hal';
 import {
   DeviceSyncServiceService,
   ConnectionType,
@@ -136,6 +143,7 @@ async function main(): Promise<void> {
   driverManager.register('Roland', new RolandDriver());
   driverManager.register('Mimaki', new MimakiDriver());
   driverManager.register('HP', new HpLatexDriver());
+  driverManager.register('Hoson', new HosonXp600Driver());
 
   const usb = new UsbDiscovery();
   const eth = new EthernetDiscovery();
@@ -259,19 +267,35 @@ async function main(): Promise<void> {
 
           for (const usbDev of usbList) {
             const usbMatch = findExtendedProfileByUsbId(usbDev.vendorId, usbDev.productId);
-            if (!usbMatch) continue; // Not a known cutter — skip generic USB noise
-            const { profile, defaultModel } = usbMatch;
-            const device = upsertDiscoveredDevice(registry, {
-              vendor: profile.brand,
-              model: matchExtendedModel(profile, {
-                productName: usbDev.productName,
-                serialNumber: usbDev.serialNumber,
-              }, defaultModel),
-              type: 'cutter',
-              // Prefer the device's real COM port so the UI can open it directly.
-              address: usbDev.portPath ?? usbDev.address,
-            });
-            call.write(toDeviceStatusResponse(device, { connectionType: ConnectionType.CONNECTION_TYPE_SERIAL_USB, isConnected: true, isListening: true, baudRate: profile.defaultBaudRate }));
+            if (usbMatch) {
+              const { profile, defaultModel } = usbMatch;
+              const device = upsertDiscoveredDevice(registry, {
+                vendor: profile.brand,
+                model: matchExtendedModel(profile, {
+                  productName: usbDev.productName,
+                  serialNumber: usbDev.serialNumber,
+                }, defaultModel),
+                type: 'cutter',
+                // Prefer the device's real COM port so the UI can open it directly.
+                address: usbDev.portPath ?? usbDev.address,
+              });
+              call.write(toDeviceStatusResponse(device, { connectionType: ConnectionType.CONNECTION_TYPE_SERIAL_USB, isConnected: true, isListening: true, baudRate: profile.defaultBaudRate }));
+              continue;
+            }
+
+            // Printer-class buses (Hoson XP600 pin VID 0x04B4 / PID 0x5448).
+            const printerProfile = findExtendedPrinterProfileByUsbId(usbDev.vendorId, usbDev.productId);
+            if (printerProfile) {
+              const device = upsertDiscoveredDevice(registry, {
+                vendor: printerProfile.brand,
+                model: printerProfile.model,
+                type: 'printer',
+                address: usbDev.portPath ?? usbDev.address,
+              });
+              call.write(toDeviceStatusResponse(device, { connectionType: ConnectionType.CONNECTION_TYPE_SERIAL_USB, isConnected: true, isListening: true, baudRate: 0 }));
+              continue;
+            }
+            // Not a known cutter/printer — skip generic USB noise
           }
 
           for (const ethDev of ethList) {
