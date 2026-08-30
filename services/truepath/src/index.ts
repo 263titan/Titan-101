@@ -1,6 +1,6 @@
 import * as grpc from '@grpc/grpc-js';
 import http from 'http';
-import { createLogger, SERVICE_PORTS, DEFAULT_BLADE_OFFSET_MM, DEFAULT_OVERCUT_MM } from '@titan/common';
+import { createLogger, SERVICE_PORTS, DEFAULT_BLADE_OFFSET_MM, DEFAULT_OVERCUT_MM, getHealthCheckPort } from '@titan/common';
 
 const log = createLogger('truepath');
 const PORT = SERVICE_PORTS.TRUEPATH;
@@ -236,7 +236,7 @@ async function main(): Promise<void> {
     });
   });
 
-  const healthPort = PORT + 1000;
+  const healthPort = getHealthCheckPort(PORT);
   const healthServer = http.createServer((_req, res) => {
     if (_req.method === 'GET' && _req.url === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });

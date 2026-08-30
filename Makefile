@@ -91,7 +91,7 @@ start-plotsync:
 
 # ── Docker ───────────────────────────────────────────────────────────────────
 
-SERVICES := titanflow titandaemon devicesync synctrace colorvision production-intel updater titan-cloudsync
+SERVICES := cert-srv titanflow titandaemon devicesync synctrace colorvision production-intel updater titan-cloudsync
 REGISTRY := ghcr.io/titan-suite
 
 docker-login:

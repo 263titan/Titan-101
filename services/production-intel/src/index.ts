@@ -8,10 +8,11 @@
 import * as grpc from '@grpc/grpc-js';
 import http from 'http';
 import {
-  createLogger,
+createLogger,
   generateId,
   now,
   SERVICE_PORTS,
+  getHealthCheckPort,
 } from '@titan/common';
 import type { JobStatus, JobType, JobPriority, JobCost, DeviceState } from '@titan/common';
 import { predictComponentMaintenance } from './predictive-model';
@@ -1540,7 +1541,7 @@ async function main(): Promise<void> {
     );
   });
 
-  const healthPort = PORT + 1000;
+  const healthPort = getHealthCheckPort(PORT);
   const healthServer = http.createServer((_req, res) => {
     if (_req.method === 'GET' && _req.url === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });

@@ -16,7 +16,7 @@ start_service() {
 
 start_service "SyncTrace"      "pnpm --filter @titan/synctrace start"
 sleep 1
-start_service "CertAuthority"  "pnpm --filter @titan/cert-authority start"
+start_service "CertAuthority"  "pnpm --filter @titan/cert-srv start"
 sleep 1
 start_service "TitanFlow"      "pnpm --filter @titan/titanflow start"
 sleep 1

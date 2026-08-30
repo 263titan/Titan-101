@@ -56,7 +56,7 @@ export const SERVICE_PORTS = {
   FONTSRV: 50130,
   SYNCTRACE: 50140,
   UPDATER: 50150,
-  CERT_AUTHORITY: 50160,
+  CERT_SRV: 50061,
 };
 
 export type JobPriority = 'low' | 'normal' | 'high' | 'urgent';

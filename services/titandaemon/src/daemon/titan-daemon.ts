@@ -94,8 +94,8 @@ export class TitanDaemon {
         autoRestart: true, maxRestarts: 10, restartDelay: 3000,
       },
       {
-        name: 'cert-authority', command: 'node',
-        args: ['dist/services/cert-authority/src/index.js'],
+        name: 'cert-srv', command: 'node',
+        args: ['dist/services/cert-srv/src/index.js'],
         autoRestart: true, maxRestarts: 10, restartDelay: 3000,
       },
       {

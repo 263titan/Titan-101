@@ -1,6 +1,6 @@
 import * as grpc from '@grpc/grpc-js';
 import http from 'http';
-import { createLogger, generateId, SERVICE_PORTS, now } from '@titan/common';
+import { createLogger, generateId, SERVICE_PORTS, now, getHealthCheckPort } from '@titan/common';
 import { DeviceRegistry } from './drivers/device-registry.js';
 import type { RegisteredDevice } from './drivers/device-registry.js';
 import { DriverManager } from './drivers/driver-manager.js';
@@ -340,7 +340,7 @@ async function main(): Promise<void> {
 
   await new Promise<void>((res, rej) => { server.bindAsync(`0.0.0.0:${PORT}`, grpc.ServerCredentials.createInsecure(), (err) => { if (err) { rej(err); return; } log.info('DeviceSync listening', { port: PORT }); res(); }); });
 
-  const healthPort = PORT + 1000;
+  const healthPort = getHealthCheckPort(PORT);
   const healthServer = http.createServer((_req, res) => {
     if (_req.method === 'GET' && _req.url === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });

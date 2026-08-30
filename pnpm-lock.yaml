@@ -994,8 +994,6 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  authorities/cert-authority: {}
-
   authorities/driver-authority:
     dependencies:
       '@titan/common':

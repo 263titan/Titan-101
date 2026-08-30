@@ -1,6 +1,6 @@
 import * as grpc from '@grpc/grpc-js';
 import http from 'http';
-import { createLogger, generateId, SERVICE_PORTS } from '@titan/common';
+import { createLogger, generateId, SERVICE_PORTS, getHealthCheckPort } from '@titan/common';
 import { FontScanner } from './scanner/font-scanner.js';
 import type { FontMetadata } from './scanner/font-scanner.js';
 import { FontActivator } from './activation/font-activator.js';
@@ -129,7 +129,7 @@ async function main(): Promise<void> {
     });
   });
 
-  const healthPort = PORT + 1000;
+  const healthPort = getHealthCheckPort(PORT);
   const healthServer = http.createServer((_req, res) => {
     if (_req.method === 'GET' && _req.url === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });

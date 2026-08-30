@@ -1,6 +1,6 @@
 import * as grpc from '@grpc/grpc-js';
 import http from 'http';
-import { createLogger, SERVICE_PORTS } from '@titan/common';
+import { createLogger, SERVICE_PORTS, getHealthCheckPort } from '@titan/common';
 import type { JobPriority } from '@titan/common';
 import { JobQueue } from './queue/job-queue.js';
 import { PipelineRegistry } from './pipelines/pipeline-registry.js';
@@ -70,7 +70,7 @@ async function main(): Promise<void> {
     });
   });
 
-  const healthPort = PORT + 1000;
+  const healthPort = getHealthCheckPort(PORT);
   const healthServer = http.createServer((_req, res) => {
     if (_req.method === 'GET' && _req.url === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });

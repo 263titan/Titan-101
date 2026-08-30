@@ -29,8 +29,8 @@ COPY tsconfig.base.json ./
 # ── Stage 3: Build TypeScript ────────────────────────────────────────────────
 FROM node-deps AS ts-builder
 COPY libs/ libs/
-COPY services/cert-authority/ services/cert-authority/
-RUN npx tsc -p services/cert-authority/tsconfig.json 2>/dev/null || true
+COPY services/cert-srv/ services/cert-srv/
+RUN npx tsc -p services/cert-srv/tsconfig.json 2>/dev/null || true
 
 # ── Stage 4: Slim runtime image ──────────────────────────────────────────────
 FROM node:22-slim AS runtime
@@ -46,18 +46,18 @@ WORKDIR /app
 # Copy Node.js deps + built TS
 COPY --from=node-deps /app/node_modules /app/node_modules
 COPY --from=ts-builder /app/dist /app/dist
-COPY --from=ts-builder /app/services/cert-authority /app/services/cert-authority
+COPY --from=ts-builder /app/services/cert-srv /app/services/cert-srv
 
 # Copy config
-COPY services/cert-authority/package.json /app/services/cert-authority/
+COPY services/cert-srv/package.json /app/services/cert-srv/
 
 ENV NODE_ENV=production
 
-EXPOSE 50110
+EXPOSE 50061 51061
 
 USER titan
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD node -e "const net=require('net');const c=net.connect(50110,'127.0.0.1',()=>{c.end();process.exit(0)});c.on('error',()=>process.exit(1))"
+    CMD node -e "const net=require('net');const c=net.connect(51061,'127.0.0.1',()=>{c.end();process.exit(0)});c.on('error',()=>process.exit(1))"
 
-CMD ["node", "dist/services/cert-authority/src/index.js"]
+CMD ["node", "dist/services/cert-srv/src/index.js"]

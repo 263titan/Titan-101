@@ -101,7 +101,7 @@ describe('Phase 1 — libs/common', () => {
     });
     it('exports SERVICE_PORTS with correct values', () => {
       expect(SERVICE_PORTS.SYNCTRACE).toBe(50070);
-      expect(SERVICE_PORTS.CERT_AUTHORITY).toBe(50061);
+      expect(SERVICE_PORTS.CERT_SRV).toBe(50061);
       expect(SERVICE_PORTS.TITANFLOW).toBe(50051);
     });
   });
@@ -175,7 +175,7 @@ describe('Phase 1 — libs/database', () => {
   });
 });
 
-// ── services/cert-authority crypto ───────────────────────────────────────────
+// ── services/cert-srv crypto ─────────────────────────────────────────────────
 import { CertAuthorityCrypto } from '../../services/cert-srv/src/crypto/license-crypto.js';
 
 describe('Phase 1 — CertAuthority crypto', () => {

@@ -18,7 +18,7 @@
     "typecheck": "node scripts/typecheck.mjs",
     "typecheck:ci": "pnpm run typecheck",
     "graph": "nx graph",
-    "start:all": "concurrently \"pnpm --filter @titan/synctrace start\" \"pnpm --filter @titan/cert-authority start\" \"pnpm --filter @titan/titandaemon start\"",
+    "start:all": "concurrently \"pnpm --filter @titan/synctrace start\" \"pnpm --filter @titan/cert-srv start\" \"pnpm --filter @titan/titandaemon start\"",
     "test:integration": "pnpm --filter tests-integration test",
     "test:hardware": "pnpm --filter tests-hardware test",
     "test:engines": "cargo test --workspace",

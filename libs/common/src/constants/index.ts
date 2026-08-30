@@ -7,22 +7,9 @@ export const TITAN_VERSION = '0.1.1' as const;
 export const TITAN_API_VERSION = 'v1' as const;
 export const TITAN_MIN_LICENSE_VERSION = '0.1.0' as const;
 
-// ── Service ports (local gRPC) ────────────────────────────────────────────────
-export const SERVICE_PORTS = {
-  TITANFLOW:          50051,
-  DEVICESYNC:         50052,
-  TRUEPATH:           50053,
-  PLOTVISION:         50054,
-  COLORVISION:        50055,
-  FONTSRV:            50056,
-  PRODUCTION_INTEL:   50057,
-  IMPORT_AUTHORITY:   50060,
-  CERT_AUTHORITY:     50061,
-  APPEARANCE_AUTH:    50063,
-  SYNCTRACE:          50070,
-} as const;
-
-export type ServiceName = keyof typeof SERVICE_PORTS;
+// ── Service ports (local gRPC) ───────────────────────────────────────────────
+export { HEALTH_CHECK_PORT_OFFSET, SERVICE_PORTS, getHealthCheckPort } from './ports.js';
+export type { ServiceName } from './ports.js';
 
 // ── File formats ──────────────────────────────────────────────────────────────
 export const SUPPORTED_PRINT_FORMATS = [
