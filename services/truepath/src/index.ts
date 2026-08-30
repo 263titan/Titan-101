@@ -1,14 +1,15 @@
 import * as grpc from '@grpc/grpc-js';
 import http from 'http';
 import { createLogger, SERVICE_PORTS, DEFAULT_BLADE_OFFSET_MM, DEFAULT_OVERCUT_MM, getHealthCheckPort } from '@titan/common';
+import { truepath as tp } from '@titan/networking';
 
 const log = createLogger('truepath');
 const PORT = SERVICE_PORTS.TRUEPATH;
 
-interface Point { x: number; y: number }
-interface PathInput { points: Point[]; closed: boolean; layer?: string; bladeOffset?: number; overcut?: number }
-interface PathResult { data: string; format: string; pathCount: number }
-interface Bounds { minX: number; minY: number; maxX: number; maxY: number }
+type Point = tp.Point;
+type PathInput = tp.PathInput;
+type PathResult = tp.PathResult;
+type Bounds = tp.Bounds;
 
 function pathLength(points: Point[]): number {
   let len = 0;
@@ -114,29 +115,9 @@ function computeBounds(paths: PathInput[]): Bounds {
 
 async function main(): Promise<void> {
   const server = new grpc.Server();
-  const mkMethod = (p: string) => ({
-    path: p, requestStream: false, responseStream: false,
-    requestSerialize: (r: unknown) => Buffer.from(JSON.stringify(r)),
-    requestDeserialize: (b: Buffer) => JSON.parse(b.toString()) as unknown,
-    responseSerialize: (r: unknown) => Buffer.from(JSON.stringify(r)),
-    responseDeserialize: (b: Buffer) => JSON.parse(b.toString()) as unknown,
-  });
 
-  server.addService({
-    OptimizeCutPath: mkMethod('/titan.truepath.v1.TruePath/OptimizeCutPath'),
-    GetDefaultConfig: mkMethod('/titan.truepath.v1.TruePath/GetDefaultConfig'),
-    EstimateJob: mkMethod('/titan.truepath.v1.TruePath/EstimateJob'),
-  } as unknown as grpc.ServiceDefinition, {
-    OptimizeCutPath: (call: grpc.ServerUnaryCall<{
-      paths: PathInput[];
-      outputFormat: 'hpgl2' | 'gpgl' | 'binary';
-      bladeOffset: number;
-      overcut: number;
-      cornerSmooth: boolean;
-      perforation: boolean;
-      perforationLength?: number;
-      sequencer: boolean;
-    }, unknown>, cb: grpc.sendUnaryData<unknown>) => {
+  server.addService(tp.TruePathService, {
+    optimizeCutPath: (call: grpc.ServerUnaryCall<tp.OptimizeCutPathRequest, tp.OptimizeCutPathResponse>, cb: grpc.sendUnaryData<tp.OptimizeCutPathResponse>) => {
       try {
         const req = call.request;
         const originalLength = req.paths.reduce((s, p) => s + pathLength(p.points), 0);
@@ -148,14 +129,12 @@ async function main(): Promise<void> {
           order = req.paths.map((_, i) => i);
         }
 
-
-
         let data: string;
         let format: string;
-        if (req.outputFormat === 'hpgl2') {
+        if (req.outputFormat === tp.OutputFormat.OUTPUT_FORMAT_HPGL2) {
           data = formatHPGL2(req.paths, order);
           format = 'hpgl2';
-        } else if (req.outputFormat === 'gpgl') {
+        } else if (req.outputFormat === tp.OutputFormat.OUTPUT_FORMAT_GPGL) {
           data = formatGPGL(req.paths, order);
           format = 'gpgl';
         } else {
@@ -192,7 +171,7 @@ async function main(): Promise<void> {
       }
     },
 
-    GetDefaultConfig: (_: unknown, cb: grpc.sendUnaryData<unknown>) => {
+    getDefaultConfig: (_: grpc.ServerUnaryCall<tp.GetDefaultConfigRequest, tp.DefaultConfig>, cb: grpc.sendUnaryData<tp.DefaultConfig>) => {
       try {
         cb(null, {
           bladeOffset: DEFAULT_BLADE_OFFSET_MM,
@@ -200,7 +179,7 @@ async function main(): Promise<void> {
           cornerSmooth: true,
           perforation: false,
           sequencer: true,
-          outputFormat: 'hpgl2',
+          outputFormat: tp.OutputFormat.OUTPUT_FORMAT_HPGL2,
         });
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -208,10 +187,7 @@ async function main(): Promise<void> {
       }
     },
 
-    EstimateJob: (call: grpc.ServerUnaryCall<{
-      paths: PathInput[];
-      bladeOffset: number;
-    }, unknown>, cb: grpc.sendUnaryData<unknown>) => {
+    estimateJob: (call: grpc.ServerUnaryCall<tp.EstimateJobRequest, tp.EstimateJobResponse>, cb: grpc.sendUnaryData<tp.EstimateJobResponse>) => {
       try {
         const req = call.request;
         const estimatedLength = req.paths.reduce((s, p) => s + pathLength(p.points), 0);

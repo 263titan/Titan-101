@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package titan.cert.v1;
+
+// CertAuthority — license issuance, validation, floating-seat management and revocation.
+service CertAuthority {
+  // Issues a signed JWT license (ECDSA P-256).
+  rpc IssueLicense (IssueLicenseRequest) returns (IssueLicenseResponse);
+
+  // Validates a license token (signature, expiry, revocation, machine lock, seats).
+  rpc ValidateLicense (ValidateLicenseRequest) returns (ValidateLicenseResponse);
+
+  // Revokes a license by id.
+  rpc RevokeLicense (RevokeLicenseRequest) returns (RevokeLicenseResponse);
+
+  // Releases a floating seat for a machine.
+  rpc ReleaseSeat (ReleaseSeatRequest) returns (ReleaseSeatResponse);
+
+  // Exports the CA public key as a JWK for downstream verifiers.
+  rpc GetPublicKey (GetPublicKeyRequest) returns (GetPublicKeyResponse);
+}
+
+enum LicenseType {
+  LICENSE_TYPE_UNSPECIFIED = 0;
+  LICENSE_TYPE_TRIAL = 1;
+  LICENSE_TYPE_STANDARD = 2;
+  LICENSE_TYPE_PROFESSIONAL = 3;
+  LICENSE_TYPE_ENTERPRISE = 4;
+}
+
+message IssueLicenseRequest {
+  LicenseType type = 1;
+  int32 seats = 2;
+  repeated string features = 3;
+  optional int32 ttl_days = 4;
+  optional string machine_id = 5;
+}
+
+message IssueLicenseResponse {
+  string token = 1;       // signed JWT
+  string license_id = 2;
+  string expires_at = 3;  // ISO-8601
+}
+
+message ValidateLicenseRequest {
+  string token = 1;
+  optional string machine_id = 2;
+}
+
+message VerifiedLicense {
+  string license_id = 1;
+  LicenseType license_type = 2;
+  int32 seats = 3;
+  repeated string features = 4;
+  string expires_at = 5;  // ISO-8601
+  string issued_at = 6;   // ISO-8601
+  optional string machine_id = 7;
+}
+
+message ValidateLicenseResponse {
+  bool valid = 1;
+  string reason = 2;                 // present when !valid
+  optional VerifiedLicense license = 3;  // present when valid
+}
+
+message RevokeLicenseRequest {
+  string license_id = 1;
+  optional string reason = 2;
+}
+
+message RevokeLicenseResponse {
+  bool success = 1;
+}
+
+message ReleaseSeatRequest {
+  string license_id = 1;
+  string machine_id = 2;
+}
+
+message ReleaseSeatResponse {
+  bool success = 1;
+}
+
+message GetPublicKeyRequest {}
+
+message GetPublicKeyResponse {
+  string public_key = 1;  // JWK, JSON-serialized
+}

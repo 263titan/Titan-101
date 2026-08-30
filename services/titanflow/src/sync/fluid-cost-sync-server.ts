@@ -1,6 +1,7 @@
 import * as grpc from '@grpc/grpc-js';
 import { EventEmitter } from 'events';
 import { createLogger } from '@titan/common';
+import { titanflow as tf } from '@titan/networking';
 
 const log = createLogger('fluid-cost-sync');
 
@@ -29,47 +30,22 @@ export interface FluidCostSnapshot {
 }
 
 export class FluidCostSyncServer extends EventEmitter {
-  private channel: grpc.ServerDuplexStream<unknown, unknown> | null = null;
-  private snapshots: FluidCostSnapshot[] = [];
+  private channel: grpc.ServerDuplexStream<tf.FluidCostEvent, tf.FluidCostSnapshot> | null = null;
+  private snapshots: tf.FluidCostSnapshot[] = [];
   private cumulativeTotal = 0;
   private channelAccumulators: Map<string, { pico: number; milli: number; cost: number }> = new Map();
 
   createServiceDefinition(): grpc.ServiceDefinition {
-    const mkMethod = (
-      path: string,
-      clientStreaming: boolean,
-      serverStreaming: boolean,
-    ): grpc.MethodDefinition<unknown, unknown> => ({
-      path,
-      requestStream: clientStreaming,
-      responseStream: serverStreaming,
-      requestSerialize: (r: unknown) => Buffer.from(JSON.stringify(r)),
-      requestDeserialize: (b: Buffer) => JSON.parse(b.toString()) as unknown,
-      responseSerialize: (r: unknown) => Buffer.from(JSON.stringify(r)),
-      responseDeserialize: (b: Buffer) => JSON.parse(b.toString()) as unknown,
-    });
-
-    return {
-      StreamFluidCosts: mkMethod(
-        '/titan.flow.v1.FluidCostSync/StreamFluidCosts',
-        true,
-        true,
-      ),
-      GetFluidCostSnapshot: mkMethod(
-        '/titan.flow.v1.FluidCostSync/GetFluidCostSnapshot',
-        false,
-        false,
-      ),
-    } as unknown as grpc.ServiceDefinition;
+    return tf.FluidCostSyncService as unknown as grpc.ServiceDefinition;
   }
 
   getHandlers(): Record<string, grpc.UntypedHandleCall> {
     return {
-      StreamFluidCosts: (stream: grpc.ServerDuplexStream<unknown, unknown>) => {
+      streamFluidCosts: (stream: grpc.ServerDuplexStream<tf.FluidCostEvent, tf.FluidCostSnapshot>) => {
         this.channel = stream;
         log.info('Client connected to fluid cost stream');
 
-        stream.on('data', (data: unknown) => {
+        stream.on('data', (data: tf.FluidCostEvent) => {
           const event = data as FluidCostEvent;
           this.processEvent(event);
         });
@@ -85,12 +61,11 @@ export class FluidCostSyncServer extends EventEmitter {
         });
       },
 
-      GetFluidCostSnapshot: (
-        call: grpc.ServerUnaryCall<unknown, unknown>,
-        cb: grpc.sendUnaryData<unknown>,
+      getFluidCostSnapshot: (
+        call: grpc.ServerUnaryCall<tf.GetFluidCostSnapshotRequest, tf.FluidCostSnapshot>,
+        cb: grpc.sendUnaryData<tf.FluidCostSnapshot>,
       ) => {
-        const req = call.request as { jobId?: string };
-        const jobId = req.jobId ?? '';
+        const jobId = call.request.jobId ?? '';
         const snapshot = this.buildSnapshot(jobId);
         cb(null, snapshot);
       },

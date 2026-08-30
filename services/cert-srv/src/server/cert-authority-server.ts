@@ -9,6 +9,7 @@ import path from 'path';
 import os from 'os';
 import fs from 'fs';
 import { createLogger, generateId, now, SERVICE_PORTS, getHealthCheckPort } from '@titan/common';
+import { certSrv } from '@titan/networking';
 import { CertAuthorityCrypto } from '../crypto/license-crypto.js';
 import type { IssueLicenseParams, VerifiedLicense } from '../crypto/license-crypto.js';
 import type { LicenseType } from '@titan/common';
@@ -19,6 +20,26 @@ const log  = createLogger('cert-authority:server');
 const PORT = SERVICE_PORTS.CERT_SRV;
 
 interface ActiveSession { machineId: string; activatedAt: string; licenseId: string; }
+
+function protoLicenseTypeToCommon(type: certSrv.LicenseType): LicenseType {
+  switch (type) {
+    case certSrv.LicenseType.LICENSE_TYPE_TRIAL: return 'trial';
+    case certSrv.LicenseType.LICENSE_TYPE_STANDARD: return 'standard';
+    case certSrv.LicenseType.LICENSE_TYPE_PROFESSIONAL: return 'professional';
+    case certSrv.LicenseType.LICENSE_TYPE_ENTERPRISE: return 'enterprise';
+    default: return 'trial';
+  }
+}
+
+function commonLicenseTypeToProto(type: LicenseType): certSrv.LicenseType {
+  switch (type) {
+    case 'trial': return certSrv.LicenseType.LICENSE_TYPE_TRIAL;
+    case 'standard': return certSrv.LicenseType.LICENSE_TYPE_STANDARD;
+    case 'professional': return certSrv.LicenseType.LICENSE_TYPE_PROFESSIONAL;
+    case 'enterprise': return certSrv.LicenseType.LICENSE_TYPE_ENTERPRISE;
+    default: return certSrv.LicenseType.LICENSE_TYPE_STANDARD;
+  }
+}
 
 export class CertAuthorityServer {
   private readonly crypto:      CertAuthorityCrypto;
@@ -81,7 +102,7 @@ export class CertAuthorityServer {
     await this.init();
 
     this.grpcServer = new grpc.Server();
-    this.grpcServer.addService(this._serviceDefinition(), this._serviceImpl());
+    this.grpcServer.addService(certSrv.CertAuthorityService, this._serviceImpl());
 
     await new Promise<void>((resolve, reject) => {
       this.grpcServer!.bindAsync(
@@ -110,17 +131,19 @@ export class CertAuthorityServer {
     });
   }
 
-  private _serviceImpl(): grpc.UntypedServiceImplementation {
+  private _serviceImpl(): certSrv.CertAuthorityServer {
     return {
-      IssueLicense: async (
-        call: grpc.ServerUnaryCall<IssueLicenseParams & { ttlDays?: number }, unknown>,
-        cb: grpc.sendUnaryData<unknown>,
+      issueLicense: async (
+        call: grpc.ServerUnaryCall<certSrv.IssueLicenseRequest, certSrv.IssueLicenseResponse>,
+        cb: grpc.sendUnaryData<certSrv.IssueLicenseResponse>,
       ) => {
         try {
           const params: IssueLicenseParams = {
-            type:      (call.request.type ?? 'trial') as LicenseType,
-            seats:     call.request.seats ?? 1,
-            features:  call.request.features,
+            type:      call.request.type === certSrv.LicenseType.LICENSE_TYPE_UNSPECIFIED
+              ? 'trial'
+              : protoLicenseTypeToCommon(call.request.type),
+            seats:     call.request.seats || 1,
+            features:  call.request.features.length > 0 ? call.request.features : undefined,
             ttlDays:   call.request.ttlDays,
             machineId: call.request.machineId,
           };
@@ -145,9 +168,9 @@ export class CertAuthorityServer {
         }
       },
 
-      ValidateLicense: async (
-        call: grpc.ServerUnaryCall<{ token: string; machineId?: string }, unknown>,
-        cb: grpc.sendUnaryData<unknown>,
+      validateLicense: async (
+        call: grpc.ServerUnaryCall<certSrv.ValidateLicenseRequest, certSrv.ValidateLicenseResponse>,
+        cb: grpc.sendUnaryData<certSrv.ValidateLicenseResponse>,
       ) => {
         try {
           const { token, machineId } = call.request;
@@ -157,14 +180,14 @@ export class CertAuthorityServer {
           try {
             verified = await this.crypto.verifyLicense(token);
           } catch (e) {
-            cb(null, { valid: false, reason: `Invalid signature: ${String(e)}` });
+            cb(null, { valid: false, reason: `Invalid signature: ${String(e)}`, license: undefined });
             return;
           }
 
           // Check revocation
           if (this.revokedIds.has(verified.licenseId)) {
             this.ledger.append('license_revoked', { licenseId: verified.licenseId, machineId, detail: 'blocked: revoked token presented' });
-            cb(null, { valid: false, reason: 'License has been revoked' });
+            cb(null, { valid: false, reason: 'License has been revoked', license: undefined });
             return;
           }
 
@@ -176,7 +199,7 @@ export class CertAuthorityServer {
                 machineId,
                 detail: `expected=${verified.machineId}, got=${machineId}`,
               });
-              cb(null, { valid: false, reason: 'Machine fingerprint mismatch — license is locked to a different machine' });
+              cb(null, { valid: false, reason: 'Machine fingerprint mismatch — license is locked to a different machine', license: undefined });
               return;
             }
           }
@@ -186,7 +209,7 @@ export class CertAuthorityServer {
             const seatOk = this._checkFloatingSeat(verified.licenseId, verified.seats, machineId);
             if (!seatOk) {
               this.ledger.append('seat_acquired', { licenseId: verified.licenseId, machineId, detail: 'blocked: all seats in use' });
-              cb(null, { valid: false, reason: `All ${verified.seats} seat(s) are in use` });
+              cb(null, { valid: false, reason: `All ${verified.seats} seat(s) are in use`, license: undefined });
               return;
             }
             this.ledger.append('seat_acquired', { licenseId: verified.licenseId, machineId });
@@ -194,16 +217,28 @@ export class CertAuthorityServer {
 
           this._recordEvent(verified.licenseId, 'validated', machineId);
           this.ledger.append('license_validated', { licenseId: verified.licenseId, machineId });
-          cb(null, { valid: true, license: verified });
+          cb(null, {
+            valid: true,
+            reason: '',
+            license: {
+              licenseId: verified.licenseId,
+              licenseType: commonLicenseTypeToProto(verified.licenseType),
+              seats: verified.seats,
+              features: verified.features,
+              expiresAt: verified.expiresAt,
+              issuedAt: verified.issuedAt,
+              machineId: verified.machineId,
+            },
+          });
         } catch (e) {
           log.error('ValidateLicense failed', e instanceof Error ? e : new Error(String(e)));
           cb({ code: grpc.status.INTERNAL, message: String(e) });
         }
       },
 
-      RevokeLicense: (
-        call: grpc.ServerUnaryCall<{ licenseId: string; reason?: string }, unknown>,
-        cb: grpc.sendUnaryData<unknown>,
+      revokeLicense: (
+        call: grpc.ServerUnaryCall<certSrv.RevokeLicenseRequest, certSrv.RevokeLicenseResponse>,
+        cb: grpc.sendUnaryData<certSrv.RevokeLicenseResponse>,
       ) => {
         const { licenseId } = call.request;
         this.db.prepare(`UPDATE licenses SET revoked_at = ? WHERE id = ?`).run(now(), licenseId);
@@ -215,9 +250,9 @@ export class CertAuthorityServer {
         cb(null, { success: true });
       },
 
-      ReleaseSeat: (
-        call: grpc.ServerUnaryCall<{ licenseId: string; machineId: string }, unknown>,
-        cb: grpc.sendUnaryData<unknown>,
+      releaseSeat: (
+        call: grpc.ServerUnaryCall<certSrv.ReleaseSeatRequest, certSrv.ReleaseSeatResponse>,
+        cb: grpc.sendUnaryData<certSrv.ReleaseSeatResponse>,
       ) => {
         const { licenseId, machineId } = call.request;
         const sessions = this.floatingSeats.get(licenseId) ?? [];
@@ -228,9 +263,9 @@ export class CertAuthorityServer {
         cb(null, { success: true });
       },
 
-      GetPublicKey: async (
-        _call: grpc.ServerUnaryCall<Record<string, never>, unknown>,
-        cb: grpc.sendUnaryData<unknown>,
+      getPublicKey: async (
+        _call: grpc.ServerUnaryCall<certSrv.GetPublicKeyRequest, certSrv.GetPublicKeyResponse>,
+        cb: grpc.sendUnaryData<certSrv.GetPublicKeyResponse>,
       ) => {
         const jwk = await this.crypto.exportPublicJwk();
         cb(null, { publicKey: JSON.stringify(jwk) });
@@ -256,25 +291,6 @@ export class CertAuthorityServer {
       INSERT INTO license_events (id, license_id, event, machine_id, timestamp)
       VALUES (?, ?, ?, ?, ?)
     `).run(generateId(), licenseId, event, machineId ?? null, now());
-  }
-
-  private _serviceDefinition(): grpc.ServiceDefinition {
-    const mkMethod = (path: string) => ({
-      path,
-      requestStream: false, responseStream: false,
-      requestSerialize:    (r: unknown) => Buffer.from(JSON.stringify(r)),
-      requestDeserialize:  (b: Buffer)  => JSON.parse(b.toString()) as unknown,
-      responseSerialize:   (r: unknown) => Buffer.from(JSON.stringify(r)),
-      responseDeserialize: (b: Buffer)  => JSON.parse(b.toString()) as unknown,
-    });
-
-    return {
-      IssueLicense:    mkMethod('/titan.cert.v1.CertAuthority/IssueLicense'),
-      ValidateLicense: mkMethod('/titan.cert.v1.CertAuthority/ValidateLicense'),
-      RevokeLicense:   mkMethod('/titan.cert.v1.CertAuthority/RevokeLicense'),
-      ReleaseSeat:     mkMethod('/titan.cert.v1.CertAuthority/ReleaseSeat'),
-      GetPublicKey:    mkMethod('/titan.cert.v1.CertAuthority/GetPublicKey'),
-    } as unknown as grpc.ServiceDefinition;
   }
 
   async stop(): Promise<void> {

@@ -150,13 +150,13 @@ describe('FluidCostSyncServer', () => {
   test('createServiceDefinition returns valid gRPC definition', () => {
     const def = server.createServiceDefinition();
     const keys = Object.keys(def);
-    expect(keys.some(k => k.includes('StreamFluidCosts'))).toBe(true);
-    expect(keys.some(k => k.includes('GetFluidCostSnapshot'))).toBe(true);
+    expect(keys.some(k => k.includes('streamFluidCosts'))).toBe(true);
+    expect(keys.some(k => k.includes('getFluidCostSnapshot'))).toBe(true);
   });
 
-  test('getHandlers returns StreamFluidCosts and GetFluidCostSnapshot', () => {
+  test('getHandlers returns streamFluidCosts and getFluidCostSnapshot', () => {
     const handlers = server.getHandlers();
-    expect(typeof handlers.StreamFluidCosts).toBe('function');
-    expect(typeof handlers.GetFluidCostSnapshot).toBe('function');
+    expect(typeof handlers.streamFluidCosts).toBe('function');
+    expect(typeof handlers.getFluidCostSnapshot).toBe('function');
   });
 });

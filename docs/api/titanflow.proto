@@ -1,31 +1,139 @@
 syntax = "proto3";
+
 package titan.flow.v1;
 
+// TitanFlow — job queue, pipeline routing and fluid-cost streaming for the
+// production workflow. Port 50051 hosts two services: TitanFlow and FluidCostSync.
 service TitanFlow {
-  rpc SubmitJob     (SubmitJobRequest)     returns (SubmitJobResponse);
-  rpc GetJobStatus  (GetJobStatusRequest)  returns (JobStatusResponse);
-  rpc WatchJobs     (WatchJobsRequest)     returns (stream JobStatusResponse);
-  rpc UpdateRule    (UpdateRuleRequest)    returns (Rule);
+  // Enqueues a print job against a pipeline.
+  rpc SubmitJob (SubmitJobRequest) returns (SubmitJobResponse);
+
+  // Fetches the current status of a job.
+  rpc GetJobStatus (GetJobStatusRequest) returns (JobStatusResponse);
+
+  // Lists the registered pipelines.
   rpc ListPipelines (ListPipelinesRequest) returns (ListPipelinesResponse);
-  rpc CancelJob     (CancelJobRequest)     returns (CancelJobResponse);
+
+  // Cancels a queued or running job.
+  rpc CancelJob (CancelJobRequest) returns (CancelJobResponse);
+
+  // Returns aggregate queue statistics.
   rpc GetQueueStats (GetQueueStatsRequest) returns (QueueStats);
 }
 
-enum JobState { JOB_STATE_UNSPECIFIED=0; QUEUED=1; RUNNING=2; COMPLETED=3; FAILED=4; CANCELLED=5; }
-enum Priority  { PRIORITY_UNSPECIFIED=0; LOW=1; NORMAL=2; HIGH=3; URGENT=4; }
+// Real-time fluid-consumption and cost telemetry.
+service FluidCostSync {
+  // Bidirectional stream of fluid-cost events; server replies with snapshots.
+  rpc StreamFluidCosts (stream FluidCostEvent) returns (stream FluidCostSnapshot);
 
-message Asset       { string file_path = 1; string content_type = 2; int64 size_bytes = 3; }
-message SubmitJobRequest    { string pipeline_id = 1; repeated Asset assets = 2; map<string,string> metadata = 3; Priority priority = 4; }
-message SubmitJobResponse   { string job_id = 1; }
-message GetJobStatusRequest { string job_id = 1; }
-message WatchJobsRequest    { repeated string job_ids = 1; }
-message JobStatusResponse   { string job_id = 1; JobState state = 2; float progress = 3; string current_step = 4; string device_id = 5; string error_message = 6; }
-message Rule                { string rule_id = 1; string name = 2; string condition = 3; string action = 4; bool enabled = 5; int32 order = 6; }
-message UpdateRuleRequest   { Rule rule = 1; }
+  // Returns the current fluid-cost snapshot, optionally for one job.
+  rpc GetFluidCostSnapshot (GetFluidCostSnapshotRequest) returns (FluidCostSnapshot);
+}
+
+enum JobState {
+  JOB_STATE_UNSPECIFIED = 0;
+  JOB_STATE_QUEUED = 1;
+  JOB_STATE_RUNNING = 2;
+  JOB_STATE_COMPLETED = 3;
+  JOB_STATE_FAILED = 4;
+  JOB_STATE_CANCELLED = 5;
+}
+
+enum Priority {
+  PRIORITY_UNSPECIFIED = 0;
+  PRIORITY_LOW = 1;
+  PRIORITY_NORMAL = 2;
+  PRIORITY_HIGH = 3;
+  PRIORITY_URGENT = 4;
+}
+
+message Asset {
+  string file_path = 1;
+  string content_type = 2;
+  int64 size_bytes = 3;
+}
+
+message SubmitJobRequest {
+  string pipeline_id = 1;
+  repeated Asset assets = 2;
+  map<string, string> metadata = 3;
+  Priority priority = 4;
+}
+
+message SubmitJobResponse {
+  string job_id = 1;
+}
+
+message GetJobStatusRequest {
+  string job_id = 1;
+}
+
+message JobStatusResponse {
+  string job_id = 1;
+  JobState state = 2;
+  float progress = 3;
+  string current_step = 4;
+  string device_id = 5;
+  string error_message = 6;
+}
+
 message ListPipelinesRequest {}
-message Pipeline            { string pipeline_id = 1; string name = 2; string description = 3; repeated string steps = 4; }
-message ListPipelinesResponse { repeated Pipeline pipelines = 1; }
-message CancelJobRequest    { string job_id = 1; }
-message CancelJobResponse   { bool success = 1; }
+
+message Pipeline {
+  string pipeline_id = 1;
+  string name = 2;
+  repeated string steps = 3;
+}
+
+message ListPipelinesResponse {
+  repeated Pipeline pipelines = 1;
+}
+
+message CancelJobRequest {
+  string job_id = 1;
+}
+
+message CancelJobResponse {
+  bool success = 1;
+}
+
 message GetQueueStatsRequest {}
-message QueueStats          { int32 pending = 1; int32 running = 2; int32 completed = 3; int32 failed = 4; }
+
+message QueueStats {
+  int32 pending = 1;
+  int32 running = 2;
+  int32 completed = 3;
+  int32 failed = 4;
+}
+
+// Fluid cost streaming --------------------------------------------
+
+message FluidCostEvent {
+  string job_id = 1;
+  string channel_name = 2;
+  double consumed_picoliters = 3;
+  double consumed_millilitres = 4;
+  double cost_per_litre = 5;
+  double total_cost = 6;
+  string timestamp = 7;
+  double cumulative_total_cost = 8;
+}
+
+message ChannelCost {
+  string channel_name = 1;
+  double total_picoliters = 2;
+  double total_millilitres = 3;
+  double total_cost = 4;
+}
+
+message GetFluidCostSnapshotRequest {
+  optional string job_id = 1;
+}
+
+message FluidCostSnapshot {
+  string job_id = 1;
+  string timestamp = 2;
+  repeated ChannelCost channels = 3;
+  double cumulative_total_cost = 4;
+  double estimated_remaining_cost = 5;
+}

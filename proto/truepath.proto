@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package titan.truepath.v1;
+
+// TruePath — cut-path optimization service for vinyl cutting.
+// Optimizes ordering and outputs HPGL2/GPGL/binary cutter commands.
+service TruePath {
+  // Reorders paths via nearest-neighbour sequencing and emits cutter commands.
+  rpc OptimizeCutPath (OptimizeCutPathRequest) returns (OptimizeCutPathResponse);
+
+  // Returns the server default cutting configuration.
+  rpc GetDefaultConfig (GetDefaultConfigRequest) returns (DefaultConfig);
+
+  // Estimates total cut length and bounding box without emitting commands.
+  rpc EstimateJob (EstimateJobRequest) returns (EstimateJobResponse);
+}
+
+// Output command dialect requested by the client.
+enum OutputFormat {
+  OUTPUT_FORMAT_UNSPECIFIED = 0;
+  OUTPUT_FORMAT_HPGL2 = 1;
+  OUTPUT_FORMAT_GPGL = 2;
+  OUTPUT_FORMAT_BINARY = 3;
+}
+
+message Point {
+  double x = 1;  // mm
+  double y = 2;  // mm
+}
+
+message PathInput {
+  repeated Point points = 1;
+  bool closed = 2;
+  optional string layer = 3;
+  optional double blade_offset = 4;  // mm
+  optional double overcut = 5;        // mm
+}
+
+message OptimizeCutPathRequest {
+  repeated PathInput paths = 1;
+  OutputFormat output_format = 2;
+  double blade_offset = 3;  // mm
+  double overcut = 4;        // mm
+  bool corner_smooth = 5;
+  bool perforation = 6;
+  optional double perforation_length = 7;
+  bool sequencer = 8;
+}
+
+message PathResult {
+  string data = 1;      // raw command file contents
+  string format = 2;    // 'hpgl2' | 'gpgl' | 'binary'
+  int32 path_count = 3;
+}
+
+message CutStats {
+  double original_length = 1;    // mm
+  double optimized_length = 2;   // mm
+  double travel_saved = 3;        // mm
+}
+
+message OptimizeCutPathResponse {
+  repeated PathResult optimized_paths = 1;
+  CutStats stats = 2;
+}
+
+message GetDefaultConfigRequest {}
+
+message DefaultConfig {
+  double blade_offset = 1;  // mm
+  double overcut = 2;        // mm
+  bool corner_smooth = 3;
+  bool perforation = 4;
+  bool sequencer = 5;
+  OutputFormat output_format = 6;
+}
+
+message EstimateJobRequest {
+  repeated PathInput paths = 1;
+  double blade_offset = 2;  // mm
+  double overcut = 3;        // mm
+}
+
+message Bounds {
+  double min_x = 1;
+  double min_y = 2;
+  double max_x = 3;
+  double max_y = 4;
+}
+
+message EstimateJobResponse {
+  double estimated_length = 1;  // mm
+  int32 path_count = 2;
+  Bounds bounds = 3;
+}
