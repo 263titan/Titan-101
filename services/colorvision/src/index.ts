@@ -1,6 +1,6 @@
 import * as grpc from '@grpc/grpc-js';
 import http from 'http';
-import { createLogger, SERVICE_PORTS, G7_DELTA_E_PASS_THRESHOLD, getHealthCheckPort } from '@titan/common';
+import { createLogger, SERVICE_PORTS, G7_DELTA_E_PASS_THRESHOLD, getHealthCheckPort, deltaE2000 as computeDeltaE2000 } from '@titan/common';
 import { colorvision as cv } from '@titan/networking';
 
 const log = createLogger('colorvision');
@@ -140,43 +140,7 @@ function deltaE94(lab1: Lab, lab2: Lab, type: 'graphicArts' | 'textiles' = 'grap
 }
 
 export function deltaE2000(lab1: Lab, lab2: Lab): number {
-  const kL = 1; const kC = 1; const kH = 1;
-  const L1 = lab1.L; const a1 = lab1.a; const b1 = lab1.b;
-  const L2 = lab2.L; const a2 = lab2.a; const b2 = lab2.b;
-  const C1 = Math.sqrt(a1 * a1 + b1 * b1);
-  const C2 = Math.sqrt(a2 * a2 + b2 * b2);
-  const Cb = (C1 + C2) / 2;
-  const G = 0.5 * (1 - Math.sqrt(Math.pow(Cb, 7) / (Math.pow(Cb, 7) + Math.pow(25, 7))));
-  const a1p = a1 * (1 + G);
-  const a2p = a2 * (1 + G);
-  const C1p = Math.sqrt(a1p * a1p + b1 * b1);
-  const C2p = Math.sqrt(a2p * a2p + b2 * b2);
-  const h1p = Math.atan2(b1, a1p) * 180 / Math.PI;
-  const h2p = Math.atan2(b2, a2p) * 180 / Math.PI;
-  const h1pDeg = h1p < 0 ? h1p + 360 : h1p;
-  const h2pDeg = h2p < 0 ? h2p + 360 : h2p;
-  const dLp = L2 - L1;
-  const dCp = C2p - C1p;
-  let dhp: number;
-  if (C1p * C2p === 0) dhp = 0;
-  else if (Math.abs(h2pDeg - h1pDeg) <= 180) dhp = h2pDeg - h1pDeg;
-  else if (h2pDeg - h1pDeg > 180) dhp = h2pDeg - h1pDeg - 360;
-  else dhp = h2pDeg - h1pDeg + 360;
-  const dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin(dhp * Math.PI / 360);
-  const Lb = (L1 + L2) / 2;
-  const Cbp = (C1p + C2p) / 2;
-  let hbp: number;
-  if (C1p * C2p === 0) hbp = h1pDeg + h2pDeg;
-  else if (Math.abs(h1pDeg - h2pDeg) <= 180) hbp = (h1pDeg + h2pDeg) / 2;
-  else if (h1pDeg + h2pDeg < 360) hbp = (h1pDeg + h2pDeg + 360) / 2;
-  else hbp = (h1pDeg + h2pDeg - 360) / 2;
-  const T = 1 - 0.17 * Math.cos((hbp - 30) * Math.PI / 180) + 0.24 * Math.cos(2 * hbp * Math.PI / 180)
-    + 0.32 * Math.cos((3 * hbp + 6) * Math.PI / 180) - 0.20 * Math.cos((4 * hbp - 63) * Math.PI / 180);
-  const SL = 1 + (0.015 * (Lb - 50) ** 2) / Math.sqrt(20 + (Lb - 50) ** 2);
-  const SC = 1 + 0.045 * Cbp;
-  const SH = 1 + 0.015 * Cbp * T;
-  const RT = -2 * Math.sqrt(Math.pow(Cbp, 7) / (Math.pow(Cbp, 7) + Math.pow(25, 7))) * Math.sin(60 * Math.exp(-Math.pow((hbp - 275) / 25, 2)) * Math.PI / 180);
-  return Math.sqrt((dLp / (kL * SL)) ** 2 + (dCp / (kC * SC)) ** 2 + (dHp / (kH * SH)) ** 2 + RT * (dCp / (kC * SC)) * (dHp / (kH * SH)));
+  return computeDeltaE2000(lab1, lab2);
 }
 
 function deltaECMC(lab1: Lab, lab2: Lab, l: number = 2, c: number = 1): number {

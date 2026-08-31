@@ -4,7 +4,7 @@
 // Used by print service providers to earn certification.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { createLogger, generateId } from '@titan/common';
+import { createLogger, generateId, deltaE2000 } from '@titan/common';
 
 const log = createLogger('certification:print');
 
@@ -149,73 +149,6 @@ const TARGETS: Record<string, ComplianceTarget> = {
     requiredPatches: ['paper-white', 'c100', 'm100', 'y100', 'k100', 'r100', 'g100', 'b100', 'gray25', 'gray50', 'gray75'],
   },
 };
-
-// ── Delta-E 2000 (full CIEDE2000) ──────────────────────────────────────────
-
-function deltaE2000(
-  lab1: { L: number; a: number; b: number },
-  lab2: { L: number; a: number; b: number },
-): number {
-  const { L: L1, a: a1, b: b1 } = lab1;
-  const { L: L2, a: a2, b: b2 } = lab2;
-
-  const avgLp = (L1 + L2) / 2;
-  const C1 = Math.sqrt(a1 * a1 + b1 * b1);
-  const C2 = Math.sqrt(a2 * a2 + b2 * b2);
-  const avgC = (C1 + C2) / 2;
-
-  const G = 0.5 * (1 - Math.sqrt(Math.pow(avgC, 7) / (Math.pow(avgC, 7) + Math.pow(25, 7))));
-  const a1p = a1 * (1 + G);
-  const a2p = a2 * (1 + G);
-  const C1p = Math.sqrt(a1p * a1p + b1 * b1);
-  const C2p = Math.sqrt(a2p * a2p + b2 * b2);
-  const avgCp = (C1p + C2p) / 2;
-
-  let h1p = Math.atan2(b1, a1p) * 180 / Math.PI;
-  if (h1p < 0) h1p += 360;
-  let h2p = Math.atan2(b2, a2p) * 180 / Math.PI;
-  if (h2p < 0) h2p += 360;
-
-  let deltahp: number;
-  if (Math.abs(h1p - h2p) <= 180) {
-    deltahp = h2p - h1p;
-  } else if (h2p - h1p > 180) {
-    deltahp = h2p - h1p - 360;
-  } else {
-    deltahp = h2p - h1p + 360;
-  }
-
-  const deltaLp = L2 - L1;
-  const deltaCp = C2p - C1p;
-  const deltaHp = 2 * Math.sqrt(C1p * C2p) * Math.sin(deltahp * Math.PI / 360);
-
-  const avgHp = Math.abs(h1p - h2p) > 180
-    ? (h1p + h2p + 360) / 2
-    : (h1p + h2p) / 2;
-
-  const T = 1
-    - 0.17 * Math.cos((avgHp - 30) * Math.PI / 180)
-    + 0.24 * Math.cos(2 * avgHp * Math.PI / 180)
-    + 0.32 * Math.cos((3 * avgHp + 6) * Math.PI / 180)
-    - 0.20 * Math.cos((4 * avgHp - 63) * Math.PI / 180);
-
-  const SL = 1 + 0.015 * Math.pow(avgLp - 50, 2) / Math.sqrt(20 + Math.pow(avgLp - 50, 2));
-  const SC = 1 + 0.045 * avgCp;
-  const SH = 1 + 0.015 * avgCp * T;
-
-  const deltaTheta = 30 * Math.exp(-Math.pow((avgHp - 275) / 25, 2));
-  const RC = 2 * Math.sqrt(Math.pow(avgCp, 7) / (Math.pow(avgCp, 7) + Math.pow(25, 7)));
-  const RT = -Math.sin(2 * deltaTheta * Math.PI / 180) * RC;
-
-  const dE = Math.sqrt(
-    Math.pow(deltaLp / SL, 2)
-    + Math.pow(deltaCp / SC, 2)
-    + Math.pow(deltaHp / SH, 2)
-    + RT * (deltaCp / SC) * (deltaHp / SH)
-  );
-
-  return dE;
-}
 
 // ── Compliance Evaluator ───────────────────────────────────────────────────
 
