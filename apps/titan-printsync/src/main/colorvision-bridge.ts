@@ -5,7 +5,7 @@
 // G7 verification, color conversion, spectral inference, inline corrections.
 // ─────────────────────────────────────────────────────────────────────────────
 import { ColorVisionClient, DeltaEFormula, GamutIntent, SpotLibrary } from '@titan/networking';
-import { SERVICE_PORTS } from '@titan/common';
+import { SERVICE_PORTS, deltaE2000 } from '@titan/common';
 import { createLogger } from '@titan/common';
 
 const log = createLogger('colorvision-bridge');
@@ -171,83 +171,10 @@ export async function computeInlineCorrections(
 }
 
 // ── Local CIEDE2000 Fallback ─────────────────────────────────────────────────
-// Used when the native service is unavailable. Full CIEDE2000 implementation.
+// Delegates to the canonical `@titan/common` implementation so there is a
+// single source of truth for color-difference math. The wrapper adapts the
+// bridge's `LabTriple` (lowercase `l`) to the shared `Lab` (uppercase `L`).
 
 function ciede2000(lab1: LabTriple, lab2: LabTriple): number {
-  const [l1, a1, b1] = [lab1.l, lab1.a, lab1.b];
-  const [l2, a2, b2] = [lab2.l, lab2.a, lab2.b];
-
-  const kL = 1;
-  const kC = 1;
-  const kH = 1;
-
-  const c1 = Math.sqrt(a1 * a1 + b1 * b1);
-  const c2 = Math.sqrt(a2 * a2 + b2 * b2);
-  const cAvg = (c1 + c2) / 2;
-  const cAvg7 = Math.pow(cAvg, 7);
-  const G = 0.5 * (1 - Math.sqrt(cAvg7 / (cAvg7 + Math.pow(25, 7))));
-
-  const a1p = a1 * (1 + G);
-  const a2p = a2 * (1 + G);
-
-  const c1p = Math.sqrt(a1p * a1p + b1 * b1);
-  const c2p = Math.sqrt(a2p * a2p + b2 * b2);
-
-  const h1p = Math.atan2(b1, a1p) * (180 / Math.PI);
-  const h2p = Math.atan2(b2, a2p) * (180 / Math.PI);
-  const h1pFixed = h1p >= 0 ? h1p : h1p + 360;
-  const h2pFixed = h2p >= 0 ? h2p : h2p + 360;
-
-  const dLp = l2 - l1;
-  const dCp = c2p - c1p;
-
-  let dHp: number;
-  if (c1p * c2p === 0) {
-    dHp = 0;
-  } else if (Math.abs(h2pFixed - h1pFixed) <= 180) {
-    dHp = h2pFixed - h1pFixed;
-  } else if (h2pFixed - h1pFixed > 180) {
-    dHp = h2pFixed - h1pFixed - 360;
-  } else {
-    dHp = h2pFixed - h1pFixed + 360;
-  }
-
-  const dLp2 = dLp * dLp;
-  const dCp2 = dCp * dCp;
-  const dHp2 = dHp * dHp;
-
-  const LpAvg = (l1 + l2) / 2;
-  const CpAvg = (c1p + c2p) / 2;
-
-  let HpAvg: number;
-  if (c1p * c2p === 0) {
-    HpAvg = h1pFixed + h2pFixed;
-  } else if (Math.abs(h1pFixed - h2pFixed) <= 180) {
-    HpAvg = (h1pFixed + h2pFixed) / 2;
-  } else if (h1pFixed + h2pFixed < 360) {
-    HpAvg = (h1pFixed + h2pFixed + 360) / 2;
-  } else {
-    HpAvg = (h1pFixed + h2pFixed - 360) / 2;
-  }
-
-  const T = 1
-    - 0.17 * Math.cos((HpAvg - 30) * Math.PI / 180)
-    + 0.24 * Math.cos(2 * HpAvg * Math.PI / 180)
-    + 0.32 * Math.cos((3 * HpAvg + 6) * Math.PI / 180)
-    - 0.20 * Math.cos((4 * HpAvg - 63) * Math.PI / 180);
-
-  const SL = 1 + 0.015 * Math.pow(LpAvg - 50, 2) / Math.sqrt(20 + Math.pow(LpAvg - 50, 2));
-  const SC = 1 + 0.045 * CpAvg;
-  const SH = 1 + 0.015 * CpAvg * T;
-
-  const CpAvg7 = Math.pow(CpAvg, 7);
-  const RT = -2 * Math.sqrt(CpAvg7 / (CpAvg7 + Math.pow(25, 7)))
-    * Math.sin(60 * Math.exp(-Math.pow((HpAvg - 275) / 25, 2)) * Math.PI / 180);
-
-  return Math.sqrt(
-    dLp2 / (kL * kL * SL * SL)
-    + dCp2 / (kC * kC * SC * SC)
-    + dHp2 / (kH * kH * SH * SH)
-    + RT * dCp / (kC * kC * SC * SC) * dHp / (kH * kH * SH * SH),
-  );
+  return deltaE2000({ L: lab1.l, a: lab1.a, b: lab1.b }, { L: lab2.l, a: lab2.a, b: lab2.b });
 }
