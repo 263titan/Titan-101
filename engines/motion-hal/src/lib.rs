@@ -43,6 +43,7 @@ pub trait MachineDriver: Send + Sync {
 pub mod discovery;
 pub mod gcode;
 pub mod hpgl;
+pub mod se3_trajectory;
 
 #[cfg(test)]
 mod tests;

@@ -8,6 +8,7 @@ rust-version.workspace = true
 serde = { workspace = true, features = ["derive"] }
 thiserror = "2.0.20"
 serialport = "4"
+nalgebra.workspace = true
 
 [lints]
 workspace = true
