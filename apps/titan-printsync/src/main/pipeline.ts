@@ -244,6 +244,25 @@ interface RingScreenResult {
   ink?: { costPercent: number; savedPercent: number };
 }
 
+/** Ring telemetry snapshot (mirrors the native `ringStats` JSON payload).
+ *  `cursorLag` is producer-consumer slot lag, `capacityPct` the occupancy as a
+ *  percentage of capacity, `bytesTransferred` cumulative consumer-delivered
+ *  bytes, and `peakMbps` the rolling peak throughput. */
+interface RingBufferStats {
+  slotLen: number;
+  capacity: number;
+  produced: number;
+  consumed: number;
+  occupancy: number;
+  cursorLag: number;
+  capacityPct: number;
+  free: number;
+  seq: number;
+  bytesWritten: number;
+  bytesTransferred: number;
+  peakMbps: number;
+}
+
 // ── Native Bridge (lazy-loaded) ────────────────────────────────────────────
 
 let nativeBridge: {
@@ -273,6 +292,19 @@ let nativeBridge: {
   ringFrameView: (name: string) => Buffer | null;
   ringCommit: (name: string) => boolean;
   ringDestroy: (name: string) => boolean;
+  /** Ring telemetry snapshot for diagnostics (cursor lag, saturation %, byte
+   *  counts, peak throughput). */
+  ringStats: (name: string) => RingBufferStats;
+  /** Buffer-pool memory statistics, surfaced alongside ring telemetry. */
+  getBufferPoolStats: () => {
+    totalAllocations: number;
+    totalReleases: number;
+    poolHits: number;
+    poolMisses: number;
+    currentPoolSize: number;
+    totalBytesAllocated: number;
+    hitRate: number;
+  };
   autoScreenDecision: (profile: JobProfileJs) => {
     tier: string;
     kind: string;
@@ -385,6 +417,33 @@ async function loadNativeBridge() {
         return existed;
       },
       ringDestroy: (name: string) => fallbackFrames.delete(name),
+      ringStats: (name: string): RingBufferStats => {
+        const frame = fallbackFrames.get(name);
+        const has = frame !== undefined;
+        return {
+          slotLen: has ? frame.length : 0,
+          capacity: 8,
+          produced: has ? 1 : 0,
+          consumed: has ? 0 : 0,
+          occupancy: has ? 1 : 0,
+          cursorLag: has ? 1 : 0,
+          capacityPct: has ? 12.5 : 0,
+          free: has ? 7 : 8,
+          seq: 0,
+          bytesWritten: has ? frame.length : 0,
+          bytesTransferred: 0,
+          peakMbps: 0,
+        };
+      },
+      getBufferPoolStats: () => ({
+        totalAllocations: 0,
+        totalReleases: 0,
+        poolHits: 0,
+        poolMisses: 0,
+        currentPoolSize: 0,
+        totalBytesAllocated: 0,
+        hitRate: 0,
+      }),
       autoScreenDecision: (_profile: JobProfileJs) => ({
         tier: 'fallback',
         kind: 'threshold',
@@ -494,6 +553,43 @@ async function stageColor(buffer: Buffer, job: RipJobConfig, bridge: typeof nati
 }
 
 /**
+ * Emits ring-buffer + buffer-pool telemetry to the engine diagnostic log for a
+ * completed AUTO-screen job. Sampled while the per-job ring is still live so the
+ * cursor-lag / saturation / throughput metrics reflect the real post-commit
+ * state. Diagnostics are never allowed to fail the pipeline.
+ */
+function logRingTelemetry(bridge: typeof nativeBridge, ringName: string, payloadBytes: number) {
+  try {
+    const ring = bridge!.ringStats(ringName);
+    const pool = bridge!.getBufferPoolStats();
+    log.debug('[Pipeline] ring telemetry', {
+      ringName,
+      jobPayloadBytes: payloadBytes,
+      ring: {
+        slotLen: ring.slotLen,
+        capacity: ring.capacity,
+        produced: ring.produced,
+        consumed: ring.consumed,
+        cursorLag: ring.cursorLag,
+        capacityPct: ring.capacityPct,
+        bytesWritten: ring.bytesWritten,
+        bytesTransferred: ring.bytesTransferred,
+        peakMbps: ring.peakMbps,
+      },
+      bufferPool: {
+        poolHits: pool.poolHits,
+        poolMisses: pool.poolMisses,
+        hitRate: pool.hitRate,
+        currentPoolSize: pool.currentPoolSize,
+        totalBytesAllocated: pool.totalBytesAllocated,
+      },
+    });
+  } catch (err) {
+    log.warn('[Pipeline] ring telemetry unavailable', { error: (err as Error).message });
+  }
+}
+
+/**
  * Stage 4: Halftone Screening
  * Converts continuous-tone pixels to multi-bit dot patterns using the real
  * three-tier `titan-rip` engine (CLASSIC / ADVANCED / TITAN AUTO-SCREEN™),
@@ -549,6 +645,10 @@ async function stageScreen(buffer: Buffer, job: RipJobConfig, bridge: typeof nat
     // Materialize the payload into an owned buffer (safe after ring teardown)
     // while retaining the zero-copy frame→payload slice on the ring side.
     const payload = Buffer.from(frame.subarray(BYHX_HEADER_LEN, BYHX_HEADER_LEN + result.payloadLen));
+    // Capture ring + buffer-pool telemetry BEFORE the per-job ring is torn down,
+    // so the diagnostics reflect a live, post-commit ring (cursor lag could be
+    // the residual un-consumed slot or a backpressure signal).
+    logRingTelemetry(bridge, ringName, result.payloadLen);
     bridge!.ringCommit(ringName);
     bridge!.ringDestroy(ringName);
     if (result.tier !== 'fallback' && result.rationale) {

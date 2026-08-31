@@ -151,18 +151,24 @@ pub fn ring_commit(name: String) -> napi::Result<bool> {
     Ok(ring.commit_one())
 }
 
-/// The current production/consumption statistics for a ring.
+/// The current production/consumption and telemetry statistics for a ring.
 #[napi]
 pub fn ring_stats(name: String) -> napi::Result<serde_json::Value> {
     let ring = get_ring(&name)?;
+    let s = ring.stats();
     Ok(serde_json::json!({
-        "slotLen": ring.slot_len(),
-        "capacity": ring.capacity(),
-        "produced": ring.produced(),
-        "consumed": ring.consumed(),
-        "occupancy": ring.occupancy(),
-        "free": ring.free(),
+        "slotLen": s.slot_len,
+        "capacity": s.capacity,
+        "produced": s.produced,
+        "consumed": s.consumed,
+        "occupancy": s.cursor_lag,
+        "cursorLag": s.cursor_lag,
+        "capacityPct": s.capacity_pct,
+        "free": (s.capacity - s.cursor_lag.min(s.capacity)),
         "seq": ring.seq(),
+        "bytesWritten": s.bytes_written,
+        "bytesTransferred": s.bytes_transferred,
+        "peakMbps": s.peak_mbps,
     }))
 }
 

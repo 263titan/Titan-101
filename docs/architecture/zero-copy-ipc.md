@@ -206,8 +206,8 @@ Also expose:
 ### Phase 1
 - [x] Rewire AUTO path (`stageScreen` → `screenBufferTitanAutoRing` ring slots, no base64) — native + pure-JS fallback
 - [x] XOR checksum computed on producer thread (`write_byhx_frame` in the ring slot)
+- [x] `RingBufferStats` telemetry (cursor lag, capacity %, byte counters, peak MB/s) in `ring_stats` + hooked into pipeline diagnostics alongside `BufferPoolStats`
 - [ ] `ByhxNetworkSpooler` verbatim slot forwarding (drop `buildFrame` repack) — deferred until the ring path is live (native addon rebuild)
-- [ ] `RingBufferStats` telemetry hooked into pipeline diagnostics (cursor lag, saturation %, MB/s)
 - [ ] 32 MB raster benchmark (base64 vs mmap)
 
 ### Phase 2 (future)

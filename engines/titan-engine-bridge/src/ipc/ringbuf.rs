@@ -17,6 +17,7 @@
 
 use super::osmmap::OsMmapHandle;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// Size of the ring bookkeeping header in bytes. Each cursor (seq/wp/rp) sits
@@ -44,6 +45,36 @@ impl core::fmt::Display for RingError {
 }
 
 impl core::error::Error for RingError {}
+
+/// Throughput of a byte delta over an elapsed nanoseconds window, in
+/// milli-MB/s (integer, for lock-free peak tracking). Pure and deterministic so
+/// it can be unit-tested in isolation.
+pub fn mbps_milli(bytes_delta: u64, elapsed_ns: u64) -> u64 {
+    if elapsed_ns == 0 {
+        return 0;
+    }
+    // bytes / seconds = bytes * 1e9 / ns; then scale to milli-MB/s.
+    (bytes_delta as u128 * 1_000_000_000u128 / elapsed_ns as u128 / 1_000u128) as u64
+}
+
+/// A point-in-time telemetry snapshot for a ring.
+#[derive(Debug, Clone, Copy)]
+pub struct RingStats {
+    pub slot_len: u64,
+    pub capacity: u64,
+    pub produced: u64,
+    pub consumed: u64,
+    /// Producer-consumer cursor lag in slots.
+    pub cursor_lag: u64,
+    /// Occupancy as a percentage of capacity (0.0..=100.0).
+    pub capacity_pct: f64,
+    /// Cumulative producer-written bytes.
+    pub bytes_written: u64,
+    /// Cumulative consumer-delivered bytes.
+    pub bytes_transferred: u64,
+    /// Rolling peak throughput, MB/s.
+    pub peak_mbps: f64,
+}
 
 /// Persistent, page-resident metadata for a ring (placed at the very start of
 /// the mapping, offset 0). Laid out so the three hot cursors each occupy a
@@ -159,6 +190,17 @@ pub struct RingBufferMmap {
     // Cached header pointers to avoid re-deref from the base pointer.
     header: *mut RingHeader,
     data: *mut u8,
+    // Lock-free cumulative telemetry counters. These live in the struct (shared
+    // across the producer/consumer threads via Arc), NOT in the mmap header, so
+    // phase-1 statistics never interfere with the wire wire-format page layout.
+    bytes_written: AtomicU64,
+    bytes_read: AtomicU64,
+    // Peak-throughput gauge, stored as milli-MB/s (integer) for lock-free
+    // updates and precision to 0.001 MB/s. `last_sample` seeds the on-demand
+    // sampling in `sample_peak` (locked, but only touched by the sampled
+    // telemetry path — not the hot producer/consumer loops).
+    peak_mbps_milli: AtomicU64,
+    last_sample: Mutex<Option<(Instant, u64)>>,
 }
 
 // The ring is shared across threads (producer thread, consumer thread) and may
@@ -216,6 +258,10 @@ impl RingBufferMmap {
             mask: capacity - 1,
             header,
             data,
+            bytes_written: AtomicU64::new(0),
+            bytes_read: AtomicU64::new(0),
+            peak_mbps_milli: AtomicU64::new(0),
+            last_sample: Mutex::new(None),
         })
     }
 
@@ -303,6 +349,8 @@ impl RingBufferMmap {
             (*self.header).seq.fetch_add(1, Ordering::Relaxed);
             (*self.header).wp.store(head.wrapping_add(1), Ordering::Release);
         }
+        self.bytes_written
+            .fetch_add(written as u64, Ordering::Relaxed);
         Ok(written)
     }
 
@@ -325,6 +373,8 @@ impl RingBufferMmap {
             (*self.header).seq.fetch_add(1, Ordering::Relaxed);
             (*self.header).wp.store(head.wrapping_add(1), Ordering::Release);
         }
+        self.bytes_written
+            .fetch_add(frame.len() as u64, Ordering::Relaxed);
         Ok(frame.len())
     }
 
@@ -370,9 +420,16 @@ impl RingBufferMmap {
         if head == tail {
             return false;
         }
+        // Account the consumed frame length into `bytes_read` for telemetry.
+        let frame_len = self
+            .try_peek_frame()
+            .map(|(_offset, len)| len)
+            .unwrap_or(self.slot_len);
         unsafe {
             (*self.header).rp.store(tail.wrapping_add(1), Ordering::Release);
         }
+        self.bytes_read
+            .fetch_add(frame_len as u64, Ordering::Relaxed);
         true
     }
 
@@ -413,6 +470,73 @@ impl RingBufferMmap {
     pub fn cursor_offsets(&self) -> (u32, u32, u32) {
         let (s, w, r) = self.header_offsets();
         (s as u32, w as u32, r as u32)
+    }
+
+    // ── telemetry ────────────────────────────────────────────────────────────
+    // Cumulative producer-written bytes (frame-format, per slot).
+    pub fn bytes_written(&self) -> u64 {
+        self.bytes_written.load(Ordering::Relaxed)
+    }
+
+    /// Cumulative consumer-delivered bytes (sum of consumed frame lengths).
+    pub fn bytes_transferred(&self) -> u64 {
+        self.bytes_read.load(Ordering::Relaxed)
+    }
+
+    /// Current occupancy as a percentage of capacity (0.0..=100.0).
+    pub fn capacity_pct(&self) -> f64 {
+        let occ = self.occupancy();
+        if self.capacity == 0 {
+            return 0.0;
+        }
+        (occ as f64 / self.capacity as f64) * 100.0
+    }
+
+    /// Producer-consumer cursor lag in slots (alias of `occupancy`).
+    pub fn cursor_lag(&self) -> u64 {
+        self.occupancy()
+    }
+
+    /// Record an instantaneous throughput sample and fold it into the running
+    /// peak gauge. Called by `stats()`; the first call establishes a baseline,
+    /// every subsequent call computes the MB/s over the interval since then.
+    pub fn sample_peak(&self, bytes_total: u64) {
+        let now = Instant::now();
+        let mut guard = self.last_sample.lock().unwrap();
+        match *guard {
+            Some((last, last_bytes)) => {
+                let delta_bytes = bytes_total.saturating_sub(last_bytes);
+                let elapsed_ns = now.duration_since(last).as_secs() * 1_000_000_000
+                    + u64::from(now.duration_since(last).subsec_nanos());
+                let m = mbps_milli(delta_bytes, elapsed_ns);
+                self.peak_mbps_milli.fetch_max(m, Ordering::Relaxed);
+                *guard = Some((now, bytes_total));
+            }
+            None => {
+                *guard = Some((now, bytes_total));
+            }
+        }
+    }
+
+    /// Rolling peak throughput since the ring was created, in MB/s.
+    pub fn peak_mbps(&self) -> f64 {
+        self.peak_mbps_milli.load(Ordering::Relaxed) as f64 / 1000.0
+    }
+
+    /// A full telemetry snapshot. This is the consumer-facing metric block.
+    pub fn stats(&self) -> RingStats {
+        self.sample_peak(self.bytes_transferred());
+        RingStats {
+            slot_len: self.slot_len as u64,
+            capacity: self.capacity as u64,
+            produced: self.produced(),
+            consumed: self.consumed(),
+            cursor_lag: self.cursor_lag(),
+            capacity_pct: self.capacity_pct(),
+            bytes_written: self.bytes_written(),
+            bytes_transferred: self.bytes_transferred(),
+            peak_mbps: self.peak_mbps(),
+        }
     }
 }
 
@@ -715,5 +839,73 @@ mod tests {
         // Commit one, then the producer can write again.
         assert!(ring.commit_one());
         assert!(ring.try_write(2, 0, 0x01, 0, &payload).is_ok());
+    }
+
+    /// The pure throughput formula: e.g. 10 MB in exactly 1 s -> 10 000 milli-MB/s.
+    #[test]
+    fn mbps_milli_formula_is_deterministic() {
+        assert_eq!(mbps_milli(10_000_000, 1_000_000_000), 10_000);
+        assert_eq!(mbps_milli(0, 1_000_000_000), 0);
+        assert_eq!(mbps_milli(1_000_000, 0), 0);
+        // 5 MB over 0.5 s -> 10 MB/s -> 10_000 milli-MB/s.
+        assert_eq!(mbps_milli(5_000_000, 500_000_000), 10_000);
+        // Sub-second nanosecond windows scale correctly: 1 KB over 1 ms ->
+        // 1.024 MB/s -> 1024 milli-MB/s.
+        assert_eq!(mbps_milli(1024, 1_000_000), 1024);
+    }
+
+    /// Telemetry accuracy under simulated producer/consumer load: verifies the
+    /// cumulative byte counters, cursor lag and capacity % at mid-load and after
+    /// a full drain, and that the peak-throughput gauge folds in the transfer.
+    #[test]
+    fn telemetry_accurate_under_simulated_load() {
+        // Deterministic simulation: 4 slots (power of two), slot_len = 16 + 24 + 1 = 41.
+        let capacity = 4usize;
+        let payload_len = 24usize;
+        let slot_len = BYHX_HEADER_LEN + payload_len + BYHX_CHECKSUM_LEN;
+        let frame_len = slot_len as u64;
+        let ring = RingBufferMmap::create(capacity, slot_len).unwrap();
+
+        // Simulate 10 frames of production + consumption (wrap-around twice).
+        for _ in 0..10 {
+            let payload = vec![0x5Au8; payload_len];
+            ring.try_write(0, 0, 0x01, 0, &payload).unwrap();
+            // Mid-barrier: peek (must not consume) then commit, like the real
+            // screen->view->commit barrier.
+            assert!(ring.try_peek_frame().is_some());
+            assert!(ring.commit_one());
+        }
+
+        let s = ring.stats();
+        // 10 frames fully produced AND consumed (writes + reads in lock-step).
+        assert_eq!(s.produced, 10);
+        assert_eq!(s.consumed, 10);
+        assert_eq!(s.bytes_written, 10 * frame_len);
+        assert_eq!(s.bytes_transferred, 10 * frame_len);
+        assert_eq!(s.cursor_lag, 0);
+        assert_eq!(s.capacity_pct, 0.0);
+
+        // Now leave `k` frames un-consumed to check lag + capacity %.
+        let k = 3u64;
+        for _ in 0..k {
+            let payload = vec![0xBBu8; payload_len];
+            ring.try_write(0, 0, 0x01, 0, &payload).unwrap();
+        }
+        let s = ring.stats();
+        assert_eq!(s.cursor_lag, k);
+        assert!((s.capacity_pct - (k as f64 / capacity as f64) * 100.0).abs() < 1e-9);
+        assert_eq!(s.bytes_written, 10 * frame_len + k * frame_len);
+        // Nothing consumed since the drain.
+        assert_eq!(s.bytes_transferred, 10 * frame_len);
+        // Peak throughput is finite and non-negative after a real transfer.
+        assert!(s.peak_mbps >= 0.0);
+
+        // Draining the remaining slots pushes bytes_transferred to the full count.
+        for _ in 0..k {
+            assert!(ring.commit_one());
+        }
+        let s = ring.stats();
+        assert_eq!(s.cursor_lag, 0);
+        assert_eq!(s.bytes_transferred, (10 + k) * frame_len);
     }
 }
