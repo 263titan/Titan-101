@@ -14,6 +14,8 @@
 #include <string>
 #include <functional>
 
+#include "titanrippen/export.hpp"
+
 namespace titanrippen {
 
 // ── Core types ────────────────────────────────────────────────────────────────
@@ -76,7 +78,7 @@ struct RenderStats {
 
 // ── Render Engine class ──────────────────────────────────────────────────────
 
-class RenderEngine {
+class TITANRIPPEN_EXPORT RenderEngine {
 public:
     RenderEngine();
     ~RenderEngine();

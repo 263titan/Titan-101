@@ -5,6 +5,8 @@
 #include <memory>
 #include <cmath>
 
+#include "titanrippen/export.hpp"
+
 namespace titan::rippen {
 
 struct RasterImage {
@@ -86,7 +88,7 @@ struct PageContent {
     ColorF backgroundColor{1, 1, 1, 1};
 };
 
-class RipEngine {
+class TITANRIPPEN_EXPORT RipEngine {
 public:
     RipEngine();
     ~RipEngine();

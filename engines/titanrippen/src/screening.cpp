@@ -581,9 +581,13 @@ bool ScreeningEngine::screenProduction(
     bool ok = false;
     switch (cfg.kind) {
         case ScreenKind::Vsdt:
+            ok = screenVsdt(work.data(), work.size(), dst, dstSize, ctx, cfg, drops);
+            break;
         case ScreenKind::GreenNoise:
         case ScreenKind::BlueNoise:
-            ok = screenVsdt(work.data(), work.size(), dst, dstSize, ctx, cfg, drops);
+            // Second-generation FM: threshold each pixel against a
+            // void-and-cluster blue/green noise matrix (1-bit output).
+            ok = screenStochastic(work.data(), work.size(), dst, dstSize, ctx, cfg);
             break;
         case ScreenKind::XmHybrid:
             ok = screenXmHybrid(work.data(), work.size(), dst, dstSize, ctx, cfg);

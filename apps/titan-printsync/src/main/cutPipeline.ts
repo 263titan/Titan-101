@@ -107,7 +107,14 @@ function twoOptImprove(
         const dStart = j + 1 < paths.length ? pathStart(paths[j + 1]!) : null;
 
         const currentCost = euclideanDist(aEnd, bStart) + (dStart ? euclideanDist(cEnd, dStart) : 0);
-        const newCost = euclideanDist(aEnd, pathStart(paths[j]!)) + euclideanDist(pathEnd(paths[i + 1]!), dStart ?? pathEnd(paths[j]!));
+        // After reversing the sub-range [i+1, j], node i links to node j and
+        // node i+1 links to node j+1 (when it exists). When j is the last path
+        // in the sequence there is no trailing connection, so the second cost
+        // term must be omitted — otherwise a spurious `dist(i+1, j)` edge is
+        // counted and an invalid "improvement" can be accepted.
+        const newCost =
+          euclideanDist(aEnd, pathStart(paths[j]!)) +
+          (dStart ? euclideanDist(pathEnd(paths[i + 1]!), dStart) : 0);
 
         if (newCost < currentCost - 0.001) {
           const reversed = paths.slice(i + 1, j + 1).reverse();

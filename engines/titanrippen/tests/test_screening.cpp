@@ -205,6 +205,37 @@ static void test_screen_production_xm() {
     std::cout << "PASS: test_screen_production_xm\n";
 }
 
+static void test_screen_production_blue_noise_routes_to_stochastic() {
+    ScreenCtx ctx{64, 64, 4, 3};
+    ScreenConfig cfg;
+    cfg.kind = ScreenKind::BlueNoise;
+    cfg.depth = DropDepth::TwoBit; // misrouting to VSDT would cap at 2^depth-1
+    cfg.passCount = 1;             // disable pass-interleave feathering
+    DropSpec drops;
+
+    // Uniform midtone. A true blue-noise/second-gen-FM screen yields a
+    // non-periodic 1-bit point distribution (strictly 0 or 255). The old bug
+    // routed BlueNoise to screenVsdt, producing a multi-level AM dot grid
+    // capped at (2^depth - 1) == 2.
+    std::vector<uint8_t> src(ctx.width * ctx.height * ctx.channels, 128);
+    std::vector<uint8_t> dst(src.size(), 255);
+    InkEstimate est;
+    bool ok = ScreeningEngine::screenProduction(src.data(), src.size(),
+                                                dst.data(), dst.size(),
+                                                ctx, cfg, drops, est);
+    assert(ok);
+    // 1-bit FM route must be strictly 0/255, not VSDT's 0..(2^depth-1) grid.
+    assert(all_work(dst.data(), dst.size(), 0, 255));
+    int on = 0, off = 0;
+    for (size_t i = 0; i < dst.size(); i++) {
+        assert(dst[i] == 0 || dst[i] == 255);
+        if (dst[i] == 255) on++; else off++;
+    }
+    // A midtone must both place dots and leave holes (balanced stochastic mix).
+    assert(on > 0 && off > 0);
+    std::cout << "PASS: test_screen_production_blue_noise_routes_to_stochastic\n";
+}
+
 static void test_linearization_lut() {
     ScreenCtx ctx{4, 4, 4, 3};
     std::vector<uint8_t> data(4 * 4 * 4, 128);
@@ -290,11 +321,12 @@ int main() {
     test_pass_interleave();
     test_screen_production_pipeline();
     test_screen_production_xm();
+    test_screen_production_blue_noise_routes_to_stochastic();
     test_linearization_lut();
     test_linearization_lut8();
     test_spot_mask_underprint();
     test_spot_mask_spot_fill();
     test_spot_layout_validation();
-    std::cout << "=== All 16 screening tests passed ===\n";
+    std::cout << "=== All 17 screening tests passed ===\n";
     return 0;
 }

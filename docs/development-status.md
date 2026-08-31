@@ -55,7 +55,16 @@ The C++ `titanrippen` `ScreeningEngine`/`RipEngine` remains a validated referenc
 
 Two pre-existing assertions in `engines/titanrippen/tests/test_rip_engine.cpp` (`pageCount() == 1` in `test_minimal_pdf_page` and `pageCount() == 2` in `test_page_dimensions`) are disabled with `// KNOWN ISSUE` notes: the minimal PDF parser does not register pages, so `pageCount()` returns `0`. This is pre-existing debt, unrelated to the Path A wiring, and flagged (not deeply fixed). An MSVC `#pragma warning(disable: 4068)` guard covers the `#pragma GCC` in `rip_engine.cpp`.
 
-The C++ screening suite (`tests/test_screening.cpp`, 16 cases) is wired into the build via `enable_testing() + add_subdirectory(tests)` in the root `CMakeLists.txt`; standalone MSVC `/W4` compilation passes cleanly. The full `ctest` run remains gated on the pre-existing C4996 `fopen`/`strncpy` errors in `rip_engine.cpp`/`render_engine.cpp` under `/WX` (unrelated to screening).
+The C++ screening suite (`tests/test_screening.cpp`, 17 cases) is wired into the build via `enable_testing() + add_subdirectory(tests)` in the root `CMakeLists.txt`. The two pre-existing `/WX` blockers that gated the full `ctest` run were resolved in this session:
+
+- C4996 `fopen`/`strncpy` (and `C4458`, `C4244`) warnings in `rip_engine.cpp`/`render_engine.cpp`: converted to the secure `fopen_s`/`strncpy_s` forms, renamed a shadowed local (`error` → `diff`), and cast the `std::vector<uint8_t> (size, ...)` fill value to `uint8_t` to stop the `xutility` narrowing.
+- The `titanrippen` CMake target was a `SHARED` library that exported no symbols, so MSVC produced no import `.lib` and test linking failed with `LNK1181`. Added `include/titanrippen/export.hpp` (`TITANRIPPEN_EXPORT` = `dllexport`/`dllimport`, with the spurious `C4251`/`C4275` PIMPL warnings suppressed) and decorated `ScreeningEngine`/`RipEngine`/`RenderEngine`.
+
+The full native suite now builds clean under `/WX` and `ctest` passes 2/2 (`titanrippen_tests` + `titanrippen_screening_tests`).
+
+Screening routing fix: `screenProduction` in `screening.cpp` previously routed `ScreenKind::BlueNoise`/`GreenNoise` to `screenVsdt` (an AM multi-level dot grid). They now route to `screenStochastic`, which thresholds against the void-and-cluster blue/green noise matrix (1-bit FM output). A regression test, `test_screen_production_blue_noise_routes_to_stochastic`, drives `screenProduction` with `BlueNoise` at `TwoBit` depth and asserts the output is a strictly 1-bit (0/255) stochastic point distribution — a VSDT misroute would produce `0..(2^depth-1)` grid values.
+
+`cutPipeline.ts` `twoOptImprove` (2-opt path ordering) had a boundary cost bug: when `j` is the last path the second `newCost` edge was still counted (via a `dStart ?? pathEnd(paths[j])` fallback), injecting a spurious `end[i+1]→end[j]` edge that could accept an invalid "improvement". The second cost term is now omitted when `j+1` is out of range, mirroring the `currentCost` handling. `cutPipeline.ts` typechecks cleanly.
 
 Drop volumes were reconciled to the approved Hoson/Epson XP600 VSDT profile (`0 / 4.5 / 9 / 20 pL`) in `screening.rs` `DropSpec::default()`, `screening.hpp` `DropSpec`, and the bridge `drop_spec_from_js` fallback — matching `media_profile.rs` `default_for_head("Epson_XP600")` and the motion-HAL `printer-profiles.ts`. All 122 `titan-rip` tests and the 16 C++ screening tests still pass (assertions are structural, not pL-specific).
 

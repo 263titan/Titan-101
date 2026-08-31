@@ -73,7 +73,7 @@ struct RenderEngine::Impl {
         backend = GpuBackend::Cpu;
         std::memset(&stats, 0, sizeof(stats));
         stats.gpuAccelerated = false;
-        std::strncpy(stats.backendName, "CPU SIMD Fallback", sizeof(stats.backendName) - 1);
+        strncpy_s(stats.backendName, sizeof(stats.backendName), "CPU SIMD Fallback", _TRUNCATE);
     }
 
     // ── CPU rasterizer with multi-threaded scanline fill ─────────────────
@@ -213,16 +213,16 @@ struct RenderEngine::Impl {
                     size_t idx = y * width + x;
                     float oldVal = errorBuf[idx];
                     float newVal = (oldVal > 127.5f) ? 255.0f : 0.0f;
-                    float error = oldVal - newVal;
+                    float diff = oldVal - newVal;
 
                     errorBuf[idx] = newVal;
 
                     // Diffuse error to neighboring pixels
-                    if (x + 1 < width)      errorBuf[idx + 1]         += error * 7.0f / 16.0f;
+                    if (x + 1 < width)       errorBuf[idx + 1]         += diff * 7.0f / 16.0f;
                     if (y + 1 < height) {
-                        if (x > 0)           errorBuf[idx + width - 1] += error * 3.0f / 16.0f;
-                        errorBuf[idx + width] += error * 5.0f / 16.0f;
-                        if (x + 1 < width)   errorBuf[idx + width + 1] += error * 1.0f / 16.0f;
+                        if (x > 0)           errorBuf[idx + width - 1] += diff * 3.0f / 16.0f;
+                        errorBuf[idx + width] += diff * 5.0f / 16.0f;
+                        if (x + 1 < width)   errorBuf[idx + width + 1] += diff * 1.0f / 16.0f;
                     }
                 }
             }
@@ -345,7 +345,7 @@ void RenderEngine::renderTileAsync(
     }
 
     auto inputCopy = std::make_shared<std::vector<uint8_t>>(inputBuffer, inputBuffer + inputSize);
-    auto outputCopy = std::make_shared<std::vector<uint8_t>>(outputSize, 0);
+    auto outputCopy = std::make_shared<std::vector<uint8_t>>(outputSize, static_cast<uint8_t>(0));
 
     // Capture engine state metric by value instead of linking 'this'
     RenderStats currentStatsSnapshot;
@@ -453,7 +453,7 @@ RenderStats RenderEngine::lastStats() const {
         s.megapixelsPerSecond = s.pixelsRendered / 1e6 / ((s.rasterizeMs + s.halftoneMs) / 1000.0);
     }
     s.gpuAccelerated = isGpuAccelerated();
-    std::strncpy(s.backendName, backendName().c_str(), sizeof(s.backendName) - 1);
+    strncpy_s(s.backendName, sizeof(s.backendName), backendName().c_str(), _TRUNCATE);
     return s;
 }
 

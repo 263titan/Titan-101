@@ -973,8 +973,8 @@ RipEngine::RipEngine() : impl_(std::make_unique<Impl>()) {}
 RipEngine::~RipEngine() = default;
 
 bool RipEngine::decodePdf(const std::string& path) {
-    FILE* f = fopen(path.c_str(), "rb");
-    if (!f) {
+    FILE* f = nullptr;
+    if (fopen_s(&f, path.c_str(), "rb") != 0) {
         impl_->parser = PdfParser();
         return false;
     }

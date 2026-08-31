@@ -23,6 +23,8 @@
 #include <cstddef>
 #include <vector>
 
+#include "titanrippen/export.hpp"
+
 namespace titanrippen {
 
 // ── Screening technology selector ─────────────────────────────────────────────
@@ -96,7 +98,7 @@ struct InkEstimate {
 // instance state, so callers may share one instance across threads and tiles).
 // ─────────────────────────────────────────────────────────────────────────────
 
-class ScreeningEngine {
+class TITANRIPPEN_EXPORT ScreeningEngine {
 public:
     // Multi-bit VSDT screening. src contains continuous-tone per-channel
     // values (0..255) laid out as width*height*channels (planar interleaved).
