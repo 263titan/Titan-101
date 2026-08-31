@@ -70,6 +70,12 @@ fn get_ring(name: &str) -> napi::Result<Arc<RingBufferMmap>> {
         .ok_or_else(|| no_such_ring(name))
 }
 
+/// Look up a ring handle by name (used by the screening producer path). Errors
+/// if no such ring exists.
+pub fn ring_handle(name: &str) -> napi::Result<Arc<RingBufferMmap>> {
+    get_ring(name)
+}
+
 /// Producer write: pack `payload` into the next free slot using the BYHX DATA
 /// frame envelope and advance the write cursor. Returns the frame byte length
 /// written, or `Full` (as a thrown error) when the ring is full.
@@ -142,11 +148,7 @@ pub fn ring_read(name: String) -> napi::Result<Option<Buffer>> {
 #[napi]
 pub fn ring_commit(name: String) -> napi::Result<bool> {
     let ring = get_ring(&name)?;
-    if ring.try_begin_read().is_some() {
-        Ok(true)
-    } else {
-        Ok(false)
-    }
+    Ok(ring.commit_one())
 }
 
 /// The current production/consumption statistics for a ring.
@@ -196,4 +198,40 @@ pub fn ring_view(env: Env, name: String) -> napi::Result<BufferSlice<'static>> {
 #[napi]
 pub fn ring_exists(name: String) -> napi::Result<bool> {
     Ok(registry().as_ref().unwrap().contains_key(&name))
+}
+
+/// Zero-copy external `Buffer` view of the oldest unread frame in a ring.
+///
+/// This is the consumer-side primitive for the screening barrier: after the
+/// producer writes a frame via `ring_write`/`screenBufferTitanAutoRing`, the
+/// consumer obtains a `Buffer` aliasing exactly that frame (16-byte BYHX header
+/// + payload + checksum), reads it, then calls `ring_commit`.
+///
+/// LIFETIME CONTRACT: the returned view stays valid until the producer
+/// overwrites the backing slot, which only happens once `ring_commit` frees it
+/// (backpressure keeps the producer out of un-consumed slots). The finalize
+/// token holds an `Arc` so the mapping cannot be unmapped while the view lives.
+/// Call `ring_commit` after reading, and `ring_destroy` only after the Buffer
+/// is no longer needed.
+#[napi]
+pub fn ring_frame_view(env: Env, name: String) -> napi::Result<Option<BufferSlice<'static>>> {
+    let ring = get_ring(&name)?;
+    let Some((offset, frame_len)) = ring.try_peek_frame() else {
+        return Ok(None);
+    };
+    let ptr = unsafe { ring.data_ptr().add(offset) };
+    // SAFETY: `frame_len` bytes at `ptr` are a valid, cache-backed subrange of
+    // the long-lived mmap region; the finalize token keeps the Arc alive.
+    unsafe {
+        BufferSlice::from_external(
+            &env,
+            ptr,
+            frame_len,
+            Arc::clone(&ring),
+            |_env, _keep_alive| {
+                let _ = _keep_alive;
+            },
+        )
+        .map(Some)
+    }
 }

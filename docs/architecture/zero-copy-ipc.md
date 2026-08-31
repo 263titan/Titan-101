@@ -196,18 +196,18 @@ Also expose:
 
 ## 9. Task Checklist
 
-### Phase 0 (in progress)
+### Phase 0 (done)
 - [x] Persist this RFC
-- [ ] `OsMmapHandle` (Win `CreateFileMappingW`+`MapViewOfFile` / POSIX `shm_open`+`mmap`)
-- [ ] `RingBufferMmap` + 64 B `RingHeader` atomics (`wp`/`rp`/`seq`) + slot protocol
-- [ ] N-API exports: `ring_create/open/write/read/commit/stats/destroy` + `ring_view` external-buffer
-- [ ] Phase 0 unit tests (round-trip, wrap, atomic, alignment, backpressure, checksum)
+- [x] `OsMmapHandle` (Win `CreateFileMappingW`+`MapViewOfFile` / POSIX `shm_open`+`mmap`)
+- [x] `RingBufferMmap` + 128 B cache-line-aligned `RingHeader` atomics (`seq`/`wp`/`rp`) + BYHX slot protocol (committed `f9022fb`)
+- [x] N-API exports: `ring_create/destroy/write/write_blocking/peek/read/commit/stats/view/exists` + `ring_frame_view` external-buffer
+- [x] Phase 0 unit tests (round-trip, wrap, atomic, alignment, backpressure, checksum) — 10/10 pass
 
 ### Phase 1
-- [ ] Rewire AUTO path (`screenBufferTitanAuto`) onto ring slots
-- [ ] `ByhxNetworkSpooler` verbatim socket forwarding (drop `buildFrame` repack)
-- [ ] Move XOR checksum to producer thread
-- [ ] `RingBufferStats` telemetry
+- [x] Rewire AUTO path (`stageScreen` → `screenBufferTitanAutoRing` ring slots, no base64) — native + pure-JS fallback
+- [x] XOR checksum computed on producer thread (`write_byhx_frame` in the ring slot)
+- [ ] `ByhxNetworkSpooler` verbatim slot forwarding (drop `buildFrame` repack) — deferred until the ring path is live (native addon rebuild)
+- [ ] `RingBufferStats` telemetry hooked into pipeline diagnostics (cursor lag, saturation %, MB/s)
 - [ ] 32 MB raster benchmark (base64 vs mmap)
 
 ### Phase 2 (future)

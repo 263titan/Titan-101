@@ -1654,6 +1654,87 @@ pub fn screen_buffer_titan_auto(
     }
 }
 
+/// TITAN AUTO-SCREEN™ into a zero-copy ring slot (RFC Phase 1).
+///
+/// Runs `screen_auto`, writes the screened raster directly into the named ring's
+/// next free slot as a BYHX DATA frame (16-byte header + payload + trailing XOR
+/// checksum, formatted by the producer), and returns the decision metadata
+/// WITHOUT any base64-encoded raster. The pixel bytes live in the mmap ring and
+/// are consumed zero-copy from JS via `ring_frame_view`.
+///
+/// The ring must already exist (via `ring_create`) with
+/// `slot_len >= 16 + width*height*channels + 1`. Returns `ok:false` (non-fatal)
+/// with a `reason` if the ring is full or a slot is too small, so the caller can
+/// retry after draining.
+#[napi]
+pub fn screen_buffer_titan_auto_ring(
+    pixel_buffer: Vec<u8>,
+    width: u32,
+    height: u32,
+    profile: JobProfileJs,
+    ring_name: String,
+) -> serde_json::Value {
+    let w = width.max(1) as usize;
+    let h = height.max(1) as usize;
+    let job = job_profile_from_js(&profile);
+
+    let ring = match ipc::ring_napi::ring_handle(&ring_name) {
+        Ok(r) => r,
+        Err(_) => {
+            return serde_json::json!({ "ok": false, "error": "ring not found",
+                "reason": format!("no ring named '{ring_name}'") });
+        }
+    };
+
+    let Some((dst, ink, decision)) = titan_rip::screening::ScreeningEngine::screen_auto(
+        &pixel_buffer,
+        w,
+        h,
+        &job,
+        &titan_rip::screening::DropSpec::default(),
+    ) else {
+        return serde_json::json!({ "ok": false, "error": "screening failed" });
+    };
+
+    // Resolution flag mirrors ByhxNetworkSpooler.buildFrame (:742).
+    let resolution_flags = if job.dpi >= 1200 { 0x02u8 } else { 0x01u8 };
+    // Per-frame sequence derived from the ring's monotonic production counter
+    // (wraps at 16 bits, matching the u16LE wire field).
+    let frame_seq = (ring.produced() & 0xFFFF) as u16;
+
+    match ring.try_write(frame_seq, 0, resolution_flags, 0, &dst) {
+        Ok(frame_len) => serde_json::json!({
+            "ok": true,
+            "frameLen": frame_len,
+            "payloadLen": dst.len(),
+            "width": width,
+            "height": height,
+            "tier": tier_as_js(decision.tier),
+            "kind": screen_kind_as_js(decision.kind),
+            "depth": depth_as_js(decision.config.depth),
+            "lpi": decision.config.lpi,
+            "passCount": decision.config.pass_count,
+            "angles": decision.config.screen_angles,
+            "rationale": decision.rationale,
+            "ink": {
+                "costPercent": ink.cost_percent,
+                "savedPercent": ink.saved_percent(),
+                "cmyTotalPicoL": ink.cmy_total_pico_l,
+                "totalArea": ink.total_area,
+            },
+        }),
+        Err(ipc::ringbuf::RingError::Full) => {
+            serde_json::json!({ "ok": false, "error": "ring full",
+                "reason": "drain the ring (ring_commit) before retrying" })
+        }
+        Err(ipc::ringbuf::RingError::InvalidSlotLen) => {
+            serde_json::json!({ "ok": false, "error": "slot too small",
+                "reason": "resize ring slot_len >= 16 + width*height*channels + 1" })
+        }
+        Err(e) => serde_json::json!({ "ok": false, "error": format!("{e}") }),
+    }
+}
+
 /// Returns the TITAN AUTO-SCREEN™ decision for a profile without requiring an
 /// image buffer — useful for previewing which strategy a job will use.
 #[napi]

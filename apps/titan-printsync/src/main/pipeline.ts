@@ -11,6 +11,15 @@ import { createLogger } from '@titan/common';
 
 const log = createLogger('printsync:pipeline');
 
+// Pure-JS fallback frame cache: without the native addon there is no real
+// shared mmap ring, so the degraded screener stages a BYHX-shaped frame per
+// ring name to keep the consumer flow identical to the native path.
+const fallbackFrames = new Map<string, Buffer>();
+// BYHX wire constants (mirror renderPipeline.ts buildFrame).
+const BYHX_HEADER_LEN = 16;
+const BYHX_CHECKSUM_LEN = 1;
+const BYHX_DATA_CMD = 0x01;
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -148,11 +157,6 @@ function toJobProfile(job: RipJobConfig): JobProfileJs {
   };
 }
 
-/** Decodes a base64 payload into a Node.js Buffer. */
-function base64ToBuffer(data: string): Buffer {
-  return Buffer.from(data, 'base64');
-}
-
 // ── Live Calibration LUT Store ──────────────────────────────────────────
 // Stores the most recent spectrophotometer-derived linearization LUTs.
 // These are injected into every pipeline run for live color-drift correction.
@@ -221,6 +225,25 @@ export interface RipResult {
   error?: string;
 }
 
+/** Result of the zero-copy ring auto-screen: metadata only — the screened
+ *  raster lives in the mmap ring slot (read via `ringFrameView`). */
+interface RingScreenResult {
+  ok: boolean;
+  /** Total BYHX frame length written to the slot. */
+  frameLen: number;
+  /** Screened payload length (width*height*channels). */
+  payloadLen: number;
+  error?: string;
+  reason?: string;
+  tier?: string;
+  kind?: string;
+  depth?: string;
+  lpi?: number;
+  passCount?: number;
+  rationale?: string[];
+  ink?: { costPercent: number; savedPercent: number };
+}
+
 // ── Native Bridge (lazy-loaded) ────────────────────────────────────────────
 
 let nativeBridge: {
@@ -242,6 +265,14 @@ let nativeBridge: {
     rationale?: string[];
     ink?: { costPercent: number; savedPercent: number };
   };
+  screenBufferTitanAutoRing: (
+    buffer: Buffer, width: number, height: number,
+    profile: JobProfileJs, ringName: string
+  ) => RingScreenResult;
+  ringCreate: (name: string, capacity: number, slotLen: number) => void;
+  ringFrameView: (name: string) => Buffer | null;
+  ringCommit: (name: string) => boolean;
+  ringDestroy: (name: string) => boolean;
   autoScreenDecision: (profile: JobProfileJs) => {
     tier: string;
     kind: string;
@@ -312,6 +343,48 @@ async function loadNativeBridge() {
           rationale: ['pure-JS fallback — native titan-rip engine unavailable'],
         };
       },
+      // ── Zero-copy ring path (fallback): stage a BYHX-shaped frame per ring
+      // name so the consumer code path is identical to the native mmap path.
+      screenBufferTitanAutoRing: (buffer: Buffer, _width: number, _height: number, profile: JobProfileJs, ringName: string): RingScreenResult => {
+        const ch = Math.max(1, profile.channels);
+        for (let i = 0; i < buffer.length; i += ch) {
+          for (let c = 0; c < Math.min(4, ch); c++) {
+            buffer[i + c] = buffer[i + c]! > 127 ? 170 : 0;
+          }
+        }
+        // Frame = 16-byte BYHX header + payload + 1-byte XOR checksum.
+        const payloadLen = buffer.length;
+        const frame = Buffer.alloc(BYHX_HEADER_LEN + payloadLen + BYHX_CHECKSUM_LEN);
+        frame.fill(0);
+        frame[0] = 0x02; // STX
+        frame[1] = BYHX_DATA_CMD;
+        frame.writeUInt16LE(0, 2); // sequence
+        frame.writeUInt32LE(payloadLen, 4);
+        frame[8] = 0; // channelId
+        frame[9] = 0x01; // resolution flags
+        buffer.copy(frame, BYHX_HEADER_LEN);
+        let checksum = 0;
+        for (let i = 0; i < BYHX_HEADER_LEN + payloadLen; i++) checksum ^= frame[i]!;
+        frame[BYHX_HEADER_LEN + payloadLen] = checksum;
+        fallbackFrames.set(ringName, frame);
+        return {
+          ok: true,
+          frameLen: frame.length,
+          payloadLen,
+          tier: 'fallback',
+          kind: 'threshold',
+          depth: 'twoBit',
+          rationale: ['pure-JS fallback — native titan-rip engine unavailable'],
+        };
+      },
+      ringCreate: (_name: string, _capacity: number, _slotLen: number) => {},
+      ringFrameView: (name: string) => fallbackFrames.get(name) ?? null,
+      ringCommit: (name: string) => {
+        const existed = fallbackFrames.has(name);
+        fallbackFrames.delete(name);
+        return existed;
+      },
+      ringDestroy: (name: string) => fallbackFrames.delete(name),
       autoScreenDecision: (_profile: JobProfileJs) => ({
         tier: 'fallback',
         kind: 'threshold',
@@ -447,20 +520,41 @@ async function stageScreen(buffer: Buffer, job: RipJobConfig, bridge: typeof nat
 
   // Step 4b: TITAN AUTO-SCREEN™ — auto-select the optimal strategy from the
   // job/device profile (resolution, substrate, content, ink channels).
+  //
+  // Phase 1: prefer the zero-copy mmap ring path. The native producer writes
+  // the screened raster directly into a ring slot as a BYHX DATA frame (no
+  // base64). The consumer reads the payload via a zero-copy frame view, then
+  // commits + destroys the per-job ring.
   if (toScreenKind(job.screeningMethod) === 'auto') {
-    const result = bridge!.screenBufferTitanAuto(
+    const ringName = `titan-screen-${job.jobId}`;
+    const payloadLen = Math.max(1, job.width * job.height * job.channels);
+    const slotLen = BYHX_HEADER_LEN + payloadLen + BYHX_CHECKSUM_LEN;
+    bridge!.ringCreate(ringName, 8, slotLen);
+    const result = bridge!.screenBufferTitanAutoRing(
       buffer,
       job.width,
       job.height,
       toJobProfile(job),
+      ringName,
     );
-    if (!result.ok || !result.data) {
-      throw new Error(`TITAN AUTO-SCREEN™ failed: ${result.ok === false ? 'screening error' : 'empty output'}`);
+    if (!result.ok) {
+      bridge!.ringDestroy(ringName);
+      throw new Error(`TITAN AUTO-SCREEN™ failed: ${result.reason ?? result.error ?? 'screening error'}`);
     }
+    const frame = bridge!.ringFrameView(ringName);
+    if (!frame) {
+      bridge!.ringDestroy(ringName);
+      throw new Error('TITAN AUTO-SCREEN™ failed: ring frame unavailable');
+    }
+    // Materialize the payload into an owned buffer (safe after ring teardown)
+    // while retaining the zero-copy frame→payload slice on the ring side.
+    const payload = Buffer.from(frame.subarray(BYHX_HEADER_LEN, BYHX_HEADER_LEN + result.payloadLen));
+    bridge!.ringCommit(ringName);
+    bridge!.ringDestroy(ringName);
     if (result.tier !== 'fallback' && result.rationale) {
       log.info(`[Pipeline] TITAN AUTO-SCREEN™ → ${result.tier}/${result.kind}`, { rationale: result.rationale });
     }
-    return base64ToBuffer(result.data);
+    return payload;
   }
 
   // Step 4c: Explicit CLASSIC / ADVANCED screening via the engine bridge.

@@ -340,6 +340,42 @@ impl RingBufferMmap {
         Some(ReadGuard { ring: self, index: tail, slot })
     }
 
+    /// Peek the oldest unread frame WITHOUT consuming it. Returns
+    /// `(byte_offset_into_data_region, frame_len)` so a zero-copy view can be
+    /// handed out before `commit_read` advances the cursor.
+    ///
+    /// Used by the N-API `ring_frame_view` barrier: the producer writes a frame,
+    /// the consumer views it zero-copy, then commits. The view stays valid until
+    /// the producer overwrites the slot, which only happens once the consumer
+    /// has committed (backpressure keeps the producer from writing into an
+    /// un-consumed slot).
+    pub fn try_peek_frame(&self) -> Option<(usize, usize)> {
+        let head = unsafe { (*self.header).wp.load(Ordering::Acquire) };
+        let tail = unsafe { (*self.header).rp.load(Ordering::Acquire) };
+        if head == tail {
+            return None;
+        }
+        let offset = (tail as usize & self.mask) * self.slot_len;
+        let slot = unsafe { core::slice::from_raw_parts(self.data.add(offset), self.slot_len) };
+        let hdr = ByhxFrameHeader::parse(slot)?;
+        let frame_len = BYHX_HEADER_LEN + hdr.payload_len as usize + BYHX_CHECKSUM_LEN;
+        Some((offset, frame_len))
+    }
+
+    /// Advance the read cursor by one slot (consume the oldest unread frame).
+    /// Returns `true` if a slot was consumed.
+    pub fn commit_one(&self) -> bool {
+        let head = unsafe { (*self.header).wp.load(Ordering::Acquire) };
+        let tail = unsafe { (*self.header).rp.load(Ordering::Acquire) };
+        if head == tail {
+            return false;
+        }
+        unsafe {
+            (*self.header).rp.store(tail.wrapping_add(1), Ordering::Release);
+        }
+        true
+    }
+
     /// Blocking write that spins on `thread::yield_now` (portable; WaitOnAddress
     /// on Windows / futex on Linux are future optimizations) until a slot frees.
     ///
@@ -614,5 +650,70 @@ mod tests {
         let c = byhx_checksum(&header, &payload);
         let manual = header.iter().fold(0u8, |a, b| a ^ b) ^ payload.iter().fold(0u8, |a, b| a ^ b);
         assert_eq!(c, manual);
+    }
+
+    /// Simulates the Phase-1 screening barrier exactly as the producer
+    /// (`screen_buffer_titan_auto_ring`) and consumer (`ring_frame_view` +
+    /// `ring_commit`) exercise it: write a screened raster as a BYHX DATA frame,
+    /// peek its (offset, len) without consuming, parse + checksum-verify, read
+    /// the payload back, then commit.
+    #[test]
+    fn screen_to_ring_to_view_to_commit_barrier() {
+        let width = 16usize;
+        let height = 8usize;
+        let channels = 4usize;
+        let payload_len = width * height * channels; // 512
+        let slot_len = BYHX_HEADER_LEN + payload_len + BYHX_CHECKSUM_LEN;
+
+        let ring = RingBufferMmap::create(4, slot_len).unwrap();
+
+        // Producer: screen_auto would hand us `dst`; write it as a DATA frame.
+        let dst = vec![0x5Au8; payload_len];
+        let written = ring.try_write(7, 3, 0x02, 0, &dst).unwrap();
+        assert_eq!(written, slot_len);
+        assert_eq!(ring.occupancy(), 1);
+
+        // Consumer: peek without consuming.
+        let (offset, frame_len) = ring.try_peek_frame().expect("frame available");
+        assert_eq!(frame_len, slot_len);
+        assert!(offset % ring.slot_len() == 0, "frame is slot-aligned");
+
+        // Read the frame region zero-copy.
+        let frame =
+            unsafe { core::slice::from_raw_parts(ring.data_ptr().add(offset), frame_len) };
+        let hdr = ByhxFrameHeader::parse(frame).unwrap();
+        assert_eq!(hdr.command, CMD_DATA);
+        assert_eq!(hdr.channel_id, 3);
+        assert_eq!(hdr.sequence, 7);
+        assert_eq!(hdr.payload_len as usize, payload_len);
+        assert_eq!(hdr.resolution_flags, 0x02);
+        assert!(hdr.checksum_ok(frame), "producer-side checksum valid");
+
+        // Payload equality.
+        let payload = &frame[BYHX_HEADER_LEN..BYHX_HEADER_LEN + payload_len];
+        assert_eq!(payload, &dst[..]);
+
+        // Commit frees the slot; occupancy returns to 0.
+        assert!(ring.commit_one());
+        assert_eq!(ring.occupancy(), 0);
+        assert!(ring.try_peek_frame().is_none());
+    }
+
+    /// `try_peek_frame` does not consume; a subsequent write must still observe
+    /// the un-consumed slot as occupied (backpressure), and commit then frees it.
+    #[test]
+    fn peek_is_non_consuming_and_backpressures_producer() {
+        let ring = RingBufferMmap::create(2, 32).unwrap();
+        let payload = vec![9u8; 10];
+        ring.try_write(0, 0, 0x01, 0, &payload).unwrap();
+        ring.try_write(1, 0, 0x01, 0, &payload).unwrap();
+
+        assert!(ring.try_peek_frame().is_some(), "first frame peeked");
+        // Peek must not have advanced rp -> still full.
+        assert_eq!(ring.try_write(2, 0, 0x01, 0, &payload), Err(RingError::Full));
+
+        // Commit one, then the producer can write again.
+        assert!(ring.commit_one());
+        assert!(ring.try_write(2, 0, 0x01, 0, &payload).is_ok());
     }
 }

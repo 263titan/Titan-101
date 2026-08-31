@@ -59,7 +59,7 @@ The C++ screening suite (`tests/test_screening.cpp`, 16 cases) is wired into the
 
 Drop volumes were reconciled to the approved Hoson/Epson XP600 VSDT profile (`0 / 4.5 / 9 / 20 pL`) in `screening.rs` `DropSpec::default()`, `screening.hpp` `DropSpec`, and the bridge `drop_spec_from_js` fallback — matching `media_profile.rs` `default_for_head("Epson_XP600")` and the motion-HAL `printer-profiles.ts`. All 122 `titan-rip` tests and the 16 C++ screening tests still pass (assertions are structural, not pL-specific).
 
-## Zero-copy mmap ring-buffer IPC (Phase 0)
+## Zero-copy mmap ring-buffer IPC (Phases 0–1)
 
 The RFC is persisted at `docs/architecture/zero-copy-ipc.md`. It targets the highest-overhead path in the AUTO raster flow — the base64 encode/decode cycle (`pipeline.ts:152-153,307,463`) plus `buildFrame` repack (`renderPipeline.ts:730-758`) — with a lockless, BYHX-frame-aligned, memory-mapped ring.
 
@@ -67,11 +67,13 @@ Phase 0 (primitive + N-API external view) is implemented in `engines/titan-engin
 
 - `osmmap.rs` — `OsMmapHandle`, a **dependency-free** cross-platform mapping wrapper (raw extern FFI only, since the registry is network-gated and `Cargo.lock` has no `windows-sys`/`libc`/`memmap2`): `CreateFileMappingW` + `MapViewOfFile` on Windows; `shm_open` + `mmap` (and `MAP_ANONYMOUS` for the in-process case) on POSIX.
 - `ringbuf.rs` — `RingBufferMmap`, a lockless single-producer/single-consumer ring with a 128-byte header whose `seq`/`wp`/`rp` cursors each sit on their own cache line (offsets 32/64/96) to avoid false sharing, plus BYHX frame writers and checksum validation matching `buildFrame` **offset-for-offset**.
-- `ring_napi.rs` — N-API exports: `ring_create`, `ring_destroy`, `ring_write`, `ring_write_blocking`, `ring_peek`, `ring_read`, `ring_commit`, `ring_stats`, `ring_view` (zero-copy external `Buffer` over the mmap region via `BufferSlice::from_external`, whose finalize token holds an `Arc` so the mapping outlives every JS view), `ring_exists`.
+- `ring_napi.rs` — N-API exports: `ring_create`, `ring_destroy`, `ring_write`, `ring_write_blocking`, `ring_peek`, `ring_read`, `ring_commit`, `ring_stats`, `ring_view`, `ring_exists`, and `ring_frame_view` (zero-copy external `Buffer` over a single un-consumed frame via `BufferSlice::from_external`, whose finalize token holds an `Arc` so the mapping outlives every JS view).
 
-Validation: `cargo check -p titan-engine-bridge` clean, `cargo clippy -p titan-engine-bridge --all-targets -- -D warnings` clean, and 8 unit tests pass (single-slot round-trip, wrap-around, ring-full, invalid-capacity rejection, header alignment, cross-thread SPSC 20k-frame round-trip with checksum verification, raw write, checksum semantics).
+**Phase 1 wiring (Step 1 done):** the AUTO path no longer round-trips base64. The bridge gained `screenBufferTitanAutoRing` which runs `screen_auto` and writes the raster straight into a ring slot as a BYHX DATA frame (XOR checksum computed on the producer thread in `write_byhx_frame`), returning metadata only. In `pipeline.ts`, `stageScreen`'s auto branch now calls `ringCreate` + `screenBufferTitanAutoRing` + `ringFrameView` (zero-copy payload slice) + `ringCommit` + `ringDestroy`; the obsolete `base64ToBuffer` decode helper was removed. A pure-JS fallback implements the same ring contract (staging a BYHX-shaped frame per ring name) so the flow is identical without the native addon. The base64-returning `screenBufferTitanAuto` remains as a retained bridge surface.
 
-Phase 1 (wiring the AUTO path + spooler onto the ring, moving the XOR checksum to the producer thread, telemetry) is the next step; Phase 2 (multi-process daemon isolation) is deferred.
+Remaining Phase 1: `ByhxNetworkSpooler` verbatim slot forwarding (drop the `buildFrame` repack — deferred until the native addon is rebuilt and the ring path is live, since that is untestable hardware code), `RingBufferStats` telemetry, and the 32 MB raster benchmark. Phase 2 (multi-process daemon isolation) is deferred.
+
+Validation: `cargo check -p titan-engine-bridge` clean, `cargo clippy -p titan-engine-bridge --all-targets -- -D warnings` clean, and 10 unit tests pass (single-slot round-trip, wrap-around, ring-full, invalid-capacity rejection, header alignment, cross-thread SPSC 20k-frame round-trip with checksum verification, raw write, checksum semantics, screen→ring→frame-view→commit barrier, non-consuming peek + backpressure). `pipeline.ts` typechecks with no errors in the file (remaining printsync tsc errors are pre-existing renderer issues).
 
 ## Nx compatibility
 
