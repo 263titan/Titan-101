@@ -77,6 +77,15 @@ Remaining Phase 1: `ByhxNetworkSpooler` verbatim slot forwarding (drop the `buil
 
 Validation: `cargo check -p titan-engine-bridge` clean, `cargo clippy -p titan-engine-bridge --all-targets -- -D warnings` clean, and 12 unit tests pass (the Phase-0/1 set plus `mbps_milli_formula_is_deterministic` and `telemetry_accurate_under_simulated_load`, which verify the byte counters, cursor lag, capacity % and peak-gauge folding under simulated producer/consumer load). `pipeline.ts` typechecks with no errors in the file (remaining printsync tsc errors are pre-existing renderer issues).
 
+## titankernel GPU compute kernel (CPU fallback + WGSL stub)
+
+`engines/titankernel` previously had no executable GPU compute — `gpu/mod.rs` was a pure data-model skeleton (`GpuBackend`/`Buffer`/`TextureDescriptor` enums) with a `CpuBackend` whose `dispatch_compute` only counted dispatches. That is unchanged in nature but now has a real kernel layer:
+
+- `gpu/compute.rs` — dependency-free compute kernel for the flagship 3-D ICC LUT transform (RGB→CMYK / any 3-in → N-out colour transform) via `IccLut3D` (trilinear interpolation). The `ComputeKernelDispatcher` selects the active `GpuBackend`; on any non-CPU request it degrades to the CPU kernel (documented in output) until wgpu is linked. Contributes 8 new unit tests (42 total in the crate; `cargo test`/`clippy -D warnings` green).
+- `ICC_LUT_SHADER_WGSL` — the equivalent WGSL compute shader (`@compute @workgroup_size(64)`), 1:1 per-pixel math to the Rust path, shipped as a constant ready for a `wgpu::ShaderModuleDescriptor`.
+
+**Network-gated follow-up (wgpu):** wiring an actual wgpu pipeline requires `wgpu` (and its tree: `wgpu-core`, `wgpu-hal`, `naga`, `ash`/vulkan, `gpu-descriptor`, `pollster`, etc.). None of those crates are in the offline `~/.cargo` registry (`Cargo.lock` has no entries; only `winapi`'s `d3d12.rs` header is present), so the `gpu = ["dep:wgpu"]` Cargo feature and the pipeline construction are deferred until the registry is reachable. `ComputeKernelDispatcher` is the seam it drops into. Recorded in `docs/guides/roadmap.md`.
+
 ## Nx compatibility
 
 The repository still contains Nx project metadata, but current Nx graph processing calls a TypeScript compiler API that changed in TypeScript 7. Root build, test, lint, and typecheck commands therefore use direct package tools rather than relying on Nx task graph execution. `pnpm run graph` is not a supported validation path until Nx publishes TypeScript 7-compatible graph support.

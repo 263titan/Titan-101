@@ -93,7 +93,8 @@
 - [x] ERP integration API (1169 lines, 3 mock connectors: SAP, Oracle, QuickBooks)
 - [x] `apps/titan-installer` — Custom installer wizard (Electron, 8-step wizard, silent mode, device discovery)
 - [x] `apps/titan-updater` + `services/updater` — Full auto-update system (delta patches, staged rollouts, rollback)
-- [x] `engines/titankernel` — GPU acceleration, zero-copy memory, real-time I/O, hardware communication (Rust, 33 tests)
+- [x] `engines/titankernel` — GPU acceleration, zero-copy memory, real-time I/O, hardware communication (Rust, 42 tests incl. 3-D ICC LUT compute kernel: CPU fallback + WGSL stub)
+- [ ] `engines/titankernel` — wgpu compute pipeline (network-gated: `wgpu`/`naga` not in the offline cargo registry; the `ComputeKernelDispatcher` seam and `ICC_LUT_SHADER_WGSL` are ready, behind the future `gpu = ["dep:wgpu"]` feature)
 - [x] `libs/framework` — Shared graphics engine, document model, plugin API, script engine
 - [x] `services/titandaemon` — Kernel bridge + Framework service integrated (9-step startup, 11 subsystems)
 - [x] TitanDaemon Docker containerization (production + dev Dockerfiles, docker-compose)
@@ -127,8 +128,8 @@
 
 | Layer | Components | Status |
 |---|---|---|
-| **Engines** | titangeometry, titanboolean, titanoffset, titancolor, truepath-engine, plotvision-engine, titanrippen, titankernel | 9 engines (8 Rust + 1 C++), 340 Rust tests passing |
-| **N-API Bridge** | titan-engine-bridge (7 engine bindings) | Written, builds clean (21 compile errors fixed) |
+| **Engines** | titangeometry, titanboolean, titanoffset, titancolor, truepath-engine, plotvision-engine, titanrippen, titankernel, titan-rip | titan-rip screening (CLASSIC / ADVANCED / TITAN AUTO-SCREEN™, 122 tests); `cargo test --workspace` green |
+| **N-API Bridge** | titan-engine-bridge (encodes screening + engine bindings) | Builds clippy-clean (0 warnings); `screenBufferInPlace` / `screenBufferTitanAuto` / `autoScreenDecision` wired to real engine execution |
 | **Services** | titandaemon, truepath, plotvision, colorvision, fontsrv, production-intel (ML predictive + nesting engine), updater, synctrace, devicesync (driver registry), titanflow, @titan/cert-srv | 11 services |
 | **Daemon Subsystems** | IPC, Watchdog, Scheduler, Spooler, HotFolder, HealthMonitor, KernelBridge, FrameworkService | 9 subsystems |
 | **Apps** | titan-launcher, titan-plotsync (AI layout hints, 17+ tool families, 90+ tools), titan-printsync (ICC pipeline, spot channels, compliance certs), titan-cloudsync, titan-fontsync, titan-production-manager, titan-installer, titan-updater, mobile apps | 21 apps (10 substantial) |
@@ -141,5 +142,5 @@
 | **Developer Experience** | setup-dev.ps1, .env.example, C++ SDK docs, JS SDK docs | Complete |
 | **Test Expansion** | 168 new TS tests across 7 services | 340 Rust + 231 TS tests total |
 | **Plotsync Decomposition** | Monolith (2,684 lines) decomposed to 17 modules | Complete |
-| **N-API Bridge Wiring** | 11 path handlers wired to N-API bridge | Complete |
+| **N-API Bridge Wiring** | 11 path handlers wired to N-API bridge + PrintSync screening wired to titan-rip (synthetic-gradient + inline-dither placeholders removed) | Complete |
 | **Structured Logger Migration** | 8 files migrated to structured logger | Complete |

@@ -1,6 +1,12 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+// Compute kernels (3-D ICC LUT transform with a CPU fallback + WGSL shader).
+// See `compute.rs` for the dependency-free kernel layer that wgpu will drive.
+pub mod compute;
+
+pub use compute::{ComputeKernelDispatcher, ICC_LUT_GRID, IccLut3D, ICC_LUT_SHADER_WGSL};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum GpuBackend {
     Cpu,
