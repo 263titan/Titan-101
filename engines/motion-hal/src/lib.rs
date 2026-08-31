@@ -45,5 +45,10 @@ pub mod gcode;
 pub mod hpgl;
 pub mod se3_trajectory;
 
+pub use se3_trajectory::{
+    CascadedInputShaper, MinimumJerkTrajectory, MotionConstraints, NotchFilterConfig,
+    ResonanceInputShaper, SE3Pose, TrajectoryError, TrajectoryPoint, ZvdInputShaper,
+};
+
 #[cfg(test)]
 mod tests;

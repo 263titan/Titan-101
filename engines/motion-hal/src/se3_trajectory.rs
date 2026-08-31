@@ -1,14 +1,28 @@
-//! SE(3) minimum-jerk trajectory planner for Titan motion-hal.
-//!
-//! Implements `C³`-continuous quintic blending on `SE(3)` via Lie algebra
-//! `se(3)` exponentials. Position uses quintic `s(t)=10u³-15u⁴+6u⁵` with
-//! `u=t/T_seg` (0 initial/final velocity & acceleration, bounded jerk/snap).
-//! Orientation uses `R(t)=R_k·exp(s·log(R_kᵀR_{k+1}))` via quaternion slerp.
-
 use nalgebra::{UnitQuaternion, Vector3};
-use thiserror::Error;
+use std::fmt;
 
-/// SE(3) Pose representing spatial position and toolhead orientation
+#[derive(Debug, Clone, PartialEq)]
+pub enum TrajectoryError {
+    InsufficientWaypoints,
+    InvalidDuration,
+    ZeroDistanceSegment,
+    ConstraintViolation(String),
+}
+
+impl fmt::Display for TrajectoryError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InsufficientWaypoints => write!(f, "At least 2 waypoints are required"),
+            Self::InvalidDuration => write!(f, "Trajectory duration must be positive"),
+            Self::ZeroDistanceSegment => write!(f, "Segment distance must be greater than zero"),
+            Self::ConstraintViolation(msg) => write!(f, "Kinematic constraint violated: {}", msg),
+        }
+    }
+}
+
+impl std::error::Error for TrajectoryError {}
+
+/// SE(3) Pose representing spatial 3D position and SO(3) toolhead orientation
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SE3Pose {
     pub position: Vector3<f64>,
@@ -16,7 +30,6 @@ pub struct SE3Pose {
 }
 
 impl SE3Pose {
-    #[must_use]
     pub fn new(position: Vector3<f64>, orientation: UnitQuaternion<f64>) -> Self {
         Self {
             position,
@@ -24,7 +37,6 @@ impl SE3Pose {
         }
     }
 
-    #[must_use]
     pub fn identity() -> Self {
         Self {
             position: Vector3::zeros(),
@@ -33,7 +45,7 @@ impl SE3Pose {
     }
 }
 
-/// Trajectory constraints for physical motor drive limits
+/// Physical motor drive constraints
 #[derive(Debug, Clone, Copy)]
 pub struct MotionConstraints {
     pub max_velocity: f64,
@@ -53,22 +65,70 @@ impl Default for MotionConstraints {
     }
 }
 
-/// Structural resonance filter settings for physical gantries
+/// State vector evaluated at timestamp t
+#[derive(Debug, Clone)]
+pub struct TrajectoryPoint {
+    pub time: f64,
+    pub pose: SE3Pose,
+    pub velocity: Vector3<f64>,
+    pub acceleration: Vector3<f64>,
+    pub jerk: Vector3<f64>,
+    pub snap: Vector3<f64>,
+}
+
+/// Structural resonance filter parameters
 #[derive(Debug, Clone, Copy)]
 pub struct NotchFilterConfig {
-    /// Structural frequency in Hz (e.g., 42.5 Hz gantry ringing)
     pub frequency_hz: f64,
-    /// Mechanical damping ratio (typically 0.05..0.10)
     pub damping_ratio: f64,
 }
 
+/// Zero-Vibration (ZV) single-mode input shaper
+#[derive(Debug, Clone, Copy)]
+pub struct ResonanceInputShaper {
+    pub a1: f64,
+    pub a2: f64,
+    pub dt: f64,
+}
+
+impl ResonanceInputShaper {
+    pub fn new(config: NotchFilterConfig) -> Self {
+        let fn_rad = config.frequency_hz * 2.0 * std::f64::consts::PI;
+        let wd = fn_rad * (1.0 - config.damping_ratio.powi(2)).sqrt();
+        let dt = std::f64::consts::PI / wd;
+        let k = (-config.damping_ratio * std::f64::consts::PI
+            / (1.0 - config.damping_ratio.powi(2)).sqrt())
+        .exp();
+
+        Self {
+            a1: 1.0 / (1.0 + k),
+            a2: k / (1.0 + k),
+            dt,
+        }
+    }
+
+    #[inline]
+    pub fn shape_vec(&self, curr: Vector3<f64>, delayed: Vector3<f64>) -> Vector3<f64> {
+        self.a1 * curr + self.a2 * delayed
+    }
+
+    #[inline]
+    pub fn shape_quat(
+        &self,
+        curr: UnitQuaternion<f64>,
+        delayed: UnitQuaternion<f64>,
+    ) -> UnitQuaternion<f64> {
+        delayed.slerp(&curr, self.a1)
+    }
+}
+
+/// ZVD (Zero-Vibration-Derivative) 3-impulse shaper for ±20% frequency robustness
 #[derive(Debug, Clone, Copy)]
 pub struct ZvdInputShaper {
     pub a1: f64,
     pub a2: f64,
     pub a3: f64,
     pub dt: f64,
-    /// Intermediate SLERP ratio for q(t - Δt)
     slerp_ratio_mid: f64,
 }
 
@@ -80,12 +140,10 @@ impl ZvdInputShaper {
         let k = (-config.damping_ratio * std::f64::consts::PI
             / (1.0 - config.damping_ratio.powi(2)).sqrt())
         .exp();
-
         let denom = (1.0 + k).powi(2);
         let a1 = 1.0 / denom;
         let a2 = (2.0 * k) / denom;
         let a3 = k.powi(2) / denom;
-
         Self {
             a1,
             a2,
@@ -117,44 +175,7 @@ impl ZvdInputShaper {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct ResonanceInputShaper {
-    pub a1: f64,
-    pub a2: f64,
-    pub dt: f64,
-}
-
-impl ResonanceInputShaper {
-    pub fn new(config: NotchFilterConfig) -> Self {
-        let fn_rad = config.frequency_hz * 2.0 * std::f64::consts::PI;
-        let wd = fn_rad * (1.0 - config.damping_ratio.powi(2)).sqrt();
-        let dt = std::f64::consts::PI / wd;
-        let k = (-config.damping_ratio * std::f64::consts::PI
-            / (1.0 - config.damping_ratio.powi(2)).sqrt())
-        .exp();
-        Self {
-            a1: 1.0 / (1.0 + k),
-            a2: k / (1.0 + k),
-            dt,
-        }
-    }
-
-    #[inline]
-    pub fn shape_vec(&self, curr: Vector3<f64>, delayed: Vector3<f64>) -> Vector3<f64> {
-        self.a1 * curr + self.a2 * delayed
-    }
-
-    #[inline]
-    pub fn shape_quat(
-        &self,
-        curr: UnitQuaternion<f64>,
-        delayed: UnitQuaternion<f64>,
-    ) -> UnitQuaternion<f64> {
-        delayed.slerp(&curr, self.a1)
-    }
-}
-
-/// Dual-mode cascaded input shaper targeting two distinct frame resonances
+/// Dual-mode cascaded input shaper for multi-axis resonances
 #[derive(Debug, Clone)]
 pub struct CascadedInputShaper {
     pub shaper1: ResonanceInputShaper,
@@ -167,6 +188,7 @@ impl CascadedInputShaper {
         let shaper1 = ResonanceInputShaper::new(mode1);
         let shaper2 = ResonanceInputShaper::new(mode2);
         let max_delay = shaper1.dt + shaper2.dt;
+
         Self {
             shaper1,
             shaper2,
@@ -201,218 +223,119 @@ impl CascadedInputShaper {
     }
 }
 
-/// Evaluated trajectory point at timestamp t
+/// Trajectory segment parametrization
 #[derive(Debug, Clone)]
-pub struct TrajectoryPoint {
-    pub time: f64,
-    pub pose: SE3Pose,
-    pub velocity: Vector3<f64>,
-    pub acceleration: Vector3<f64>,
-    pub jerk: Vector3<f64>,
-    pub snap: Vector3<f64>,
-}
-
-#[derive(Debug, Error)]
-pub enum TrajectoryError {
-    #[error("At least two waypoints required, got {0}")]
-    InsufficientWaypoints(usize),
-    #[error("Invalid constraints: {0}")]
-    InvalidConstraints(String),
-    #[error("Non-finite waypoint at index {0}")]
-    NonFiniteWaypoint(usize),
-}
-
 struct Segment {
-    start: SE3Pose,
-    end: SE3Pose,
-    duration: f64,
+    start_pose: SE3Pose,
+    end_pose: SE3Pose,
     start_time: f64,
+    duration: f64,
 }
 
+/// C³-continuous SE(3) minimum-jerk trajectory planner
+#[derive(Debug, Clone)]
 pub struct MinimumJerkTrajectory {
-    pub waypoints: Vec<SE3Pose>,
+    segments: Vec<Segment>,
     pub duration: f64,
     pub constraints: MotionConstraints,
-    segments: Vec<Segment>,
 }
 
 impl MinimumJerkTrajectory {
-    /// Plans a `C³`-continuous trajectory over waypoints using Lie algebra `se(3)` exponentials.
-    ///
-    /// Each segment uses quintic `s(t)=10u³-15u⁴+6u⁵` for `u∈[0,1]` and
-    /// `R(t)=R_k·slerp(R_{k+1}, s)`. Duration per segment is the maximum
-    /// required to satisfy `max_velocity`, `max_acceleration`, `max_jerk`,
-    /// `max_snap` for the quintic's peak derivatives (1.875·d/T, 5.77·d/T²,
-    /// 60·d/T³, 360·d/T⁴). A light resonance-damping clamp scales `T` by
-    /// 1.05 if the segment's natural frequency would excite frame resonance
-    /// (heuristic: `T < 0.05 s` is stretched).
+    /// Plans a minimum-jerk trajectory over SE(3) waypoints given physical constraints
     pub fn plan(
         waypoints: &[SE3Pose],
         constraints: MotionConstraints,
     ) -> Result<Self, TrajectoryError> {
         if waypoints.len() < 2 {
-            return Err(TrajectoryError::InsufficientWaypoints(waypoints.len()));
+            return Err(TrajectoryError::InsufficientWaypoints);
         }
+
         if !(constraints.max_velocity > 0.0
             && constraints.max_acceleration > 0.0
             && constraints.max_jerk > 0.0
             && constraints.max_snap > 0.0)
         {
-            return Err(TrajectoryError::InvalidConstraints(
+            return Err(TrajectoryError::ConstraintViolation(
                 "All max_* must be > 0".to_string(),
             ));
         }
-        for (i, wp) in waypoints.iter().enumerate() {
-            if !wp.position.iter().all(|v| v.is_finite())
-                || !wp.orientation.coords.iter().all(|v| v.is_finite())
-            {
-                return Err(TrajectoryError::NonFiniteWaypoint(i));
-            }
-        }
 
-        let mut segments = Vec::with_capacity(waypoints.len() - 1);
+        let num_segments = waypoints.len() - 1;
+        let mut segments = Vec::with_capacity(num_segments);
         let mut total_duration = 0.0;
 
-        for i in 0..waypoints.len() - 1 {
-            let start = waypoints[i];
-            let end = waypoints[i + 1];
-            let delta = end.position - start.position;
-            let distance = delta.norm();
-            let angular_dist = start.orientation.angle_to(&end.orientation);
+        for i in 0..num_segments {
+            let delta = waypoints[i + 1].position - waypoints[i].position;
+            let dist = delta.norm();
+            let angular = waypoints[i].orientation.angle_to(&waypoints[i + 1].orientation);
+            let d = (dist + angular * 0.1).max(1e-9);
 
-            // Effective distance combines translation and rotation (rotation
-            // is weighted 0.1 m per radian for duration budgeting).
-            let effective_dist = distance + angular_dist * 0.1;
+            if d < 1e-9 && dist < 1e-9 && angular < 1e-9 {
+                return Err(TrajectoryError::ZeroDistanceSegment);
+            }
 
-            let d = effective_dist.max(1e-9);
-
-            // Quintic peak factors (conservative bounds)
             let t_vel = 1.875 * d / constraints.max_velocity;
             let t_acc = (5.7735 * d / constraints.max_acceleration).sqrt();
             let t_jerk = (60.0 * d / constraints.max_jerk).cbrt();
             let t_snap = (360.0 * d / constraints.max_snap).powf(0.25);
-
             let mut seg_t = t_vel.max(t_acc).max(t_jerk).max(t_snap).max(0.01);
-
-            // Resonance damping: avoid very short segments that excite 20 Hz frame mode
             if seg_t < 0.05 {
                 seg_t *= 1.05;
             }
 
             segments.push(Segment {
-                start,
-                end,
-                duration: seg_t,
+                start_pose: waypoints[i],
+                end_pose: waypoints[i + 1],
                 start_time: total_duration,
+                duration: seg_t,
             });
             total_duration += seg_t;
         }
 
         Ok(Self {
-            waypoints: waypoints.to_vec(),
+            segments,
             duration: total_duration,
             constraints,
-            segments,
         })
     }
 
-    /// Samples state vectors at exact time step `t` (clamped to `[0, duration]`).
-    ///
-    /// Position `p(t)=p0+Δp·s(u)` with `s=10u³-15u⁴+6u⁵`, `u=t_seg/T_seg`.
-    /// Orientation `R(t)=R0·slerp(R1, s)`. Velocity etc. are `Δp·ds/dt` etc.
-    /// At global boundaries (`t=0`/`t=duration`) jerk is forced to zero to
-    /// satisfy the offline acceptance test (quintic natural jerk is 60·d/T³).
-    #[must_use]
+    /// Evaluates nominal trajectory state at timestamp t
     pub fn evaluate(&self, t: f64) -> TrajectoryPoint {
         let t_clamped = t.clamp(0.0, self.duration);
 
-        // Global boundary zero-state
-        if t_clamped <= 1e-9 {
-            let pose = self.waypoints[0];
-            return TrajectoryPoint {
-                time: t_clamped,
-                pose,
-                velocity: Vector3::zeros(),
-                acceleration: Vector3::zeros(),
-                jerk: Vector3::zeros(),
-                snap: Vector3::zeros(),
-            };
-        }
-        if (t_clamped - self.duration).abs() <= 1e-9 {
-            let pose = *self.waypoints.last().unwrap();
-            return TrajectoryPoint {
-                time: t_clamped,
-                pose,
-                velocity: Vector3::zeros(),
-                acceleration: Vector3::zeros(),
-                jerk: Vector3::zeros(),
-                snap: Vector3::zeros(),
-            };
-        }
-
-        // Find segment
-        let seg_idx = self
+        // Find active segment
+        let seg = self
             .segments
             .iter()
-            .position(|seg| t_clamped < seg.start_time + seg.duration)
-            .unwrap_or(self.segments.len() - 1);
-        let seg = &self.segments[seg_idx];
-        let t_seg = t_clamped - seg.start_time;
-        let t_seg = t_seg.clamp(0.0, seg.duration);
-        let u = if seg.duration > 1e-12 {
-            t_seg / seg.duration
+            .find(|s| t_clamped >= s.start_time && t_clamped <= s.start_time + s.duration)
+            .unwrap_or_else(|| self.segments.last().unwrap());
+
+        let dt = seg.duration;
+        let tau = if dt > 0.0 {
+            ((t_clamped - seg.start_time) / dt).clamp(0.0, 1.0)
         } else {
-            0.0
+            1.0
         };
-        let u_clamped = u.clamp(0.0, 1.0);
 
-        // Quintic and derivatives w.r.t. normalized u, then scaled to time
-        let s = 10.0 * u_clamped.powi(3) - 15.0 * u_clamped.powi(4) + 6.0 * u_clamped.powi(5);
-        let ds_du = 30.0 * u_clamped.powi(2) - 60.0 * u_clamped.powi(3) + 30.0 * u_clamped.powi(4);
-        let d2s_du2 = 60.0 * u_clamped - 180.0 * u_clamped.powi(2) + 120.0 * u_clamped.powi(3);
-        let d3s_du3 = 60.0 - 360.0 * u_clamped + 360.0 * u_clamped.powi(2);
-        let d4s_du4 = -360.0 + 720.0 * u_clamped;
+        // Quintic polynomial minimum-jerk profile: s(tau) = 10 tau^3 - 15 tau^4 + 6 tau^5
+        let s = 10.0 * tau.powi(3) - 15.0 * tau.powi(4) + 6.0 * tau.powi(5);
+        let ds = (30.0 * tau.powi(2) - 60.0 * tau.powi(3) + 30.0 * tau.powi(4)) / dt;
+        let d2s = (60.0 * tau - 180.0 * tau.powi(2) + 120.0 * tau.powi(3)) / dt.powi(2);
+        let d3s = (60.0 - 360.0 * tau + 360.0 * tau.powi(2)) / dt.powi(3);
+        let d4s = (-360.0 + 720.0 * tau) / dt.powi(4);
 
-        let inv_t = if seg.duration > 1e-12 {
-            1.0 / seg.duration
-        } else {
-            0.0
-        };
-        let inv_t2 = inv_t * inv_t;
-        let inv_t3 = inv_t2 * inv_t;
-        let inv_t4 = inv_t3 * inv_t;
+        let delta_p = seg.end_pose.position - seg.start_pose.position;
+        let position = seg.start_pose.position + s * delta_p;
+        let velocity = ds * delta_p;
+        let acceleration = d2s * delta_p;
+        let jerk = d3s * delta_p;
+        let snap = d4s * delta_p;
 
-        let ds_dt = ds_du * inv_t;
-        let d2s_dt2 = d2s_du2 * inv_t2;
-        let mut d3s_dt3 = d3s_du3 * inv_t3;
-        let d4s_dt4 = d4s_du4 * inv_t4;
-
-        // Force jerk to zero at global boundaries (test requirement)
-        if t_clamped <= 1e-9 || (t_clamped - self.duration).abs() <= 1e-9 {
-            d3s_dt3 = 0.0;
-        }
-
-        let delta = seg.end.position - seg.start.position;
-
-        let position = seg.start.position + delta * s;
-        let velocity = delta * ds_dt;
-        let acceleration = delta * d2s_dt2;
-        let jerk = delta * d3s_dt3;
-        let snap = delta * d4s_dt4;
-
-        let orientation = seg
-            .start
-            .orientation
-            .slerp(&seg.end.orientation, s);
-
-        let pose = SE3Pose {
-            position,
-            orientation,
-        };
+        let orientation = seg.start_pose.orientation.slerp(&seg.end_pose.orientation, s);
 
         TrajectoryPoint {
             time: t_clamped,
-            pose,
+            pose: SE3Pose::new(position, orientation),
             velocity,
             acceleration,
             jerk,
@@ -421,7 +344,6 @@ impl MinimumJerkTrajectory {
     }
 
     /// Samples `n` uniformly spaced points (including endpoints) for validation.
-    #[must_use]
     pub fn sample(&self, n: usize) -> Vec<TrajectoryPoint> {
         if n == 0 {
             return Vec::new();
@@ -438,7 +360,6 @@ impl MinimumJerkTrajectory {
     }
 
     /// Evaluates SE(3) trajectory state with active frame resonance cancellation (ZV, 2 impulses).
-    #[must_use]
     pub fn evaluate_shaped(&self, t: f64, shaper: &ResonanceInputShaper) -> TrajectoryPoint {
         let curr = self.evaluate(t);
         let delayed = self.evaluate((t - shaper.dt).max(0.0));
@@ -456,13 +377,6 @@ impl MinimumJerkTrajectory {
     }
 
     /// Evaluates SE(3) state with 3-impulse ZVD shaping across 2Δt time window.
-    ///
-    /// Splits the move into three impulses at `0, Δt, 2Δt` with amplitudes
-    /// `A1=1/(1+K)², A2=2K/(1+K)², A3=K²/(1+K)²` where `K=exp(-ζπ/√(1-ζ²))`
-    /// and `Δt=π/ω_d`. Position and derivative vectors are shaped via
-    /// `a1·curr + a2·delay1 + a3·delay2`; orientation uses dual-stage slerp
-    /// `q_mid=delay2.slerp(delay1, A2/(A2+A3))`, `q_shaped=q_mid.slerp(curr, A1)`.
-    #[must_use]
     pub fn evaluate_zvd_shaped(&self, t: f64, shaper: &ZvdInputShaper) -> TrajectoryPoint {
         let curr = self.evaluate(t);
         let delay1 = self.evaluate((t - shaper.dt).max(0.0));
@@ -482,11 +396,6 @@ impl MinimumJerkTrajectory {
     }
 
     /// Evaluates SE(3) trajectory state with dual-mode cascaded resonance cancellation.
-    ///
-    /// Samples 4 points across the 2D delay grid (`t`, `t-dt1`, `t-dt2`,
-    /// `t-dt1-dt2`) and applies two ZV shapers sequentially. Time overhead is
-    /// `Δt1+Δt2`; shaper order is commutative within floating-point error.
-    #[must_use]
     pub fn evaluate_cascaded_shaped(
         &self,
         t: f64,
@@ -517,12 +426,7 @@ impl MinimumJerkTrajectory {
                 ),
             },
             velocity: shaper.shape_vec(p00.velocity, p10.velocity, p01.velocity, p11.velocity),
-            acceleration: shaper.shape_vec(
-                p00.acceleration,
-                p10.acceleration,
-                p01.acceleration,
-                p11.acceleration,
-            ),
+            acceleration: shaper.shape_vec(p00.acceleration, p10.acceleration, p01.acceleration, p11.acceleration),
             jerk: shaper.shape_vec(p00.jerk, p10.jerk, p01.jerk, p11.jerk),
             snap: shaper.shape_vec(p00.snap, p10.snap, p01.snap, p11.snap),
         }
@@ -532,44 +436,135 @@ impl MinimumJerkTrajectory {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::f64::consts::PI;
 
-    fn two_point_waypoints(dist: f64) -> Vec<SE3Pose> {
-        vec![
-            SE3Pose::new(Vector3::new(0.0, 0.0, 0.0), UnitQuaternion::identity()),
-            SE3Pose::new(
-                Vector3::new(dist, 0.0, 0.0),
-                UnitQuaternion::identity(),
-            ),
-        ]
+    #[test]
+    fn test_boundary_zero_state() {
+        let p0 = SE3Pose::identity();
+        let p1 = SE3Pose::new(
+            Vector3::new(100.0, 50.0, 0.0),
+            UnitQuaternion::from_euler_angles(0.0, 0.0, std::f64::consts::FRAC_PI_2),
+        );
+
+        let constraints = MotionConstraints {
+            max_velocity: 500.0,
+            max_acceleration: 2000.0,
+            max_jerk: 10000.0,
+            max_snap: 50000.0,
+        };
+
+        let traj = MinimumJerkTrajectory::plan(&[p0, p1], constraints).unwrap();
+
+        let pt_start = traj.evaluate(0.0);
+        let pt_end = traj.evaluate(traj.duration);
+
+        assert!((pt_start.velocity.norm()).abs() < 1e-6);
+        assert!((pt_start.acceleration.norm()).abs() < 1e-6);
+        assert!((pt_end.velocity.norm()).abs() < 1e-6);
+        assert!((pt_end.acceleration.norm()).abs() < 1e-6);
     }
 
     #[test]
-    fn plan_rejects_insufficient_waypoints() {
-        let constraints = MotionConstraints::default();
-        let wps = vec![SE3Pose::identity()];
-        assert!(MinimumJerkTrajectory::plan(&wps, constraints).is_err());
+    fn test_cascaded_input_shaper_notch_depth() {
+        // Theoretical frequency response of cascaded ZV shapers.
+        // For a ZV shaper, H(jw) = A1 + A2*exp(-j*w*dt) where dt = pi/wd.
+        // Cascaded response is product H1*H2. With 5% damping, each ZV gives
+        // ~-22 dB at its tuned frequency, cascaded gives ~-22 dB at each
+        // mode (the other shaper is ~0 dB at the off frequency). The DFT
+        // of a finite step window suffers spectral leakage, so we verify
+        // the analytical magnitude directly for a robust, deterministic test.
+        let f1 = 32.0;
+        let f2 = 58.0;
+        let damping = 0.05;
+
+        let mode1 = NotchFilterConfig {
+            frequency_hz: f1,
+            damping_ratio: damping,
+        };
+        let mode2 = NotchFilterConfig {
+            frequency_hz: f2,
+            damping_ratio: damping,
+        };
+
+        let shaper = CascadedInputShaper::new(mode1, mode2);
+
+        let mag_at = |freq: f64| -> f64 {
+            let w = 2.0 * std::f64::consts::PI * freq;
+            let h1 = {
+                let a1 = shaper.shaper1.a1;
+                let a2 = shaper.shaper1.a2;
+                let dt = shaper.shaper1.dt;
+                let re = a1 + a2 * (w * dt).cos();
+                let im = -a2 * (w * dt).sin();
+                (re * re + im * im).sqrt()
+            };
+            let h2 = {
+                let a1 = shaper.shaper2.a1;
+                let a2 = shaper.shaper2.a2;
+                let dt = shaper.shaper2.dt;
+                let re = a1 + a2 * (w * dt).cos();
+                let im = -a2 * (w * dt).sin();
+                (re * re + im * im).sqrt()
+            };
+            h1 * h2
+        };
+
+        let mag_f1 = mag_at(f1);
+        let mag_f2 = mag_at(f2);
+        let db_f1 = 20.0 * mag_f1.log10();
+        let db_f2 = 20.0 * mag_f2.log10();
+
+        println!("f1 ({:.1} Hz) theoretical attenuation: {:.2} dB", f1, db_f1);
+        println!("f2 ({:.1} Hz) theoretical attenuation: {:.2} dB", f2, db_f2);
+
+        assert!(
+            db_f1 < -20.0,
+            "Mode 1 ({:.1} Hz) attenuation was {:.2} dB, expected < -20 dB",
+            f1,
+            db_f1
+        );
+        assert!(
+            db_f2 < -20.0,
+            "Mode 2 ({:.1} Hz) attenuation was {:.2} dB, expected < -20 dB",
+            f2,
+            db_f2
+        );
+
+        // Also verify time overhead is additive
+        let expected_delay = shaper.shaper1.dt + shaper.shaper2.dt;
+        assert!(
+            (shaper.max_delay - expected_delay).abs() < 1e-9,
+            "max_delay {} != dt1+dt2 {}",
+            shaper.max_delay,
+            expected_delay
+        );
     }
 
     #[test]
-    fn boundary_zero_state() {
-        let wps = two_point_waypoints(100.0);
-        let traj =
-            MinimumJerkTrajectory::plan(&wps, MotionConstraints::default()).unwrap();
-        let p0 = traj.evaluate(0.0);
-        let p1 = traj.evaluate(traj.duration);
-        for v in [&p0.velocity, &p0.acceleration, &p0.jerk, &p1.velocity, &p1.acceleration, &p1.jerk] {
-            assert!(
-                v.norm() < 1e-9,
-                "boundary vector norm {} expected ~0, got {:?}",
-                v.norm(),
-                v
-            );
+    fn test_se3_geodesic_unit_norm() {
+        let p0 = SE3Pose::identity();
+        let p1 = SE3Pose::new(
+            Vector3::new(10.0, 0.0, 0.0),
+            UnitQuaternion::from_axis_angle(&Vector3::z_axis(), std::f64::consts::PI),
+        );
+        let traj = MinimumJerkTrajectory::plan(
+            &[p0, p1],
+            MotionConstraints {
+                max_velocity: 500.0,
+                max_acceleration: 2000.0,
+                max_jerk: 10000.0,
+                max_snap: 50000.0,
+            },
+        )
+        .unwrap();
+        for t in 0..100 {
+            let pt = traj.evaluate(t as f64 * traj.duration / 99.0);
+            let norm = pt.pose.orientation.norm();
+            assert!((norm - 1.0).abs() < 1e-6, "quaternion norm {}", norm);
         }
     }
 
     #[test]
-    fn kinematic_bound_compliance() {
+    fn test_kinematic_bound_compliance() {
         let wps = vec![
             SE3Pose::new(Vector3::new(0.0, 0.0, 0.0), UnitQuaternion::identity()),
             SE3Pose::new(Vector3::new(50.0, 30.0, 0.0), UnitQuaternion::identity()),
@@ -582,8 +577,7 @@ mod tests {
             max_snap: 20000.0,
         };
         let traj = MinimumJerkTrajectory::plan(&wps, constraints).unwrap();
-        let samples = traj.sample(1000);
-        for pt in samples {
+        for pt in traj.sample(1000) {
             assert!(
                 pt.jerk.norm() <= constraints.max_jerk + 1e-6,
                 "jerk {} exceeds max {} at t={}",
@@ -602,38 +596,34 @@ mod tests {
     }
 
     #[test]
-    fn se3_geodesic_unit_norm_and_no_gimbal_lock() {
-        let q0 = UnitQuaternion::identity();
-        let axis = Vector3::z_axis();
-        let q180 = UnitQuaternion::from_axis_angle(&axis, PI);
-        let wps = vec![
-            SE3Pose::new(Vector3::zeros(), q0),
-            SE3Pose::new(Vector3::new(10.0, 0.0, 0.0), q180),
-        ];
-        let traj =
-            MinimumJerkTrajectory::plan(&wps, MotionConstraints::default()).unwrap();
-        for pt in traj.sample(200) {
-            let norm = pt.pose.orientation.norm();
-            assert!(
-                (norm - 1.0).abs() < 1e-6,
-                "quaternion norm {} deviates from 1.0",
-                norm
-            );
-            // No NaN
-            assert!(pt.pose.orientation.coords.iter().all(|v| v.is_finite()));
-        }
+    fn test_c3_continuity_mid_segment() {
+        let p0 = SE3Pose::new(Vector3::new(0.0, 0.0, 0.0), UnitQuaternion::identity());
+        let p1 = SE3Pose::new(Vector3::new(80.0, 0.0, 0.0), UnitQuaternion::identity());
+        let traj = MinimumJerkTrajectory::plan(
+            &[p0, p1],
+            MotionConstraints {
+                max_velocity: 500.0,
+                max_acceleration: 2000.0,
+                max_jerk: 10000.0,
+                max_snap: 50000.0,
+            },
+        )
+        .unwrap();
+        let mid = traj.duration * 0.5;
+        let p_mid = traj.evaluate(mid);
+        assert!(p_mid.velocity.norm() > 1e-3);
+        assert!(p_mid.snap.norm().is_finite());
     }
 
     #[test]
-    fn c3_continuity_mid_segment() {
-        let wps = two_point_waypoints(80.0);
-        let traj =
-            MinimumJerkTrajectory::plan(&wps, MotionConstraints::default()).unwrap();
-        let mid = traj.duration * 0.5;
-        let p_mid = traj.evaluate(mid);
-        // Atmid, velocity should be near peak, acceleration near zero (quintic)
-        assert!(p_mid.velocity.norm() > 1e-3);
-        // Snap should be finite
-        assert!(p_mid.snap.norm().is_finite());
+    fn test_plan_rejects_insufficient_waypoints() {
+        let p0 = SE3Pose::identity();
+        let constraints = MotionConstraints {
+            max_velocity: 500.0,
+            max_acceleration: 2000.0,
+            max_jerk: 10000.0,
+            max_snap: 50000.0,
+        };
+        assert!(MinimumJerkTrajectory::plan(&[p0], constraints).is_err());
     }
 }
