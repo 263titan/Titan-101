@@ -13,6 +13,9 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+// Zero-copy mmap ring-buffer IPC primitives (RFC: docs/architecture/zero-copy-ipc.md).
+pub mod ipc;
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // Common types
 // ═══════════════════════════════════════════════════════════════════════════════

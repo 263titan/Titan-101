@@ -59,6 +59,20 @@ The C++ screening suite (`tests/test_screening.cpp`, 16 cases) is wired into the
 
 Drop volumes were reconciled to the approved Hoson/Epson XP600 VSDT profile (`0 / 4.5 / 9 / 20 pL`) in `screening.rs` `DropSpec::default()`, `screening.hpp` `DropSpec`, and the bridge `drop_spec_from_js` fallback — matching `media_profile.rs` `default_for_head("Epson_XP600")` and the motion-HAL `printer-profiles.ts`. All 122 `titan-rip` tests and the 16 C++ screening tests still pass (assertions are structural, not pL-specific).
 
+## Zero-copy mmap ring-buffer IPC (Phase 0)
+
+The RFC is persisted at `docs/architecture/zero-copy-ipc.md`. It targets the highest-overhead path in the AUTO raster flow — the base64 encode/decode cycle (`pipeline.ts:152-153,307,463`) plus `buildFrame` repack (`renderPipeline.ts:730-758`) — with a lockless, BYHX-frame-aligned, memory-mapped ring.
+
+Phase 0 (primitive + N-API external view) is implemented in `engines/titan-engine-bridge/src/ipc/`:
+
+- `osmmap.rs` — `OsMmapHandle`, a **dependency-free** cross-platform mapping wrapper (raw extern FFI only, since the registry is network-gated and `Cargo.lock` has no `windows-sys`/`libc`/`memmap2`): `CreateFileMappingW` + `MapViewOfFile` on Windows; `shm_open` + `mmap` (and `MAP_ANONYMOUS` for the in-process case) on POSIX.
+- `ringbuf.rs` — `RingBufferMmap`, a lockless single-producer/single-consumer ring with a 128-byte header whose `seq`/`wp`/`rp` cursors each sit on their own cache line (offsets 32/64/96) to avoid false sharing, plus BYHX frame writers and checksum validation matching `buildFrame` **offset-for-offset**.
+- `ring_napi.rs` — N-API exports: `ring_create`, `ring_destroy`, `ring_write`, `ring_write_blocking`, `ring_peek`, `ring_read`, `ring_commit`, `ring_stats`, `ring_view` (zero-copy external `Buffer` over the mmap region via `BufferSlice::from_external`, whose finalize token holds an `Arc` so the mapping outlives every JS view), `ring_exists`.
+
+Validation: `cargo check -p titan-engine-bridge` clean, `cargo clippy -p titan-engine-bridge --all-targets -- -D warnings` clean, and 8 unit tests pass (single-slot round-trip, wrap-around, ring-full, invalid-capacity rejection, header alignment, cross-thread SPSC 20k-frame round-trip with checksum verification, raw write, checksum semantics).
+
+Phase 1 (wiring the AUTO path + spooler onto the ring, moving the XOR checksum to the producer thread, telemetry) is the next step; Phase 2 (multi-process daemon isolation) is deferred.
+
 ## Nx compatibility
 
 The repository still contains Nx project metadata, but current Nx graph processing calls a TypeScript compiler API that changed in TypeScript 7. Root build, test, lint, and typecheck commands therefore use direct package tools rather than relying on Nx task graph execution. `pnpm run graph` is not a supported validation path until Nx publishes TypeScript 7-compatible graph support.
