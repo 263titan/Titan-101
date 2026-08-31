@@ -346,6 +346,117 @@ impl SpectralProfile {
     }
 }
 
+// ── Bispectral Donaldson Matrix (36×36, 380–730 nm) ────────────────────────
+
+/// 36×36 Bispectral Excitation-Emission Matrix (Donaldson Matrix).
+///
+/// Row = excitation band (380–730 nm), Col = emission band (380–730 nm).
+/// `eem[ex][em]` is the probability that a photon absorbed at `ex` is
+/// re-emitted at `em`. Diagonal entries represent passive reflectance;
+/// off-diagonal entries represent fluorescence/photoluminescence.
+/// Units are radiance factor per nm (dimensionless, 0.0–1.0 for passive,
+/// >1.0 possible for fluorescent emission when integrated over excitation).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BispectralMatrix {
+    /// Row = excitation band (380–730 nm), Col = emission band (380–730 nm).
+    pub eem: [[f32; SPECTRAL_BANDS]; SPECTRAL_BANDS],
+}
+
+impl BispectralMatrix {
+    /// Zero matrix (no reflectance, no fluorescence).
+    #[must_use]
+    pub fn zero() -> Self {
+        Self {
+            eem: [[0.0; SPECTRAL_BANDS]; SPECTRAL_BANDS],
+        }
+    }
+
+    /// Diagonal matrix from a 36-band reflectance spectrum.
+    ///
+    /// `reflectance[i]` is placed at `eem[i][i]`; off-diagonals are zero.
+    /// This represents a perfectly passive (non-fluorescent) material.
+    #[must_use]
+    pub fn from_diagonal(reflectance: &[f32; SPECTRAL_BANDS]) -> Self {
+        let mut eem = [[0.0; SPECTRAL_BANDS]; SPECTRAL_BANDS];
+        for i in 0..SPECTRAL_BANDS {
+            eem[i][i] = reflectance[i];
+        }
+        Self { eem }
+    }
+
+    /// Computes total spectral radiance factor under a specified illuminant SPD.
+    ///
+    /// `radiance[em] = Σ_ex E[ex][em] * S_illum[ex]`
+    /// where `S_illum` is the illuminant spectral power distribution sampled
+    /// at 36 bands (380–730 nm). For a passive diagonal matrix, this reduces to
+    /// `reflectance[em] * illuminant[em]`.
+    ///
+    /// # Panics
+    /// Never.
+    #[must_use]
+    pub fn compute_radiance(&self, illuminant_spd: &[f32; SPECTRAL_BANDS]) -> [f32; SPECTRAL_BANDS] {
+        let mut radiance = [0.0f32; SPECTRAL_BANDS];
+        for em in 0..SPECTRAL_BANDS {
+            let mut sum = 0.0f32;
+            for ex in 0..SPECTRAL_BANDS {
+                sum += self.eem[ex][em] * illuminant_spd[ex];
+            }
+            radiance[em] = sum;
+        }
+        radiance
+    }
+
+    /// Convert radiance to CIE XYZ via the 1931 2° observer.
+    ///
+    /// `radiance` is the output of `compute_radiance` (already illuminant-weighted).
+    /// Normalization uses the illuminant's `y_sum` so a perfect white diagonal
+    /// yields the illuminant's white point.
+    #[must_use]
+    pub fn radiance_to_xyz(&self, radiance: &[f32; SPECTRAL_BANDS], illuminant_spd: &[f32; SPECTRAL_BANDS]) -> [f32; 3] {
+        let mut x = 0.0f32;
+        let mut y = 0.0f32;
+        let mut z = 0.0f32;
+        let mut y_sum = 0.0f32;
+        for i in 0..SPECTRAL_BANDS {
+            x += radiance[i] * OBSERVER_X[i];
+            y += radiance[i] * OBSERVER_Y[i];
+            z += radiance[i] * OBSERVER_Z[i];
+            y_sum += illuminant_spd[i] * OBSERVER_Y[i];
+        }
+        if y_sum == 0.0 {
+            return [0.0, 0.0, 0.0];
+        }
+        [x / y_sum, y / y_sum, z / y_sum]
+    }
+
+    /// Convenience: matrix → radiance → Lab (D50-adapted via `SpectralProfile` path).
+    #[must_use]
+    pub fn to_lab(&self, illuminant_spd: &[f32; SPECTRAL_BANDS]) -> LabColor {
+        let radiance = self.compute_radiance(illuminant_spd);
+        let xyz = self.radiance_to_xyz(&radiance, illuminant_spd);
+        // Reuse SpectralProfile's Bradford adaptation via a temporary profile
+        // that holds XYZ normalized to the illuminant white. Instead of
+        // duplicating Bradford, we convert XYZ→Lab directly via LabColor::from_xyz
+        // after adapting with the same logic as SpectralProfile::to_lab.
+        // For the prototype we do a direct D50 white-point adaptation here:
+        let mut wn = [0.0f32; 3];
+        let mut wn_k = 0.0f32;
+        for i in 0..SPECTRAL_BANDS {
+            wn[0] += illuminant_spd[i] * OBSERVER_X[i];
+            wn[1] += illuminant_spd[i] * OBSERVER_Y[i];
+            wn[2] += illuminant_spd[i] * OBSERVER_Z[i];
+            wn_k += illuminant_spd[i] * OBSERVER_Y[i];
+        }
+        if wn_k == 0.0 {
+            return LabColor::new(0.0, 0.0, 0.0);
+        }
+        let src_w = [wn[0] / wn_k, 1.0, wn[2] / wn_k];
+        const D50_W: [f32; 3] = [0.9642, 1.0000, 0.8251];
+        let adapted = SpectralProfile::bradford_adapt(xyz, src_w, D50_W);
+        LabColor::from_xyz(adapted)
+    }
+}
+
 // ── LabColor (stack-allocated f32) ─────────────────────────────────────────
 
 /// CIE L\*a\*b\* color stored as f32 for cache-friendly spectral math.
@@ -771,5 +882,88 @@ mod tests {
         let zero_ill = [0.0f32; SPECTRAL_BANDS];
         let xyz = spectrum.to_xyz(&zero_ill);
         assert_eq!(xyz, [0.0, 0.0, 0.0]);
+    }
+
+    // ── Bispectral Donaldson Matrix (prototype) ──────────────────────────────
+
+    fn passive_diagonal_matrix(reflectance: f32) -> BispectralMatrix {
+        let mut eem = [[0.0; SPECTRAL_BANDS]; SPECTRAL_BANDS];
+        for i in 0..SPECTRAL_BANDS {
+            eem[i][i] = reflectance;
+        }
+        BispectralMatrix { eem }
+    }
+
+    fn oba_substrate_matrix() -> BispectralMatrix {
+        let mut eem = [[0.0; SPECTRAL_BANDS]; SPECTRAL_BANDS];
+        for i in 0..SPECTRAL_BANDS {
+            eem[i][i] = 0.92;
+        }
+        // OBA: UV 380–410 nm (bands 0–3) excites blue 430–470 nm (bands 5–9)
+        // Quantum yield 0.6 distributed over 5 emission bands
+        for ex in 0..=3 {
+            for em in 5..=9 {
+                eem[ex][em] += 0.6 * 0.2;
+            }
+        }
+        BispectralMatrix { eem }
+    }
+
+    fn neon_magenta_matrix() -> BispectralMatrix {
+        let mut eem = [[0.0; SPECTRAL_BANDS]; SPECTRAL_BANDS];
+        for i in 0..SPECTRAL_BANDS {
+            eem[i][i] = 0.3;
+        }
+        // Fluorescence: green 450–520 nm (bands 7–14) -> red 590–640 nm (bands 21–26)
+        for ex in 7..=14 {
+            for em in 21..=26 {
+                eem[ex][em] += 0.8 * 0.15;
+            }
+        }
+        BispectralMatrix { eem }
+    }
+
+    #[test]
+    fn bispectral_identity_pass_through() {
+        let reflectance = [0.6f32; SPECTRAL_BANDS];
+        let matrix = BispectralMatrix::from_diagonal(&reflectance);
+        let profile = SpectralProfile { bands: reflectance };
+        let lab_direct = profile.to_lab(&ILLUMINANT_D65);
+        let lab_bispec = matrix.to_lab(&ILLUMINANT_D65);
+        let de = lab_direct.delta_e_2000(&lab_bispec);
+        assert!(
+            de < 0.0001,
+            "DE2000={de}, expected <0.0001 for passive diagonal identity"
+        );
+    }
+
+    #[test]
+    fn bispectral_oba_uv_differentiation() {
+        let oba = oba_substrate_matrix();
+        let lab_d65 = oba.to_lab(&ILLUMINANT_D65);
+        let mut illuminant_no_uv = ILLUMINANT_D65;
+        illuminant_no_uv[0] = 0.0;
+        illuminant_no_uv[1] = 0.0;
+        let lab_no_uv = oba.to_lab(&illuminant_no_uv);
+        assert!(
+            lab_d65.b < lab_no_uv.b,
+            "OBA D65 b*={} should be < no-UV b*={}",
+            lab_d65.b,
+            lab_no_uv.b
+        );
+    }
+
+    #[test]
+    fn bispectral_neon_radiance_peak() {
+        let neon = neon_magenta_matrix();
+        let radiance = neon.compute_radiance(&ILLUMINANT_D65);
+        // 620 nm is band 24 (380 + 24*10)
+        let peak_band = 24;
+        let raw_peak = radiance[peak_band];
+        let apparent_reflectance = raw_peak / ILLUMINANT_D65[peak_band];
+        assert!(
+            apparent_reflectance > 1.05,
+            "Neon apparent reflectance at 620nm={apparent_reflectance} (raw {raw_peak}), expected >1.05"
+        );
     }
 }

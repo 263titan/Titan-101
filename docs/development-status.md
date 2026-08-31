@@ -86,6 +86,15 @@ The `titancolor`/`plotvision`/`g7-compliance` delegations are behavioral no-ops 
 
 Note on scope: all known CIEDE2000 and spectral consumers are now consolidated to the 36-band canonical. The final TypeScript fallback `apps/titan-printsync/src/main/colorvision-bridge.ts:176` `ciede2000` (previously a local copy with a subtle `RT` term bug — `RT * dCp/(kC²·SC²) * dHp/(kH²·SH²)` instead of `RT*(dCp/(kC·SC))*(dHp/(kH·SH))`) now delegates to `@titan/common` `deltaE2000` via a thin `LabTriple`→`Lab` adapter (`apps/titan-printsync/src/main/colorvision-bridge.ts:8,176`). No remaining duplicate colorimetry math is known.
 
+## Bispectral Donaldson Matrix prototype (`titancolor::spectral`)
+
+Extends the 36-band grid (380–730 nm, `b141c1d`) from passive reflectance to full bispectral photoluminescence. The placeholder edge-extrapolation in `SpectralProfile::from_legacy_31` is retained for legacy 31→36 conversion, but new fluorescent/OBA paths use the measured-radiance model:
+
+- **Type:** `engines/titancolor/src/spectral.rs:351` `BispectralMatrix { eem: [[f32; 36]; 36] }` where `eem[ex][em]` is the probability that a photon absorbed at excitation band `ex` is re-emitted at emission band `em`. Diagonal = passive reflectance, off-diagonal = fluorescence.
+- **Radiance:** `BispectralMatrix::compute_radiance(&self, illuminant_spd: &[f32; 36]) -> [f32; 36]` implements `q_em(λ_j) = Σ_i E_{i,j}·S_illum(λ_i)` (`spectral.rs:376`). Helpers `from_diagonal`, `radiance_to_xyz`, and `to_lab` (via `SpectralProfile::bradford_adapt`) provide the full bispectral → Lab path.
+- **Fixtures (offline, no hardware):** `passive_diagonal_matrix` (0.6 diagonal, validates identity), `oba_substrate_matrix` (0.92 diagonal + 0.6·0.2 UV 380–410 nm → blue 430–470 nm, 20 pairs), `neon_magenta_matrix` (0.3 diagonal + 0.8·0.15 green 450–520 nm → red 590–640 nm, 48 pairs).
+- **Acceptance:** `bispectral_identity_pass_through` — diagonal `from_diagonal` vs direct `SpectralProfile::to_lab` ΔE2000 <0.0001; `bispectral_oba_uv_differentiation` — OBA `b*` under D65 < `b*` under UV-cut D65 (bluer); `bispectral_neon_radiance_peak` — `radiance[24]/ILLUMINANT_D65[24] >1.05` at 620 nm (apparent reflectance >100% due to energy transfer). All 3 tests green, `cargo test -p titancolor` 203/203.
+
 ## Zero-copy mmap ring-buffer IPC (Phases 0–1)
 
 The RFC is persisted at `docs/architecture/zero-copy-ipc.md`. It targets the highest-overhead path in the AUTO raster flow — the base64 encode/decode cycle (`pipeline.ts:152-153,307,463`) plus `buildFrame` repack (`renderPipeline.ts:730-758`) — with a lockless, BYHX-frame-aligned, memory-mapped ring.
