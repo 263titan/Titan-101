@@ -300,6 +300,46 @@ static void test_spot_mask_spot_fill() {
     std::cout << "PASS: test_spot_mask_spot_fill\n";
 }
 
+static void test_spot_mask_choke_erodes_ink_boundary() {
+    // 10x10 canvas with a padded zero-density margin and a centered 7x7
+    // artwork block (ink only within x,y in [2,8]). The overprint choke must
+    // morphologically erode at the artwork ink boundary (radius 1 => surviving
+    // [3,7]x[3,7]) and must NOT erode from the outer canvas border or the
+    // empty padding margins.
+    ScreenCtx ctx{10, 10, 6, 3}; // CMYK + White(4) + Varnish(5)
+    std::vector<uint8_t> src(10 * 10 * 6, 0);
+    for (int y = 2; y <= 8; y++)
+        for (int x = 2; x <= 8; x++) {
+            size_t off = (y * 10 + x) * 6;
+            src[off] = 200; // C ink
+        }
+    std::vector<uint8_t> dst(src.size(), 0);
+    ScreeningEngine::generateSpotMask(src.data(), src.size(), dst.data(), dst.size(),
+                                      ctx, 4, 1, 32, 1);
+
+    auto at = [&](int x, int y) -> uint8_t { return dst[(y * 10 + x) * 6 + 4]; };
+
+    // The artwork boundary is choked off (2 px of margin means the old
+    // canvas-offset erosion would have left these on; ink-edge erosion turns
+    // them off).
+    assert(at(2, 4) == 0); // left  edge
+    assert(at(8, 4) == 0); // right edge
+    assert(at(4, 2) == 0); // top   edge
+    assert(at(4, 8) == 0); // bottom edge
+    // Interior of the artwork block survives the choke.
+    assert(at(3, 3) == 255);
+    assert(at(4, 4) == 255);
+    assert(at(7, 7) == 255);
+    assert(at(7, 6) == 255);
+    assert(at(6, 3) == 255);
+    // Empty padding/margin regions stay untouched (still 0).
+    assert(at(0, 4) == 0);
+    assert(at(4, 0) == 0);
+    assert(at(9, 9) == 0);
+    assert(at(1, 1) == 0);
+    std::cout << "PASS: test_spot_mask_choke_erodes_ink_boundary\n";
+}
+
 static void test_spot_layout_validation() {
     ScreenCtx ctx{4, 4, 6, 3};
     assert(ScreeningEngine::validateSpotLayout(ctx, 4));  // valid (W)
@@ -326,7 +366,8 @@ int main() {
     test_linearization_lut8();
     test_spot_mask_underprint();
     test_spot_mask_spot_fill();
+    test_spot_mask_choke_erodes_ink_boundary();
     test_spot_layout_validation();
-    std::cout << "=== All 17 screening tests passed ===\n";
+    std::cout << "=== All 18 screening tests passed ===\n";
     return 0;
 }

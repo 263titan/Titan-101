@@ -520,13 +520,16 @@ void ScreeningEngine::generateSpotMask(
 
     // Underprint flood / overprint choke are driven by the presence of any
     // chromatic (%) ink above threshold; spot-fill uses an existing spot value.
+    // The boolean print mask is computed against the true artwork raster. For
+    // the overprint choke (mode 1) we then morphologically erode that mask at
+    // the ink-density boundary rather than at the padded canvas outer edge.
+    std::vector<uint8_t> ink(numPixels, 0);
     for (size_t p = 0; p < numPixels; p++) {
         const size_t off = p * ctx.channels;
 
-        uint8_t spot = 0;
         if (mode == 2) {
             // Spot-fill: take the source spot channel value directly.
-            spot = src[off + spotChannelIdx];
+            ink[p] = src[off + spotChannelIdx] >= toneThreshold ? 255 : 0;
         } else {
             // Flood / choke: coverage where primary channels carry ink.
             bool hasInk = false;
@@ -534,23 +537,45 @@ void ScreeningEngine::generateSpotMask(
                 if (c == spotChannelIdx) continue;
                 if (src[off + c] >= toneThreshold) { hasInk = true; break; }
             }
-            spot = hasInk ? 255 : 0;
+            ink[p] = hasInk ? 255 : 0;
         }
+    }
 
-        if (spot > 0 && marginPx > 0 && (mode == 1)) {
-            // Overprint choke: shrink the spot by the margin toward the
-            // interior by forcing the mask off within marginPx of an edge.
-            const uint32_t x = static_cast<uint32_t>(p % ctx.width);
-            const uint32_t y = static_cast<uint32_t>(p / ctx.width);
-            if (x < static_cast<uint32_t>(marginPx) ||
-                x + static_cast<uint32_t>(marginPx) >= ctx.width ||
-                y < static_cast<uint32_t>(marginPx) ||
-                y + static_cast<uint32_t>(marginPx) >= ctx.height) {
-                spot = 0;
+    std::vector<uint8_t> choked = ink;
+    if (mode == 1 && marginPx > 0) {
+        // Morphological erosion (box min-filter) using a kernel of radius
+        // marginPx centered on each inked pixel. A pixel survives only if its
+        // whole radius-marginPx neighbourhood is also ink, so the choke pulls
+        // back from the artwork ink-density boundary (including any interior
+        // holes), never from unused canvas padding.
+        const int r = marginPx;
+        for (uint32_t y = 0; y < ctx.height; y++) {
+            for (uint32_t x = 0; x < ctx.width; x++) {
+                const size_t p = static_cast<size_t>(y) * ctx.width + x;
+                if (!ink[p]) { choked[p] = 0; continue; }
+                bool allInk = true;
+                for (int dy = -r; dy <= r && allInk; dy++) {
+                    for (int dx = -r; dx <= r; dx++) {
+                        const int ny = static_cast<int>(y) + dy;
+                        const int nx = static_cast<int>(x) + dx;
+                        if (ny < 0 || ny >= static_cast<int>(ctx.height) ||
+                            nx < 0 || nx >= static_cast<int>(ctx.width)) {
+                            allInk = false;
+                            break;
+                        }
+                        if (!ink[static_cast<size_t>(ny) * ctx.width + nx]) {
+                            allInk = false;
+                            break;
+                        }
+                    }
+                }
+                choked[p] = allInk ? 255 : 0;
             }
         }
+    }
 
-        dst[off + spotChannelIdx] = spot;
+    for (size_t p = 0; p < numPixels; p++) {
+        dst[p * ctx.channels + spotChannelIdx] = choked[p];
     }
 }
 
