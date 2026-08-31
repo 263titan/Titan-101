@@ -1,6 +1,18 @@
 import * as grpc from '@grpc/grpc-js';
 import http from 'http';
-import { createLogger, SERVICE_PORTS, G7_DELTA_E_PASS_THRESHOLD, getHealthCheckPort, deltaE2000 as computeDeltaE2000 } from '@titan/common';
+import {
+  createLogger,
+  SERVICE_PORTS,
+  G7_DELTA_E_PASS_THRESHOLD,
+  getHealthCheckPort,
+  deltaE2000 as computeDeltaE2000,
+  SPECTRAL_BANDS,
+  OBSERVER_X_36,
+  OBSERVER_Y_36,
+  OBSERVER_Z_36,
+  ILLUMINANT_D50_36,
+  ILLUMINANT_D65_36,
+} from '@titan/common';
 import { colorvision as cv } from '@titan/networking';
 
 const log = createLogger('colorvision');
@@ -515,12 +527,12 @@ async function main(): Promise<void> {
           const fz = f(xyz[2]! / 0.8251);
           const lab = { L: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
 
-          // Reconstruct 31-channel spectral reflectance via iterative inversion
-          const SPECTRAL_CHANNELS = 31;
-          const OBSERVER_X = [0.0143, 0.0233, 0.0435, 0.0776, 0.1344, 0.2148, 0.3282, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320, 0.0170, 0.0082, 0.0041, 0.0021, 0.0010, 0.0005, 0.0003];
-          const OBSERVER_Y = [0.0004, 0.0012, 0.0040, 0.0116, 0.0230, 0.0380, 0.0600, 0.0910, 0.1390, 0.2080, 0.3230, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320, 0.0170, 0.0082, 0.0041];
-          const OBSERVER_Z = [0.0679, 0.1102, 0.2074, 0.3713, 0.6456, 1.0390, 1.3856, 1.6229, 1.7471, 1.7826, 1.7721, 1.7441, 1.6692, 1.5281, 1.2876, 1.0419, 0.8130, 0.6162, 0.4652, 0.3533, 0.2720, 0.2123, 0.1582, 0.1117, 0.0782, 0.0573, 0.0422, 0.0298, 0.0203, 0.0134, 0.0087];
-          const ILLUMINANT = illuminant === 'D50' ? [0.8530, 0.8780, 0.9040, 0.9240, 0.9420, 0.9590, 0.9740, 0.9850, 0.9930, 0.9990, 1.0030, 1.0060, 1.0070, 1.0080, 1.0070, 1.0060, 1.0040, 1.0010, 0.9980, 0.9940, 0.9890, 0.9840, 0.9780, 0.9710, 0.9640, 0.9550, 0.9460, 0.9360, 0.9250, 0.9140, 0.9020] : [0.8275, 0.8712, 0.9149, 0.9250, 0.9340, 0.9710, 1.0040, 1.0140, 1.0070, 0.9970, 0.9920, 0.9850, 0.9780, 0.9720, 0.9680, 0.9640, 0.9610, 0.9570, 0.9490, 0.9420, 0.9350, 0.9280, 0.9190, 0.9070, 0.8960, 0.8950, 0.8930, 0.8940, 0.8960, 0.8970, 0.8990];
+          // Reconstruct 36-channel spectral reflectance via iterative inversion (380–730 nm)
+          const SPECTRAL_CHANNELS = SPECTRAL_BANDS;
+          const OBSERVER_X = OBSERVER_X_36;
+          const OBSERVER_Y = OBSERVER_Y_36;
+          const OBSERVER_Z = OBSERVER_Z_36;
+          const ILLUMINANT = illuminant === 'D50' ? ILLUMINANT_D50_36 : ILLUMINANT_D65_36;
 
           // Initial spectral guess
           const spectral: number[] = [];
@@ -548,14 +560,14 @@ async function main(): Promise<void> {
           }
 
           // Compute metamerism (deltaE between D50 and D65)
-          const toLab = (spec: number[], ill: number[]) => {
+          const toLab = (spec: readonly number[], ill: readonly number[]) => {
             let x = 0, y = 0, z = 0, ys = 0;
             for (let i = 0; i < SPECTRAL_CHANNELS; i++) { x += spec[i]! * ill[i]! * OBSERVER_X[i]!; y += spec[i]! * ill[i]! * OBSERVER_Y[i]!; z += spec[i]! * ill[i]! * OBSERVER_Z[i]!; ys += ill[i]! * OBSERVER_Y[i]!; }
             if (ys > 1e-10) { x /= ys; y /= ys; z /= ys; }
             const fx2 = f(x / 0.9642), fy2 = f(y), fz2 = f(z / 0.8251);
             return { L: 116 * fy2 - 16, a: 500 * (fx2 - fy2), b: 200 * (fy2 - fz2) };
           };
-          const labD50 = toLab(spectral, [0.8530, 0.8780, 0.9040, 0.9240, 0.9420, 0.9590, 0.9740, 0.9850, 0.9930, 0.9990, 1.0030, 1.0060, 1.0070, 1.0080, 1.0070, 1.0060, 1.0040, 1.0010, 0.9980, 0.9940, 0.9890, 0.9840, 0.9780, 0.9710, 0.9640, 0.9550, 0.9460, 0.9360, 0.9250, 0.9140, 0.9020]);
+          const labD50 = toLab(spectral, ILLUMINANT_D50_36);
           const labD65 = toLab(spectral, ILLUMINANT);
           const metamerism = Math.sqrt((labD50.L - labD65.L) ** 2 + (labD50.a - labD65.a) ** 2 + (labD50.b - labD65.b) ** 2);
 

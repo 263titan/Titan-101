@@ -1,6 +1,6 @@
 //! `ai_spectro` — Physics-Informed Neural Network spectral inference engine.
 //!
-//! Reconstructs 31-channel spectral reflectance (400–700nm) from standard
+//! Reconstructs 36-channel spectral reflectance (380–730nm) from standard
 //! RGB camera data using multi-flux light transport physics. Eliminates
 //! metamerism errors by operating in the spectral domain rather than
 //! perceptual color space.
@@ -8,7 +8,7 @@
 //! Architecture:
 //! 1. RGB pixel data → linear RGB via inverse sRGB gamma
 //! 2. Linear RGB → intermediate XYZ via standard observer
-//! 3. XYZ → 31-channel spectral reconstruction via physics-informed inversion
+//! 3. XYZ → 36-channel spectral reconstruction via physics-informed inversion
 //! 4. Spectral data → ΔE prediction + G7 compliance check
 //!
 //! The physics model accounts for:
@@ -19,12 +19,12 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Number of spectral bands in the reconstructed output (400nm–700nm at 10nm steps).
-pub const SPECTRAL_CHANNELS: usize = 31;
+/// Number of spectral bands in the reconstructed output (380nm–730nm at 10nm steps).
+pub const SPECTRAL_CHANNELS: usize = 36;
 
 /// Wavelength range in nanometers.
-pub const WAVELENGTH_MIN: f64 = 400.0;
-pub const WAVELENGTH_MAX: f64 = 700.0;
+pub const WAVELENGTH_MIN: f64 = 380.0;
+pub const WAVELENGTH_MAX: f64 = 730.0;
 
 /// Step size between spectral bands (nm).
 pub const WAVELENGTH_STEP: f64 = 10.0;
@@ -36,7 +36,7 @@ pub struct SpectralInferenceResult {
     pub delta_e_predicted: f64,
     /// Whether the result passes G7 compliance (ΔE < 1.0)
     pub is_g7_compliant: bool,
-    /// 31-channel spectral reflectance curve (400–700nm)
+    /// 36-channel spectral reflectance curve (380–730nm)
     pub spectral_reflectance: Vec<f64>,
     /// Reconstructed CIE L*a*b* from the spectral data
     pub reconstructed_lab: Lab,
@@ -61,7 +61,7 @@ pub use crate::types::Lab;
 pub struct InkAbsorptionProfile {
     /// Channel identifier ("c", "m", "y", "k")
     pub channel: char,
-    /// Absorption coefficient at each spectral band (31 values)
+    /// Absorption coefficient at each spectral band (36 values, 380–730 nm)
     pub absorption: Vec<f64>,
     /// Peak absorption wavelength (nm)
     pub peak_wavelength: f64,
@@ -85,37 +85,40 @@ pub struct SubstrateProperties {
 }
 
 /// CIE 1931 2° standard observer color matching functions (sampled at 10nm).
-/// 31 wavelengths from 400nm to 700nm.
+/// 36 wavelengths from 380nm to 730nm. Source: `crate::spectral` canonical.
 const STANDARD_OBSERVER_X: [f64; SPECTRAL_CHANNELS] = [
-    0.0143, 0.0233, 0.0435, 0.0776, 0.1344, 0.2148, 0.3282, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950,
-    0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320,
-    0.0170, 0.0082, 0.0041, 0.0021, 0.0010, 0.0005, 0.0003,
+    0.0014, 0.0042, 0.0143, 0.0435, 0.1344, 0.2839, 0.3483, 0.3362, 0.2908, 0.1954, 0.0956,
+    0.0320, 0.0049, 0.0093, 0.0633, 0.1655, 0.2904, 0.4334, 0.5945, 0.7621, 0.9163, 1.0263,
+    1.0622, 1.0026, 0.8544, 0.6424, 0.4479, 0.2835, 0.1649, 0.0874, 0.0468, 0.0227, 0.0114,
+    0.0058, 0.0029, 0.0014,
 ];
 
 const STANDARD_OBSERVER_Y: [f64; SPECTRAL_CHANNELS] = [
-    0.0004, 0.0012, 0.0040, 0.0116, 0.0230, 0.0380, 0.0600, 0.0910, 0.1390, 0.2080, 0.3230, 0.5030,
-    0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570, 0.6310, 0.5030, 0.3810, 0.2650,
-    0.1750, 0.1070, 0.0610, 0.0320, 0.0170, 0.0082, 0.0041,
+    0.0000, 0.0001, 0.0004, 0.0012, 0.0040, 0.0116, 0.0230, 0.0380, 0.0600, 0.0910, 0.1390,
+    0.2080, 0.3230, 0.5030, 0.7100, 0.8620, 0.9540, 0.9950, 0.9950, 0.9520, 0.8700, 0.7570,
+    0.6310, 0.5030, 0.3810, 0.2650, 0.1750, 0.1070, 0.0610, 0.0320, 0.0170, 0.0082, 0.0041,
+    0.0021, 0.0010, 0.0005,
 ];
 
 const STANDARD_OBSERVER_Z: [f64; SPECTRAL_CHANNELS] = [
-    0.0679, 0.1102, 0.2074, 0.3713, 0.6456, 1.0390, 1.3856, 1.6229, 1.7471, 1.7826, 1.7721, 1.7441,
-    1.6692, 1.5281, 1.2876, 1.0419, 0.8130, 0.6162, 0.4652, 0.3533, 0.2720, 0.2123, 0.1582, 0.1117,
-    0.0782, 0.0573, 0.0422, 0.0298, 0.0203, 0.0134, 0.0087,
+    0.0065, 0.0201, 0.0679, 0.2074, 0.6456, 1.3856, 1.7471, 1.7721, 1.6692, 1.2876, 0.8130,
+    0.4652, 0.2720, 0.1582, 0.0782, 0.0422, 0.0203, 0.0087, 0.0039, 0.0013, 0.0004, 0.0001,
+    0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000,
+    0.0000, 0.0000, 0.0000,
 ];
 
-/// D65 illuminant spectral power distribution (sampled at 10nm).
+/// D65 illuminant spectral power distribution (380–730 nm, 36). Source: `crate::spectral` canonical.
 const D65_ILLUMINANT: [f64; SPECTRAL_CHANNELS] = [
-    0.8275, 0.8712, 0.9149, 0.9250, 0.9340, 0.9710, 1.0040, 1.0140, 1.0070, 0.9970, 0.9920, 0.9850,
-    0.9780, 0.9720, 0.9680, 0.9640, 0.9610, 0.9570, 0.9490, 0.9420, 0.9350, 0.9280, 0.9190, 0.9070,
-    0.8960, 0.8950, 0.8930, 0.8940, 0.8960, 0.8970, 0.8990,
+    49.98, 54.65, 82.75, 91.49, 93.43, 86.68, 104.86, 117.01, 117.81, 114.86, 115.92, 108.81,
+    109.35, 107.80, 104.79, 107.69, 104.41, 104.05, 100.00, 96.33, 95.79, 88.69, 90.01, 89.60,
+    87.70, 83.29, 83.70, 80.03, 80.21, 82.28, 78.28, 69.72, 71.61, 74.35, 61.60, 69.89,
 ];
 
-/// D50 illuminant spectral power distribution (for G7 compliance).
+/// D50 illuminant spectral power distribution (380–730 nm, 36) for G7 compliance. Source: `crate::spectral` canonical.
 const D50_ILLUMINANT: [f64; SPECTRAL_CHANNELS] = [
-    0.8530, 0.8780, 0.9040, 0.9240, 0.9420, 0.9590, 0.9740, 0.9850, 0.9930, 0.9990, 1.0030, 1.0060,
-    1.0070, 1.0080, 1.0070, 1.0060, 1.0040, 1.0010, 0.9980, 0.9940, 0.9890, 0.9840, 0.9780, 0.9710,
-    0.9640, 0.9550, 0.9460, 0.9360, 0.9250, 0.9140, 0.9020,
+    24.49, 29.87, 49.31, 56.51, 60.03, 57.82, 74.83, 87.25, 90.61, 91.37, 95.11, 91.96, 95.72,
+    96.61, 97.13, 102.10, 100.75, 102.32, 100.00, 97.73, 98.92, 93.50, 97.69, 99.27, 99.04, 95.72,
+    98.86, 95.67, 98.19, 103.00, 99.13, 87.38, 91.60, 92.89, 76.85, 86.51,
 ];
 
 /// Create default CMYK ink absorption profiles based on Kubelka-Munk theory.
@@ -164,11 +167,11 @@ pub fn default_substrate() -> SubstrateProperties {
 
 // ── Core Spectral Inference ──────────────────────────────────────────────
 
-/// Infer 31-channel spectral reflectance from RGB camera data.
+/// Infer 36-channel spectral reflectance from RGB camera data.
 ///
 /// This is the main entry point for the physics-informed spectral reconstruction.
 /// It takes raw RGB pixel data from an industrial camera and produces:
-/// - 31-channel spectral reflectance curve
+/// - 36-channel spectral reflectance curve
 /// - Predicted ΔE2000
 /// - G7 compliance assessment
 /// - Metamerism index
@@ -293,7 +296,7 @@ fn linear_rgb_to_xyz(rgb: [f64; 3]) -> [f64; 3] {
 
 // ── Physics-Informed Spectral Reconstruction ─────────────────────────────
 
-/// Reconstruct 31-channel spectral reflectance from XYZ using multi-flux model.
+/// Reconstruct 36-channel spectral reflectance from XYZ using multi-flux model.
 ///
 /// Uses an iterative constrained optimization that:
 /// 1. Starts from a initial spectral guess based on XYZ
@@ -532,7 +535,7 @@ mod tests {
 
     #[test]
     fn spectral_channels_count() {
-        assert_eq!(SPECTRAL_CHANNELS, 31);
+        assert_eq!(SPECTRAL_CHANNELS, 36);
         assert_eq!(
             WAVELENGTH_MIN + (SPECTRAL_CHANNELS - 1) as f64 * WAVELENGTH_STEP,
             WAVELENGTH_MAX
@@ -550,7 +553,7 @@ mod tests {
     }
 
     #[test]
-    fn ink_absorption_has_31_bands() {
+    fn ink_absorption_has_36_bands() {
         for profile in default_ink_profiles() {
             assert_eq!(profile.absorption.len(), SPECTRAL_CHANNELS);
         }
