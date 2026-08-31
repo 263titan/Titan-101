@@ -139,7 +139,7 @@ function deltaE94(lab1: Lab, lab2: Lab, type: 'graphicArts' | 'textiles' = 'grap
   return Math.sqrt((dL / (kL * SL)) ** 2 + (dC / (kC * SC)) ** 2 + (dH / (kH * SH)) ** 2);
 }
 
-function deltaE2000(lab1: Lab, lab2: Lab): number {
+export function deltaE2000(lab1: Lab, lab2: Lab): number {
   const kL = 1; const kC = 1; const kH = 1;
   const L1 = lab1.L; const a1 = lab1.a; const b1 = lab1.b;
   const L2 = lab2.L; const a2 = lab2.a; const b2 = lab2.b;

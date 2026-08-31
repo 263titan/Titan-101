@@ -70,6 +70,19 @@ Overprint/underprint choke fix: `generateSpotMask` previously eroded the overpri
 
 Drop volumes were reconciled to the approved Hoson/Epson XP600 VSDT profile (`0 / 4.5 / 9 / 20 pL`) in `screening.rs` `DropSpec::default()`, `screening.hpp` `DropSpec`, and the bridge `drop_spec_from_js` fallback — matching `media_profile.rs` `default_for_head("Epson_XP600")` and the motion-HAL `printer-profiles.ts`. All 122 `titan-rip` tests and the 18 C++ screening tests still pass (assertions are structural, not pL-specific).
 
+## CIEDE2000 consolidation (single source of truth)
+
+The CIEDE2000 (ΔE₀₀) color-difference formula, which had been copy-pasted across several modules, is now consolidated so every caller routes through the canonical implementation:
+
+- **Canonical (Rust):** `engines/titancolor/src/delta_e.rs` `delta_e_2000` (Sharma/Wu/Dalal 2005, the production-validated reference) remains the single source of truth.
+- **`titancolor` internals:** `engines/titancolor/src/ai_spectro.rs` and `engines/titancolor/src/multispectral.rs` previously re-implemented the formula locally; each now delegates to `crate::delta_e_2000(...)` with the scalar fields of their `Lab` values. Duplicate math bodies removed.
+- **`plotvision-engine`:** `engines/plotvision-engine/src/inline_camera.rs` carried an independent copy in a separate crate. It now delegates to `titancolor::delta_e_2000(...)` via a new `titancolor = { path = "../titancolor" }` dependency (resolved from the offline workspace registry — `titancolor` only pulls in `serde`).
+- **TypeScript:** `services/colorvision/src/index.ts` now exports its canonical `deltaE2000` (the variant that includes the `C1p*C2p === 0` zero-chroma guards); `services/colorvision/src/g7-compliance.ts` imports it instead of maintaining a byte-identical local copy.
+
+All delegations are behavioral no-ops (the copied bodies were faithful), so color accuracy is unchanged. Verified: `cargo test --workspace` passes with zero failures (200/200 `titancolor` tests), `cargo check -p plotvision-engine` is clean, and `services/colorvision` typechecks clean under `tsc --noEmit`.
+
+Note on scope: the remaining two TypeScript call sites (`libs/certification/src/print-cert.ts`, which has a subtle zero-chroma deviation, and `apps/titan-printsync/src/main/colorvision-bridge.ts`) still carry their own copies, and the 31-band (400–700 nm) legacy spectral arrays in `titancolor`'s `ai_spectro.rs`/`multispectral.rs` and several TS spectro modules remain unconverted to the canonical 36-band (380–730 nm) layout. Those cross-package changes carry behavioral risk and are deferred until verified across all consumer packages.
+
 ## Zero-copy mmap ring-buffer IPC (Phases 0–1)
 
 The RFC is persisted at `docs/architecture/zero-copy-ipc.md`. It targets the highest-overhead path in the AUTO raster flow — the base64 encode/decode cycle (`pipeline.ts:152-153,307,463`) plus `buildFrame` repack (`renderPipeline.ts:730-758`) — with a lockless, BYHX-frame-aligned, memory-mapped ring.

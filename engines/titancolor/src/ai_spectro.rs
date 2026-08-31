@@ -458,93 +458,11 @@ fn xyz_to_lab(xyz: [f64; 3]) -> Lab {
 // ── ΔE2000 Implementation ──────────────────────────────────────────────
 
 /// CIEDE2000 color difference between two Lab colors.
+///
+/// Delegates to the canonical implementation in [`crate::delta_e`] so there is
+/// a single source of truth for the color-difference formula.
 fn delta_e_2000(c1: Lab, c2: Lab) -> f64 {
-    let k_l = 1.0;
-    let k_c = 1.0;
-    let k_h = 1.0;
-    let g25 = 25.0f64;
-
-    let deg2rad = |d: f64| d * std::f64::consts::PI / 180.0;
-    let rad2deg = |r: f64| r * 180.0 / std::f64::consts::PI;
-
-    let c1_c = (c1.a * c1.a + c1.b * c1.b).sqrt();
-    let c2_c = (c2.a * c2.a + c2.b * c2.b).sqrt();
-    let c_avg = 0.5 * (c1_c + c2_c);
-    let c_avg7 = c_avg.powi(7);
-    let g = 0.5 * (1.0 - (c_avg7 / (c_avg7 + g25.powi(7))).sqrt());
-
-    let a1p = c1.a * (1.0 + g);
-    let a2p = c2.a * (1.0 + g);
-    let c1p = (a1p * a1p + c1.b * c1.b).sqrt();
-    let c2p = (a2p * a2p + c2.b * c2.b).sqrt();
-
-    let h1p = if c1.b == 0.0 && a1p == 0.0 {
-        0.0
-    } else {
-        let mut h = rad2deg(c1.b.atan2(a1p));
-        if h < 0.0 {
-            h += 360.0;
-        }
-        h
-    };
-
-    let h2p = if c2.b == 0.0 && a2p == 0.0 {
-        0.0
-    } else {
-        let mut h = rad2deg(c2.b.atan2(a2p));
-        if h < 0.0 {
-            h += 360.0;
-        }
-        h
-    };
-
-    let delta_l = c2.l - c1.l;
-    let delta_c = c2p - c1p;
-
-    let delta_h = if c1p * c2p == 0.0 {
-        0.0
-    } else if (h2p - h1p).abs() <= 180.0 {
-        h2p - h1p
-    } else if h2p - h1p > 180.0 {
-        h2p - h1p - 360.0
-    } else {
-        h2p - h1p + 360.0
-    };
-
-    let delta_h_val = 2.0 * (c1p * c2p).sqrt() * deg2rad(delta_h / 2.0).sin();
-
-    let l_avg = 0.5 * (c1.l + c2.l);
-    let cp_avg = 0.5 * (c1p + c2p);
-
-    let hp_avg = if c1p * c2p == 0.0 {
-        h1p + h2p
-    } else if (h1p - h2p).abs() <= 180.0 {
-        0.5 * (h1p + h2p)
-    } else if h1p + h2p < 360.0 {
-        0.5 * (h1p + h2p + 360.0)
-    } else {
-        0.5 * (h1p + h2p - 360.0)
-    };
-
-    let t = 1.0 - 0.17 * deg2rad(hp_avg - 30.0).cos()
-        + 0.24 * deg2rad(2.0 * hp_avg).cos()
-        + 0.32 * deg2rad(3.0 * hp_avg + 6.0).cos()
-        - 0.20 * deg2rad(4.0 * hp_avg - 63.0).cos();
-
-    let s_l = 1.0 + 0.015 * (l_avg - 50.0).powi(2) / (20.0 + (l_avg - 50.0).powi(2)).sqrt();
-    let s_c = 1.0 + 0.045 * cp_avg;
-    let s_h = 1.0 + 0.015 * cp_avg * t;
-
-    let cp_avg7 = cp_avg.powi(7);
-    let delta_theta = 30.0 * (-((hp_avg - 275.0) / 25.0).powi(2)).exp();
-    let r_c = 2.0 * (cp_avg7 / (cp_avg7 + g25.powi(7))).sqrt();
-    let r_t = -r_c * (2.0 * delta_theta * deg2rad(delta_h).cos()).sin();
-
-    let term_l = delta_l / (k_l * s_l);
-    let term_c = delta_c / (k_c * s_c);
-    let term_h = delta_h_val / (k_h * s_h);
-
-    (term_l * term_l + term_c * term_c + term_h * term_h + r_t * term_c * term_h).sqrt()
+    crate::delta_e_2000(c1.l, c1.a, c1.b, c2.l, c2.a, c2.b)
 }
 
 // ── Helper Functions ─────────────────────────────────────────────────────

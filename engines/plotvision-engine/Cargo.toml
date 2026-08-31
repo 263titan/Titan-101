@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 serde.workspace = true
 nalgebra.workspace = true
+titancolor = { path = "../titancolor" }
 
 [dev-dependencies]
 proptest.workspace = true

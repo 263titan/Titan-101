@@ -500,86 +500,11 @@ fn xyz_to_lab(xyz: [f64; 3]) -> Lab {
 }
 
 /// CIEDE2000 ΔE between two Lab colors.
+///
+/// Delegates to the canonical [`titancolor::delta_e_2000`] implementation so
+/// there is a single source of truth for the color-difference formula.
 fn delta_e_2000(c1: Lab, c2: Lab) -> f64 {
-    let deg2rad = |d: f64| d * std::f64::consts::PI / 180.0;
-    let rad2deg = |r: f64| r * 180.0 / std::f64::consts::PI;
-    let g25 = 25.0f64;
-
-    let c1c = (c1.a * c1.a + c1.b * c1.b).sqrt();
-    let c2c = (c2.a * c2.a + c2.b * c2.b).sqrt();
-    let c_avg = 0.5 * (c1c + c2c);
-    let c_avg7 = c_avg.powi(7);
-    let g = 0.5 * (1.0 - (c_avg7 / (c_avg7 + g25.powi(7))).sqrt());
-
-    let a1p = c1.a * (1.0 + g);
-    let a2p = c2.a * (1.0 + g);
-    let c1p = (a1p * a1p + c1.b * c1.b).sqrt();
-    let c2p = (a2p * a2p + c2.b * c2.b).sqrt();
-
-    let h1p = if c1.b == 0.0 && a1p == 0.0 {
-        0.0
-    } else {
-        let mut h = rad2deg(c1.b.atan2(a1p));
-        if h < 0.0 {
-            h += 360.0;
-        }
-        h
-    };
-    let h2p = if c2.b == 0.0 && a2p == 0.0 {
-        0.0
-    } else {
-        let mut h = rad2deg(c2.b.atan2(a2p));
-        if h < 0.0 {
-            h += 360.0;
-        }
-        h
-    };
-
-    let dl = c2.l - c1.l;
-    let dc = c2p - c1p;
-    let dh = if c1p * c2p == 0.0 {
-        0.0
-    } else if (h2p - h1p).abs() <= 180.0 {
-        h2p - h1p
-    } else if h2p - h1p > 180.0 {
-        h2p - h1p - 360.0
-    } else {
-        h2p - h1p + 360.0
-    };
-
-    let dhv = 2.0 * (c1p * c2p).sqrt() * deg2rad(dh / 2.0).sin();
-    let l_avg = 0.5 * (c1.l + c2.l);
-    let cp_avg = 0.5 * (c1p + c2p);
-
-    let hp_avg = if c1p * c2p == 0.0 {
-        h1p + h2p
-    } else if (h1p - h2p).abs() <= 180.0 {
-        0.5 * (h1p + h2p)
-    } else if h1p + h2p < 360.0 {
-        0.5 * (h1p + h2p + 360.0)
-    } else {
-        0.5 * (h1p + h2p - 360.0)
-    };
-
-    let t = 1.0 - 0.17 * deg2rad(hp_avg - 30.0).cos()
-        + 0.24 * deg2rad(2.0 * hp_avg).cos()
-        + 0.32 * deg2rad(3.0 * hp_avg + 6.0).cos()
-        - 0.20 * deg2rad(4.0 * hp_avg - 63.0).cos();
-
-    let sl = 1.0 + 0.015 * (l_avg - 50.0).powi(2) / (20.0 + (l_avg - 50.0).powi(2)).sqrt();
-    let sc = 1.0 + 0.045 * cp_avg;
-    let sh = 1.0 + 0.015 * cp_avg * t;
-
-    let cp_avg7 = cp_avg.powi(7);
-    let dt = 30.0 * (-((hp_avg - 275.0) / 25.0).powi(2)).exp();
-    let rc = 2.0 * (cp_avg7 / (cp_avg7 + g25.powi(7))).sqrt();
-    let rt = -rc * (2.0 * dt * deg2rad(dh).cos()).sin();
-
-    let tl = dl / sl;
-    let tc = dc / sc;
-    let th = dhv / sh;
-
-    (tl * tl + tc * tc + th * th + rt * tc * th).sqrt()
+    titancolor::delta_e_2000(c1.l, c1.a, c1.b, c2.l, c2.a, c2.b)
 }
 
 /// Estimate pixel noise in a target patch.

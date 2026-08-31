@@ -1660,6 +1660,7 @@ dependencies = [
  "nalgebra",
  "proptest",
  "serde",
+ "titancolor",
 ]
 
 [[package]]
