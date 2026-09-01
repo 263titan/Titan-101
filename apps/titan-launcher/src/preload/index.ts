@@ -40,6 +40,38 @@ export interface TitanBridgeApi {
     onExited(handler: (data: { appId: string; code: number | null }) => void): () => void;
     onLaunchError(handler: (data: { appId: string; error: string }) => void): () => void;
   };
+  engine: {
+    getProfiles(): Promise<{ profiles: EngineProfile[] }>;
+    resolveProfile(name: string): Promise<EngineResolution | { error: string }>;
+    getVsdtLadder(name: string, rho: number): Promise<{
+      profile: string; ladderPL: number[]; density: number;
+      levelIndex: number; dropPL: number;
+    } | { error: string }>;
+  };
+}
+
+/** Full resolved Titan resolution profile surfaced by the engine binding. */
+export interface EngineProfile {
+  name: string; dpi: [number, number]; gridStepUm: [number, number];
+  dropVolumePL: [number, number]; vsdtLevels: number; passCount: number;
+  poissonScreening: boolean; chokePx: number; chokeUm: number;
+  vsdtLadderPL: number[]; dominatesUltraHd: boolean;
+}
+
+export interface EngineResolution {
+  profile: EngineProfile;
+  config: {
+    mediaGridStepUm: number; carriageGridStepUm: number; chokeUm: number;
+    registrationToleranceMm: number; mediaAdvanceStepUm: number;
+    vsdtPL: number[]; dominatesUltraHd: boolean;
+  };
+  renderPlan: {
+    screenKind: string; passCount: number; uvCureDelayMs: number;
+    clipMode: string; spotWhite: boolean; varnish: boolean;
+    edgeChokePx: number;
+  };
+  metadataJson: Record<string, unknown>;
+  rationale: string[];
 }
 
 // ── Helper: safe one-time listener that returns unsubscribe ──────────────────
@@ -82,6 +114,13 @@ const titanApi: TitanBridgeApi = {
     status: (id) => ipcRenderer.invoke('app:status', id) as Promise<{ running: boolean; pid?: number }>,
     onExited:        (h) => onEvent<{ appId: string; code: number | null }>('app:exited', h),
     onLaunchError:   (h) => onEvent<{ appId: string; error: string }>('app:launch-error', h),
+  },
+  engine: {
+    getProfiles:     ()     => ipcRenderer.invoke('engine:get-profiles') as Promise<{ profiles: EngineProfile[] }>,
+    resolveProfile:  (name) => ipcRenderer.invoke('engine:resolve-profile', name) as Promise<EngineResolution | { error: string }>,
+    getVsdtLadder:   (name, rho) => ipcRenderer.invoke('engine:vsdt-ladder', { name, rho }) as Promise<
+      { profile: string; ladderPL: number[]; density: number; levelIndex: number; dropPL: number } | { error: string }
+    >,
   },
 };
 

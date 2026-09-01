@@ -15,6 +15,14 @@ import { createHmac, randomBytes, createCipheriv } from 'crypto';
 import { createLogger, TITAN_VERSION } from '@titan/common';
 import { AuthClient } from '@titan/networking';
 import type { AuthConfig } from '@titan/networking';
+import {
+  ALL_TITAN_PROFILES,
+  TITAN_SUMMARIES,
+  resolveProfileByName,
+  profileByName,
+  vsdtLevelIndex,
+  type TitanProfileSummary,
+} from '../shared/titanResolution.js';
 
 const log = createLogger('launcher:main');
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -652,6 +660,68 @@ function registerIpcHandlers(): void {
   ipcMain.handle('app:status', (_event, appId: string) => {
     const child = childProcesses.get(appId);
     return { running: !!child && !child.killed, pid: child?.pid };
+  });
+
+  // ── Engine: Titan Resolution Matrix + RenderPlan metadata ─────────────────
+  // Surfaces the plotvision-engine resolution matrix / RenderPlan to the
+  // renderer (Screening panel). The JSON shape matches the native N-API bridge
+  // bindings (get_titan_profiles / resolve_titan_profile), so the UI renders
+  // identically whether it consumes the packaged snapshot or the bridge.
+  const toEngineProfile = (s: TitanProfileSummary) => ({
+    name: s.profile.name,
+    dpi: [s.profile.dpiX, s.profile.dpiY],
+    gridStepUm: [Number(s.config.carriageGridStepUm.toFixed(2)), Number(s.config.mediaGridStepUm.toFixed(2))],
+    dropVolumePL: [s.profile.minDropPL, s.profile.maxDropPL],
+    vsdtLevels: s.profile.vsdtLevels,
+    passCount: s.profile.defaultPassCount,
+    poissonScreening: s.profile.poissonScreening,
+    chokePx: s.profile.defaultChokePx,
+    chokeUm: Number(s.config.chokeUm.toFixed(2)),
+    vsdtLadderPL: s.config.vsdtPL,
+    dominatesUltraHd: s.config.dominatesUltraHd,
+  });
+
+  ipcMain.handle('engine:get-profiles', () => ({
+    profiles: TITAN_SUMMARIES.map(toEngineProfile),
+  }));
+
+  ipcMain.handle('engine:resolve-profile', (_event, name: string) => {
+    const s = resolveProfileByName(name);
+    if (!s) return { error: `unknown profile '${name}'` };
+    return {
+      profile: toEngineProfile(s),
+      config: {
+        mediaGridStepUm: Number(s.config.mediaGridStepUm.toFixed(2)),
+        carriageGridStepUm: Number(s.config.carriageGridStepUm.toFixed(2)),
+        chokeUm: Number(s.config.chokeUm.toFixed(2)),
+        registrationToleranceMm: s.config.registrationToleranceMm,
+        mediaAdvanceStepUm: Number(s.config.mediaAdvanceStepUm.toFixed(2)),
+        vsdtPL: s.config.vsdtPL,
+        dominatesUltraHd: s.config.dominatesUltraHd,
+      },
+      renderPlan: {
+        screenKind: s.renderPlan.screenKind,
+        passCount: s.renderPlan.passCount,
+        uvCureDelayMs: s.renderPlan.uvCureDelayMs,
+        clipMode: s.renderPlan.clipMode,
+        spotWhite: s.renderPlan.synthesizeSpotWhite,
+        varnish: s.renderPlan.synthesizeVarnish,
+        edgeChokePx: s.renderPlan.inkEdgeChokePx,
+      },
+      metadataJson: s.metadataJson,
+      rationale: s.renderPlan.rationale,
+    };
+  });
+
+  ipcMain.handle('engine:vsdt-ladder', (_event, payload: { name: string; rho: number }) => {
+    const p = profileByName(payload.name);
+    if (!p) return { error: `unknown profile '${payload.name}'` };
+    const ladder = Array.from(
+      { length: Math.max(1, p.vsdtLevels) },
+      (_, i) => { const n = Math.max(1, p.vsdtLevels); if (n === 1) return 0.5 * (p.minDropPL + p.maxDropPL); const t = Math.log(p.maxDropPL / p.minDropPL) / (n - 1); return Math.round(p.minDropPL * Math.exp(t * i) * 1000) / 1000; },
+    );
+    const idx = vsdtLevelIndex(p, payload.rho);
+    return { profile: p.name, ladderPL: ladder, density: payload.rho, levelIndex: idx, dropPL: ladder[idx] ?? 0 };
   });
 }
 

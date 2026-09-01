@@ -4,21 +4,23 @@ import {
   Hexagon, X, CheckCircle2, AlertTriangle,
   Info, XCircle, Home, History, Cloud, Settings,
   Monitor, Cpu, ExternalLink, HelpCircle, BookOpen,
-  MessageSquare, RefreshCw,
+  MessageSquare, RefreshCw, Layers,
 } from 'lucide-react';
 import { useLauncherStore } from '../store/launcher-store.js';
+import { ScreeningPanel } from './ScreeningPanel.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DashboardScreen — Command Center layout
 // ─────────────────────────────────────────────────────────────────────────────
 
-type NavItem = 'home' | 'recent' | 'cloud' | 'settings';
+type NavItem = 'home' | 'recent' | 'cloud' | 'settings' | 'screening';
 
 const NAV_ICONS: Record<NavItem, typeof Home> = {
   home: Home,
   recent: History,
   cloud: Cloud,
   settings: Settings,
+  screening: Layers,
 };
 
 const NAV_LABELS: Record<NavItem, string> = {
@@ -26,6 +28,7 @@ const NAV_LABELS: Record<NavItem, string> = {
   recent: 'Recent',
   cloud: 'Cloud',
   settings: 'Settings',
+  screening: 'Resolution',
 };
 
 const PRODUCT_CONFIG: Record<string, { color: string; badge: string }> = {
@@ -101,6 +104,9 @@ export function DashboardScreen() {
       </nav>
 
       {/* ── Command Stage ─────────────────────────────────────────────── */}
+      {activeNav === 'screening' ? (
+        <ScreeningPanel onBack={() => setActiveNav('home')} />
+      ) : (
       <div className="titan-command-stage">
         {/* Header */}
         <header className="titan-command-header drag">
@@ -269,6 +275,7 @@ export function DashboardScreen() {
           <span className="titan-footer-version">Titan Suite {VERSION}</span>
         </footer>
       </div>
+      )}
 
       {/* ── Notifications ─────────────────────────────────────────────── */}
       <NotificationStack notifications={notifications} onDismiss={dismissNotification} />

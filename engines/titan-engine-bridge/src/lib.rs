@@ -3486,3 +3486,100 @@ pub fn get_machine_profile(profile_name: String) -> serde_json::Value {
         "rules": rules,
     })
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Titan Resolution Matrix — RenderPlan JSON metadata bindings for the Launcher.
+// Binds the plotvision-engine resolution matrix + profile_optimizer RenderPlan
+// to the JS/TS UI. Consumed by the Electron launcher renderer via the preload
+// bridge; the returned metadata is the same payload titanrippen's native C++
+// render stage consumes.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+use plotvision_engine::{
+    ALL_TITAN_PROFILES, ResolutionRenderConfig, TitanResolutionProfile,
+};
+
+/// Serializes a `TitanResolutionProfile` to a JSON object for the UI.
+fn titan_profile_to_json(p: &TitanResolutionProfile) -> serde_json::Value {
+    serde_json::json!({
+        "name": p.name,
+        "dpi": [p.dpi_x, p.dpi_y],
+        "gridStepUm": [p.grid_step_x_um(), p.grid_step_y_um()],
+        "dropVolumePL": [p.min_drop_volume_pl, p.max_drop_volume_pl],
+        "vsdtLevels": p.vsdt_levels,
+        "passCount": p.default_pass_count,
+        "poissonScreening": p.enable_poisson_screening,
+        "chokePx": p.default_choke_px,
+        "chokeUm": p.choke_um(),
+        "vsdtLadderPL": p.vsdt_levels_pl(),
+        "dominatesUltraHd": p.dominates_ultra_hd(),
+    })
+}
+
+/// Enumerates all five standardized Titan resolution profiles (Express,
+/// Production, Precision, Master-Pro, Ultra-HD Master) as JSON for the UI.
+#[napi]
+pub fn get_titan_profiles() -> serde_json::Value {
+    let profiles: Vec<serde_json::Value> = ALL_TITAN_PROFILES
+        .iter()
+        .map(titan_profile_to_json)
+        .collect();
+    serde_json::json!({ "profiles": profiles })
+}
+
+/// Resolves a named Titan resolution profile into its full cross-engine
+/// `ResolutionRenderConfig` (grid steps, VSDT ladder, choke, registration
+/// tolerance, media-feed step) plus the RenderPlan and raw metadata JSON.
+/// `name` may be any of the five profile names.
+#[napi]
+pub fn resolve_titan_profile(name: String) -> serde_json::Value {
+    let Some(p) = ALL_TITAN_PROFILES.iter().find(|p| p.name == name) else {
+        return serde_json::json!({ "error": format!("unknown profile '{name}'") });
+    };
+    let cfg: ResolutionRenderConfig = p.resolve();
+    let plan = cfg.to_render_plan();
+    serde_json::json!({
+        "profile": titan_profile_to_json(p),
+        "config": {
+            "mediaGridStepUm": cfg.media_grid_step_um,
+            "carriageGridStepUm": cfg.carriage_grid_step_um,
+            "chokeUm": cfg.choke_um,
+            "registrationToleranceMm": cfg.registration_tolerance_mm,
+            "mediaAdvanceStepUm": cfg.media_advance_step_um,
+            "vsdtPL": cfg.vsdt_pl,
+            "dominatesUltraHd": cfg.dominates_ultra_hd,
+        },
+        "renderPlan": {
+            "screenKind": plan.screen_mode.titanrippen_kind(),
+            "passCount": plan.pass_count,
+            "uvCureDelayMs": plan.uv_cure_delay_ms,
+            "clipMode": match plan.clip_mode {
+                plotvision_engine::ClipMode::GeodesicPerceptual => "geodesic",
+                plotvision_engine::ClipMode::None => "none",
+            },
+            "spotWhite": plan.synthesize_spot_white,
+            "varnish": plan.synthesize_varnish,
+            "edgeChokePx": plan.ink_edge_choke_px,
+        },
+        "metadataJson": cfg.to_metadata_json(),
+        "rationale": plan.rationale,
+    })
+}
+
+/// Returns the VSDT drop-volume ladder and density-to-level mapping for a named
+/// profile, plus the drop volume selected for a given local density `rho`.
+#[napi]
+pub fn titan_vsdt_ladder(name: String, rho: f64) -> serde_json::Value {
+    let Some(p) = ALL_TITAN_PROFILES.iter().find(|p| p.name == name) else {
+        return serde_json::json!({ "error": format!("unknown profile '{name}'") });
+    };
+    let ladder = p.vsdt_levels_pl();
+    let idx = p.vsdt_level_index(rho as f32);
+    serde_json::json!({
+        "profile": p.name,
+        "ladderPL": ladder,
+        "density": rho,
+        "levelIndex": idx,
+        "dropPL": ladder.get(idx).copied().unwrap_or(0.0),
+    })
+}
