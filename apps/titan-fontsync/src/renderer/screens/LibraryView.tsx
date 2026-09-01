@@ -20,7 +20,7 @@ export function LibraryView() {
   const handleActivate = async (font: FontMeta) => {
     const result = await window.fontsync.font.activate(font.filePath);
     if ('activationId' in result) {
-      console.log('Activated:', result.activationId);
+      console.warn('Activated:', result.activationId);
     }
   };
 

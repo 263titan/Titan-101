@@ -28,7 +28,7 @@ export function MissingView() {
   const handleApplySubstitute = async (missing: MissingFont, substitutePath: string) => {
     const result = await window.fontsync.font.activate(substitutePath);
     if ('activationId' in result) {
-      console.log('Substitute activated:', result.activationId);
+      console.warn('Substitute activated:', result.activationId);
     }
   };
 

@@ -426,7 +426,7 @@ export async function main(): Promise<void> {
   switch (command) {
     case 'check': {
       const result = await updater.checkForUpdates();
-      console.log(JSON.stringify(result, null, 2));
+      console.warn(JSON.stringify(result, null, 2));
       break;
     }
     case 'apply': {
@@ -441,14 +441,14 @@ export async function main(): Promise<void> {
     }
     case 'background': {
       updater.startBackgroundCheck();
-      console.log('Background update checker started. Press Ctrl+C to stop.');
+      console.warn('Background update checker started. Press Ctrl+C to stop.');
       break;
     }
     default:
-      console.log('Usage: titan-updater [check|apply|rollback|background]');
-      console.log('Options:');
-      console.log('  --server=URL    Update server URL (default: http://localhost:50080)');
-      console.log('  --channel=CH    Update channel: stable|beta|canary (default: stable)');
+      console.warn('Usage: titan-updater [check|apply|rollback|background]');
+      console.warn('Options:');
+      console.warn('  --server=URL    Update server URL (default: http://localhost:50080)');
+      console.warn('  --channel=CH    Update channel: stable|beta|canary (default: stable)');
       process.exit(1);
   }
 }

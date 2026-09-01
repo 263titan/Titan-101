@@ -453,12 +453,12 @@ function getWorkspaceRibbonActions(workspace: PrintSyncWorkspace): RibbonAction[
     {
       id: 'undo',
       label: 'Undo',
-      onClick: () => console.log('Undo'),
+      onClick: () => console.warn('Undo'),
     },
     {
       id: 'redo',
       label: 'Redo',
-      onClick: () => console.log('Redo'),
+      onClick: () => console.warn('Redo'),
     },
   ];
 
@@ -468,13 +468,13 @@ function getWorkspaceRibbonActions(workspace: PrintSyncWorkspace): RibbonAction[
       {
         id: 'mirror',
         label: 'Mirror',
-        onClick: () => console.log('Mirror'),
+        onClick: () => console.warn('Mirror'),
       },
       {
         id: 'process',
         label: 'Process',
         primary: true,
-        onClick: () => console.log('Process'),
+        onClick: () => console.warn('Process'),
       },
     ],
     'uv-flatbed': [
@@ -482,13 +482,13 @@ function getWorkspaceRibbonActions(workspace: PrintSyncWorkspace): RibbonAction[
       {
         id: 'emboss',
         label: 'Emboss',
-        onClick: () => console.log('Emboss'),
+        onClick: () => console.warn('Emboss'),
       },
       {
         id: 'print',
         label: 'Print',
         primary: true,
-        onClick: () => console.log('Print'),
+        onClick: () => console.warn('Print'),
       },
     ],
     'eco-solvent': [
@@ -496,13 +496,13 @@ function getWorkspaceRibbonActions(workspace: PrintSyncWorkspace): RibbonAction[
       {
         id: 'tile',
         label: 'Tile',
-        onClick: () => console.log('Tile'),
+        onClick: () => console.warn('Tile'),
       },
       {
         id: 'print',
         label: 'Print',
         primary: true,
-        onClick: () => console.log('Print'),
+        onClick: () => console.warn('Print'),
       },
     ],
     sublimation: [
@@ -510,13 +510,13 @@ function getWorkspaceRibbonActions(workspace: PrintSyncWorkspace): RibbonAction[
       {
         id: 'flip',
         label: 'Flip',
-        onClick: () => console.log('Flip'),
+        onClick: () => console.warn('Flip'),
       },
       {
         id: 'transfer',
         label: 'Transfer',
         primary: true,
-        onClick: () => console.log('Transfer'),
+        onClick: () => console.warn('Transfer'),
       },
     ],
     latex: [
@@ -524,13 +524,13 @@ function getWorkspaceRibbonActions(workspace: PrintSyncWorkspace): RibbonAction[
       {
         id: 'double-sided',
         label: 'Double-Sided',
-        onClick: () => console.log('Double-Sided'),
+        onClick: () => console.warn('Double-Sided'),
       },
       {
         id: 'print',
         label: 'Print',
         primary: true,
-        onClick: () => console.log('Print'),
+        onClick: () => console.warn('Print'),
       },
     ],
     aqueous: [
@@ -538,13 +538,13 @@ function getWorkspaceRibbonActions(workspace: PrintSyncWorkspace): RibbonAction[
       {
         id: 'profile',
         label: 'Profile',
-        onClick: () => console.log('Profile'),
+        onClick: () => console.warn('Profile'),
       },
       {
         id: 'print',
         label: 'Print',
         primary: true,
-        onClick: () => console.log('Print'),
+        onClick: () => console.warn('Print'),
       },
     ],
     'hard-solvent': [
@@ -552,13 +552,13 @@ function getWorkspaceRibbonActions(workspace: PrintSyncWorkspace): RibbonAction[
       {
         id: 'vent',
         label: 'Vent',
-        onClick: () => console.log('Vent'),
+        onClick: () => console.warn('Vent'),
       },
       {
         id: 'print',
         label: 'Print',
         primary: true,
-        onClick: () => console.log('Print'),
+        onClick: () => console.warn('Print'),
       },
     ],
     dtg: [
@@ -566,13 +566,13 @@ function getWorkspaceRibbonActions(workspace: PrintSyncWorkspace): RibbonAction[
       {
         id: 'pretreat',
         label: 'Pretreat',
-        onClick: () => console.log('Pretreat'),
+        onClick: () => console.warn('Pretreat'),
       },
       {
         id: 'print',
         label: 'Print',
         primary: true,
-        onClick: () => console.log('Print'),
+        onClick: () => console.warn('Print'),
       },
     ],
   };
