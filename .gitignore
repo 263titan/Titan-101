@@ -11,6 +11,9 @@ out/
 .nx/cache
 storybook-static/
 
+# electron-vite dev-server temp config caches (e.g. electron.vite.config.<pid>.mjs)
+electron.vite.config.*.mjs
+
 # Rust
 target/
 *.node

@@ -1,20 +1,8 @@
 export declare const TITAN_VERSION: '0.1.1';
 export declare const TITAN_API_VERSION: 'v1';
 export declare const TITAN_MIN_LICENSE_VERSION: '0.1.0';
-export declare const HEALTH_CHECK_PORT_OFFSET: 1000;
-export declare const SERVICE_PORTS: {
-    readonly TITANFLOW: 50051;
-    readonly DEVICESYNC: 50052;
-    readonly TRUEPATH: 50053;
-    readonly PLOTVISION: 50054;
-    readonly COLORVISION: 50055;
-    readonly FONTSRV: 50056;
-    readonly PRODUCTION_INTEL: 50057;
-    readonly CERT_SRV: 50061;
-    readonly SYNCTRACE: 50070;
-};
-export type ServiceName = keyof typeof SERVICE_PORTS;
-export declare function getHealthCheckPort(servicePort: number): number;
+export { HEALTH_CHECK_PORT_OFFSET, SERVICE_PORTS, getHealthCheckPort } from './ports.js';
+export type { ServiceName } from './ports.js';
 export declare const SUPPORTED_PRINT_FORMATS: readonly ['application/pdf', 'image/jpeg', 'image/png', 'image/tiff'];
 export declare const SUPPORTED_CUT_FORMATS: readonly ['image/svg+xml', 'application/postscript', 'application/illustrator', 'application/dxf', 'application/pdf'];
 export declare const SUPPORTED_FILE_FORMATS: readonly ["application/pdf", "image/jpeg", "image/png", "image/tiff", "image/svg+xml", "application/postscript", "application/illustrator", "application/dxf", "application/pdf"];

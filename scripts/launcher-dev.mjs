@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 
-const electronVite = resolve(process.cwd(), '../../node_modules/electron-vite/bin/electron-vite.js');
-const child = spawn(process.execPath, [electronVite, 'dev'], {
+const electronVite = resolve(process.cwd(), 'node_modules/.bin/electron-vite.cmd');
+const child = spawn(electronVite, ['dev'], {
   cwd: process.cwd(),
   env: {
     ...process.env,
@@ -12,8 +12,9 @@ const child = spawn(process.execPath, [electronVite, 'dev'], {
     // Required by Electron on this Windows workstation; production builds do
     // not use this wrapper and retain Chromium sandboxing.
     NO_SANDBOX: process.env.NO_SANDBOX ?? '1',
+    ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
   },
-  shell: false,
+  shell: true,
   stdio: 'inherit',
 });
 
