@@ -5,3 +5,7 @@ add_test(NAME titanrippen_tests COMMAND titanrippen_tests)
 add_executable(titanrippen_screening_tests test_screening.cpp)
 target_link_libraries(titanrippen_screening_tests PRIVATE titanrippen)
 add_test(NAME titanrippen_screening_tests COMMAND titanrippen_screening_tests)
+
+add_executable(titanrippen_electrostatic_tests test_electrostatic.cpp)
+target_link_libraries(titanrippen_electrostatic_tests PRIVATE titanrippen)
+add_test(NAME titanrippen_electrostatic_tests COMMAND titanrippen_electrostatic_tests)

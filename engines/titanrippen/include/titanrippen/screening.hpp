@@ -33,8 +33,9 @@ enum class ScreenKind : uint8_t {
     Vsdt      = 0,  // Variable Droplet Multi-Density
     BlueNoise = 1,  // 2nd-gen FM (blue-noise isotropic)
     GreenNoise= 2,  // 2nd-gen FM (green-noise, absorbent substrates)
-    XmHybrid  = 3,  // Cross-Modulated AM/FM
+    XmHybrid  = 3,  // Cross-Modulated AM/FM hybrid
     RingDot   = 4,  // Ring / concentric micro-dot
+    PoissonElectrostatic = 5, // Poisson-disk + screened Coulomb relaxation
 };
 
 // ── Bit depth of the output drop matrix ───────────────────────────────────────
@@ -73,6 +74,14 @@ struct ScreenConfig {
 
     uint8_t passCount = 4;         // number of print passes for interleaving
     uint32_t seed = 0xC0FFEE;      // deterministic noise seed
+
+    // ── Poisson-disk electrostatic screening (Theory 3) ──────────────────────
+    float debyeLength = 8.0f;       // screened Coulomb scale lambda_D (px)
+    float rMinBase = 2.0f;          // min Poisson-disk radius (px) at rho=1
+    float rMaxBase = 16.0f;         // max Poisson-disk radius (px) at rho->0
+    uint32_t maxCandidates = 30;    // dart-throwing candidates per active seed
+    uint32_t relaxationSteps = 15;  // Coulomb relaxation iterations
+    float relaxationStep = 0.2f;    // Coulomb relaxation step (px per iteration)
 };
 
 // ── Per-screen-call context (avoids repeated allocation) ─────────────────────
@@ -112,6 +121,17 @@ public:
     // Second-generation FM screening (blue-noise / green-noise) using a
     // void-and-cluster constructed threshold array. 1-bit output.
     static bool screenStochastic(
+        const uint8_t* src, size_t srcSize,
+        uint8_t* dst, size_t dstSize,
+        const ScreenCtx& ctx, const ScreenConfig& cfg);
+
+    // Poisson-disk electrostatic screening (Theory 3). Generates an isotropic,
+    // blue-noise dot distribution via density-adapted dart throwing, then
+    // relaxes the dot mesh under a screened Coulomb repulsion
+    // V(r) = (q_i q_j / r) * exp(-r / lambda_D) so that ink coverage is
+    // locally proportional to the source density map with no directional
+    // moiré. Output is 0/255 ink placement (1-bit).
+    static bool screenElectrostatic(
         const uint8_t* src, size_t srcSize,
         uint8_t* dst, size_t dstSize,
         const ScreenCtx& ctx, const ScreenConfig& cfg);
@@ -188,6 +208,7 @@ public:
 
     // Static threshold arrays (lowered access for tests)
     static void buildBlueNoiseMask(const ScreenConfig& cfg, std::vector<float>& out);
+    static void buildPoissonDiskMask(const ScreenConfig& cfg, std::vector<float>& out);
     static void buildAmMask(const ScreenConfig& cfg, std::vector<float>& out);
 };
 

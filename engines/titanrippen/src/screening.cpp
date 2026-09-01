@@ -5,6 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 #include "titanrippen/screening.hpp"
+#include "titanrippen/electrostatic_screening.hpp"
 #include <cmath>
 #include <algorithm>
 #include <cstring>
@@ -83,7 +84,7 @@ void buildBlueNoiseInternal(const ScreenConfig& cfg, std::vector<float>& out) {
     }
 }
 
-// ── Classic AM supercell dot generation (ellipsoidal growth) ─────────────────
+// Classic AM supercell dot generation (ellipsoidal growth) ─────────────────
 void buildAmInternal(const ScreenConfig& cfg, std::vector<float>& out) {
     const int N = 64; // period of the AM threshold array
     out.assign(static_cast<size_t>(N) * N, 0.0f);
@@ -234,6 +235,93 @@ bool ScreeningEngine::screenStochastic(
                 const float threshold = mask[static_cast<size_t>(my) * 64 + mx];
 
                 dst[idx * ctx.channels + c] = tone > threshold ? 255 : 0;
+            }
+        }
+    }
+    return true;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Electrostatic — Poisson-disk + screened Coulomb relaxation (Theory 3)
+// ─────────────────────────────────────────────────────────────────────────────
+
+bool ScreeningEngine::screenElectrostatic(
+    const uint8_t* src, size_t srcSize,
+    uint8_t* dst, size_t dstSize,
+    const ScreenCtx& ctx, const ScreenConfig& cfg) {
+
+    if (!src || !dst) return false;
+    const size_t numPixels = static_cast<size_t>(ctx.width) * ctx.height;
+    const size_t req = numPixels * ctx.channels;
+    if (srcSize < req || dstSize < req) return false;
+
+    // Density map used to adapt the Poisson-disk radius and charge to the
+    // local ink coverage. We average the K (key/black) channel energy so a
+    // single continuous field drives all channels isotropically.
+    const int width = static_cast<int>(ctx.width);
+    const int height = static_cast<int>(ctx.height);
+    const int key = (ctx.channels > 0) ? static_cast<int>(ctx.keyChannel) % ctx.channels : 0;
+    std::vector<float> rho(static_cast<size_t>(width) * height, 0.5f);
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            const size_t base = static_cast<size_t>(y) * width + static_cast<size_t>(x);
+            float sum = 0.0f;
+            for (uint8_t c = 0; c < ctx.channels; c++) {
+                sum += src[base * ctx.channels + c] / 255.0f;
+            }
+            const float mean = sum / static_cast<float>(ctx.channels);
+            const float k = src[base * ctx.channels + static_cast<size_t>(key)] / 255.0f;
+            // Blend channel mean with key so high-key areas densify dots.
+            rho[static_cast<size_t>(y) * width + static_cast<size_t>(x)] =
+                std::min(1.0f, 0.6f * mean + 0.4f * k);
+        }
+    }
+
+    // Poisson-disk dart throwing + screened-Coulomb relaxation (Theory 3 engine).
+    ElectrostaticConfig ec;
+    ec.debye_length = cfg.debyeLength;
+    ec.r_min_base = cfg.rMinBase;
+    ec.r_max_base = cfg.rMaxBase;
+    ec.max_candidates = cfg.maxCandidates;
+    ec.relaxation_steps = cfg.relaxationSteps;
+    ec.relaxation_step_size = cfg.relaxationStep;
+    const ElectrostaticScreeningEngine engine(ec);
+    std::vector<ScreenPoint> points =
+        engine.generate_poisson_disks(rho.data(), ctx.width, ctx.height, cfg.seed);
+    if (points.empty()) return false;
+
+    // Rasterize: each pixel fires (255) when it is closer to a dot center than
+    // the locally scaled dot radius would require for its tone, i.e. we place
+    // a droplet wherever local ink demand exceeds the isotropic coverage seed.
+    // Distances are accumulated toward the nearest center so coverage tracks
+    // the density map with blue-noise isotropy.
+    for (uint8_t c = 0; c < ctx.channels; c++) {
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                const size_t base = static_cast<size_t>(y) * width + static_cast<size_t>(x);
+                const uint8_t v = src[base * ctx.channels + c];
+                const float tone = v / 255.0f;
+
+                // Deterministic nearest-center distance in scan order (cheap
+                // isotropic proxy). Actual ink depends on tone vs. local radius.
+                double best = std::numeric_limits<double>::max();
+                for (const ScreenPoint& p : points) {
+                    const double dx = static_cast<double>(x) - p.x;
+                    const double dy = static_cast<double>(y) - p.y;
+                    const double d2 = dx * dx + dy * dy;
+                    if (d2 < best) best = d2;
+                }
+                const double dist = std::sqrt(best);
+
+                // A dot contributes coverage when its local tone exceeds the
+                // radial falloff toward its governing center, normalized by the
+                // local exclusion radius.
+                const double rhoC = rho[static_cast<size_t>(y) * width + static_cast<size_t>(x)];
+                double fill = std::exp(-dist / std::max(1.0, engine.compute_local_radius(rhoC)));
+                fill = std::min(1.0, std::max(0.0, fill));
+
+                dst[base * ctx.channels + c] =
+                    (static_cast<double>(tone) > (1.0 - fill) * 0.85f) ? 255 : 0;
             }
         }
     }
@@ -620,6 +708,10 @@ bool ScreeningEngine::screenProduction(
         case ScreenKind::RingDot:
             ok = screenRingDot(work.data(), work.size(), dst, dstSize, ctx, cfg);
             break;
+        case ScreenKind::PoissonElectrostatic:
+            // Theory 3: Poisson-disk + screened Coulomb relaxation (1-bit).
+            ok = screenElectrostatic(work.data(), work.size(), dst, dstSize, ctx, cfg);
+            break;
     }
     if (!ok) return false;
 
@@ -664,6 +756,46 @@ bool ScreeningEngine::screenProduction(
 void ScreeningEngine::buildBlueNoiseMask(const ScreenConfig& cfg,
                                           std::vector<float>& out) {
     buildBlueNoiseInternal(cfg, out);
+}
+
+void ScreeningEngine::buildPoissonDiskMask(const ScreenConfig& cfg,
+                                            std::vector<float>& out) {
+    // Build the poisson dot mesh on a unit-density reference tile and emit a
+    // 64x64 threshold array so it can be used like the blue-noise mask. A
+    // uniform density makes dots isotropic; per-pixel density adaptation is
+    // applied live inside screenElectrostatic.
+    const int N = 64;
+    std::vector<float> rho(static_cast<size_t>(N) * N, 0.5f);
+    ElectrostaticConfig ec;
+    ec.debye_length = cfg.debyeLength;
+    ec.r_min_base = cfg.rMinBase;
+    ec.r_max_base = cfg.rMaxBase;
+    ec.max_candidates = cfg.maxCandidates;
+    ec.relaxation_steps = cfg.relaxationSteps;
+    ec.relaxation_step_size = cfg.relaxationStep;
+    const ElectrostaticScreeningEngine engine(ec);
+    std::vector<ScreenPoint> pts =
+        engine.generate_poisson_disks(rho.data(), N, N, cfg.seed);
+
+    out.assign(static_cast<size_t>(N) * N, 0.0f);
+    if (pts.empty()) return;
+
+    for (int py = 0; py < N; py++) {
+        for (int px = 0; px < N; px++) {
+            double best = std::numeric_limits<double>::max();
+            for (const ScreenPoint& p : pts) {
+                const double dx = static_cast<double>(px) - p.x;
+                const double dy = static_cast<double>(py) - p.y;
+                const double d2 = dx * dx + dy * dy;
+                if (d2 < best) best = d2;
+            }
+            const double dist = std::sqrt(best);
+            // Convert to a normalized threshold in (0,1): nearest centers get
+            // low thresholds (fire first), void cells get high thresholds.
+            out[static_cast<size_t>(py) * N + static_cast<size_t>(px)] =
+                static_cast<float>(std::min(1.0, dist / 8.0));
+        }
+    }
 }
 
 void ScreeningEngine::buildAmMask(const ScreenConfig& cfg,

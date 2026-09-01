@@ -10,6 +10,8 @@ set(TITANRIPPEN_SOURCES
     src/rip_engine.cpp
     src/render_engine.cpp
     src/screening.cpp
+    src/electrostatic_screening.cpp
+    src/c_api.cpp
 )
 
 # Shared / Static Library

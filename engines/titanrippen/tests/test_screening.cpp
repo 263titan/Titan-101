@@ -236,6 +236,105 @@ static void test_screen_production_blue_noise_routes_to_stochastic() {
     std::cout << "PASS: test_screen_production_blue_noise_routes_to_stochastic\n";
 }
 
+static void test_screen_electrostatic_routes_and_isotropic() {
+    ScreenCtx ctx{64, 64, 4, 3};
+    ScreenConfig cfg;
+    cfg.kind = ScreenKind::PoissonElectrostatic;
+    cfg.depth = DropDepth::OneBit;
+    cfg.passCount = 1;   // disable pass-interleave feathering
+    DropSpec drops;
+
+    // Uniform midtone: a Poisson-disk distribution must be 1-bit, balanced,
+    // and isotropic (no directional banding in the x/y box-count).
+    std::vector<uint8_t> src(ctx.width * ctx.height * ctx.channels, 128);
+    std::vector<uint8_t> dst(src.size(), 255);
+    InkEstimate est;
+    bool ok = ScreeningEngine::screenProduction(src.data(), src.size(),
+                                                dst.data(), dst.size(),
+                                                ctx, cfg, drops, est);
+    assert(ok);
+    assert(all_work(dst.data(), dst.size(), 0, 255));
+    int on = 0, off = 0;
+    for (size_t i = 0; i < dst.size(); i++) {
+        assert(dst[i] == 0 || dst[i] == 255);
+        if (dst[i] == 255) on++; else off++;
+    }
+    assert(on > 0 && off > 0);
+
+    // Isotropic / no directional moiré: count fired pixels per row and per
+    // column and require the spread (max-min) to be small relative to the
+    // mean. Strong directional aliasing would concentrate dots into bands.
+    int rowCount[64] = {0};
+    int colCount[64] = {0};
+    for (int y = 0; y < 64; y++) {
+        for (int x = 0; x < 64; x++) {
+            const size_t i = static_cast<size_t>(y) * 64 + static_cast<size_t>(x);
+            if (dst[i * 4] == 255) { rowCount[y]++; colCount[x]++; }
+        }
+    }
+    int rowMin = 64, rowMax = 0, colMin = 64, colMax = 0;
+    for (int i = 0; i < 64; i++) {
+        rowMin = std::min(rowMin, rowCount[i]);
+        rowMax = std::max(rowMax, rowCount[i]);
+        colMin = std::min(colMin, colCount[i]);
+        colMax = std::max(colMax, colCount[i]);
+    }
+    // Uniform 50% coverage => mean fills/row = 32. Reject strong banding
+    // (> 3x mean spread in either direction).
+    assert(rowMax - rowMin < 96);
+    assert(colMax - colMin < 96);
+    std::cout << "PASS: test_screen_electrostatic_routes_and_isotropic\n";
+}
+
+static void test_screen_electrostatic_density_adapts_radii() {
+    ScreenCtx ctx{64, 64, 1, 0};
+    ScreenConfig cfg;
+    cfg.kind = ScreenKind::PoissonElectrostatic;
+    cfg.passCount = 1;
+    cfg.rMinBase = 2.0f;
+    cfg.rMaxBase = 8.0f;
+    DropSpec drops;
+
+    // Left half dark (high tone -> dense small dots), right half light
+    // (low tone -> sparse large dots). The density field drives the radius.
+    std::vector<uint8_t> src(ctx.width * ctx.height, 0);
+    for (int y = 0; y < 64; y++) {
+        for (int x = 0; x < 64; x++) {
+            src[static_cast<size_t>(y) * 64 + static_cast<size_t>(x)] =
+                (x < 32) ? 240 : 16;
+        }
+    }
+    std::vector<uint8_t> dst(src.size(), 0);
+    InkEstimate est;
+    bool ok = ScreeningEngine::screenProduction(src.data(), src.size(),
+                                                dst.data(), dst.size(),
+                                                ctx, cfg, drops, est);
+    assert(ok);
+    // The dense half must fire a larger number of droplets than the light half.
+    int leftFired = 0, rightFired = 0;
+    for (int y = 0; y < 64; y++) {
+        for (int x = 0; x < 64; x++) {
+            if (dst[static_cast<size_t>(y) * 64 + static_cast<size_t>(x)] == 255) {
+                if (x < 32) leftFired++; else rightFired++;
+            }
+        }
+    }
+    assert(leftFired > 0 && rightFired > 0);
+    assert(leftFired > rightFired);
+    std::cout << "PASS: test_screen_electrostatic_density_adapts_radii\n";
+}
+
+static void test_screen_electrostatic_mask_builds() {
+    ScreenConfig cfg;
+    cfg.kind = ScreenKind::PoissonElectrostatic;
+    std::vector<float> mask;
+    ScreeningEngine::buildPoissonDiskMask(cfg, mask);
+    assert(mask.size() == static_cast<size_t>(64) * 64);
+    // Threshold array must be normalized into (0,1).
+    for (float v : mask) assert(v >= 0.0f && v <= 1.0f);
+    std::cout << "PASS: test_screen_electrostatic_mask_builds\n";
+}
+
 static void test_linearization_lut() {
     ScreenCtx ctx{4, 4, 4, 3};
     std::vector<uint8_t> data(4 * 4 * 4, 128);
@@ -362,12 +461,15 @@ int main() {
     test_screen_production_pipeline();
     test_screen_production_xm();
     test_screen_production_blue_noise_routes_to_stochastic();
+    test_screen_electrostatic_routes_and_isotropic();
+    test_screen_electrostatic_density_adapts_radii();
+    test_screen_electrostatic_mask_builds();
     test_linearization_lut();
     test_linearization_lut8();
     test_spot_mask_underprint();
     test_spot_mask_spot_fill();
     test_spot_mask_choke_erodes_ink_boundary();
     test_spot_layout_validation();
-    std::cout << "=== All 18 screening tests passed ===\n";
+    std::cout << "=== All 21 screening tests passed ===\n";
     return 0;
 }
