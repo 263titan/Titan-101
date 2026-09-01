@@ -12,6 +12,7 @@ pub mod g7;
 pub mod gamut;
 pub mod icc;
 pub mod multispectral;
+pub mod riemannian;
 pub mod spectral;
 pub mod spectral_metrics;
 pub mod spectral_optimizer;
@@ -28,6 +29,7 @@ pub use g7::*;
 pub use gamut::*;
 pub use icc::*;
 pub use multispectral::*;
+pub use riemannian::*;
 pub use spectral::*;
 pub use spectral_metrics::*;
 // spectral_optimizer is accessed via titancolor::spectral_optimizer::* (no glob

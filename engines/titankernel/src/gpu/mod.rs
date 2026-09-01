@@ -6,6 +6,8 @@ use std::collections::HashMap;
 pub mod compute;
 
 pub use compute::{ComputeKernelDispatcher, ICC_LUT_GRID, IccLut3D, ICC_LUT_SHADER_WGSL};
+pub mod riemannian_geodesic;
+pub use riemannian_geodesic::{LabPair, RiemannianBatchEvaluator, RiemannianBatchResult, RIEMANNIAN_GEODESIC_WGSL};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum GpuBackend {

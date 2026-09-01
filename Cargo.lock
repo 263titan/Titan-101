@@ -2399,6 +2399,7 @@ name = "titancolor"
 version = "0.1.0"
 dependencies = [
  "criterion",
+ "nalgebra",
  "proptest",
  "serde",
 ]
@@ -2418,9 +2419,11 @@ name = "titankernel"
 version = "0.1.0"
 dependencies = [
  "criterion",
+ "nalgebra",
  "parking_lot",
  "proptest",
  "serde",
+ "titancolor",
 ]
 
 [[package]]
