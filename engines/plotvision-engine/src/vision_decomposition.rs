@@ -312,7 +312,7 @@ impl<'a> VisionDecomposer<'a> {
         }
         // Scan horizontal ramps: monotonic intensity across a wide span with
         // small per-step deltas => classic banding candidate.
-        let mut step_min = u8::MAX;
+        let mut step_min = u32::MAX;
         let mut ramps: Vec<(usize, usize, usize)> = Vec::new(); // (y, startx, endx)
         for y in 1..(h - 1) {
             let mut start = 0usize;
@@ -320,7 +320,7 @@ impl<'a> VisionDecomposer<'a> {
             for x in 1..w {
                 let cur = luma.pixels[y * w + x] as i32;
                 let prev = luma.pixels[y * w + x - 1] as i32;
-                let delta = (cur - prev).abs() as u8;
+                let delta = (cur - prev).unsigned_abs();
                 if delta <= 4 && x - start > 16 {
                     if delta < step_min {
                         step_min = delta;
