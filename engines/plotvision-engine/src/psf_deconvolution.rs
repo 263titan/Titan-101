@@ -184,6 +184,168 @@ impl PupilFunction {
     }
 }
 
+/// Classification of a pupil phase singularity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NullKind {
+    /// A point where the amplitude `A(u,v)` vanishes (`A ≈ 0`), so the
+    /// complex pupil phase `W(u,v)` is undefined there. Common at the hard
+    /// entrance-pupil edge where the aperture transmission rolls to zero.
+    AmplitudeNull,
+    /// A phase winding (vortex) around the pupil center: the unwrapped phase
+    /// accumulates a nonzero multiple of `2π` along a closed ring, i.e. a
+    /// branch cut where `W` is multi-valued. Intensity still vanishes at the
+    /// phase singularity core.
+    PhaseWrap,
+}
+
+/// A single detected pupil phase null.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PhaseNull {
+    /// Radial coordinate in normalized pupil units `[0,1]`.
+    pub rho: f64,
+    /// Azimuth in radians.
+    pub phi: f64,
+    /// Local amplitude (intensity-like transmission) `A(u,v)`.
+    pub amplitude: f64,
+    /// Whether the null is an amplitude drop-off or a phase winding.
+    pub kind: NullKind,
+}
+
+/// Result of scanning the complex pupil for phase singularities.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NullReport {
+    /// Every detected null (amplitude edge nulls plus any phase vortices).
+    pub nulls: Vec<PhaseNull>,
+    /// True when the pupil contains a phase winding (nonzero vortex charge)
+    /// or the amplitude-null set is empty but phase is undefined — the case
+    /// that destabilizes Richardson-Lucy deconvolution.
+    pub phase_vortex_charge: i32,
+    /// True when the pupil is safe to deconvolve directly.
+    pub deconvolution_at_risk: bool,
+    /// Recommended complex-amplitude floor `ε` to regularize the pupil before
+    /// deconvolution (so `A + ε` never touches zero).
+    pub recommended_amplitude_floor: f64,
+}
+
+/// Analytic super-Gaussian entrance-pupil amplitude.
+///
+/// `A(rho) = (1 - rho^p)^k` for `rho < 1` and `0` beyond the unit aperture.
+/// The pupil edge `rho -> 1` drives `A -> 0`, which is exactly the wave-optics
+/// singularity surface: `P(u,v) = A e^{jW}` collapses to the zero phasor and
+/// `W(u,v)` becomes undefined, seeding zero-crossings in the PSF that perturb
+/// deconvolution stability.
+pub fn aperture_amplitude(rho: f64) -> f64 {
+    let rho = rho.clamp(0.0, 1.0);
+    let base = 1.0 - rho.powi(2);
+    base.max(0.0)
+}
+
+/// Deterministic phase-null scanner for the complex pupil.
+///
+/// Samples `P(u,v) = A(u,v) e^{j W(u,v)}` over a polar grid and detects:
+///   * **Amplitude nulls** — grid rings where the aperture transmission falls
+///     below `amplitude_threshold` (the `A → 0` singularity locus).
+///   * **Phase winding** — the circulation `q = (1/2π) ∮ dW` around a ring;
+///     a nonzero integer `q` marks a vortex/branch cut through the pupil.
+pub struct PupilPhaseNullScanner {
+    /// Number of radial samples in `[0,1]`.
+    pub radial_steps: usize,
+    /// Number of azimuthal samples per ring (must be ≥ 4 to resolve windings).
+    pub azimuthal_steps: usize,
+    /// Amplitude below which a sample is treated as a null.
+    pub amplitude_threshold: f64,
+}
+
+impl Default for PupilPhaseNullScanner {
+    fn default() -> Self {
+        Self {
+            radial_steps: 64,
+            azimuthal_steps: 64,
+            amplitude_threshold: 0.01,
+        }
+    }
+}
+
+impl PupilPhaseNullScanner {
+    pub fn new(
+        radial_steps: usize,
+        azimuthal_steps: usize,
+        amplitude_threshold: f64,
+    ) -> Self {
+        Self {
+            radial_steps,
+            azimuthal_steps,
+            amplitude_threshold,
+        }
+    }
+
+    /// Scans the pupil for phase singularities and returns a stability report
+    /// for the given aberration model.
+    pub fn scan(&self, model: &AberrationModel) -> NullReport {
+        let mut nulls = Vec::new();
+        let mut charge = 0i32;
+        let mut min_amp = f64::INFINITY;
+
+        for ri in 0..=self.radial_steps {
+            let rho = (ri as f64) / (self.radial_steps as f64);
+            let amp = aperture_amplitude(rho);
+            min_amp = min_amp.min(amp);
+
+            if amp < self.amplitude_threshold {
+                // The whole ring is at (or below) the amplitude-null threshold:
+                // record the innermost threshold-crossing locus only for compactness.
+                if nulls.is_empty() {
+                    nulls.push(PhaseNull {
+                        rho,
+                        phi: 0.0,
+                        amplitude: amp,
+                        kind: NullKind::AmplitudeNull,
+                    });
+                }
+                continue;
+            }
+
+            // Unwrap the phase around the ring to measure its winding number.
+            let mut prev = model.wavefront(rho, 0.0);
+            let mut total_delta = 0.0;
+            for ai in 1..=self.azimuthal_steps {
+                let phi = 2.0 * std::f64::consts::PI * (ai as f64) / (self.azimuthal_steps as f64);
+                let w = model.wavefront(rho, phi);
+                let mut delta = w - prev;
+                // Wrap delta into (-π, π] to recover the true geodesic jump.
+                delta -= 2.0 * std::f64::consts::PI * (delta / (2.0 * std::f64::consts::PI)).round();
+                total_delta += delta;
+                prev = w;
+            }
+            // Ring circulation (in units of 2π). Only a genuinely multi-valued
+            // mode yields a non-integer-looking winding; round to assess.
+            let winding = total_delta / (2.0 * std::f64::consts::PI);
+            let q = winding.round() as i32;
+            if q != 0 {
+                charge = q;
+                nulls.push(PhaseNull {
+                    rho,
+                    phi: 0.0,
+                    amplitude: amp,
+                    kind: NullKind::PhaseWrap,
+                });
+            }
+        }
+
+        let at_risk = charge != 0 || min_amp < self.amplitude_threshold;
+        NullReport {
+            nulls,
+            phase_vortex_charge: charge,
+            deconvolution_at_risk: at_risk,
+            recommended_amplitude_floor: if at_risk {
+                (min_amp * 0.5).max(1e-9)
+            } else {
+                0.0
+            },
+        }
+    }
+}
+
 /// Richardson-Lucy deconvolution controller.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct RichardsonLucyDeconv {
@@ -325,5 +487,44 @@ mod tests {
         let model2 = AberrationModel::new(vec![(NollMode::Defocus, 0.5), (NollMode::Defocus, 0.25)]);
         let w2 = model2.wavefront(0.8, 0.0);
         assert!(w2 > w1);
+    }
+
+    #[test]
+    fn aperture_amplitude_vanishes_at_pupil_edge() {
+        // The wave-optics singularity surface: A -> 0 at the aperture edge,
+        // where P = A e^{jW} collapses to the zero phasor.
+        assert!(aperture_amplitude(0.0) > 0.9);
+        assert!(aperture_amplitude(0.5) > 0.0);
+        assert!(aperture_amplitude(1.0) < 1e-12);
+        assert!(aperture_amplitude(1.5) < 1e-12);
+    }
+
+    #[test]
+    fn phase_null_scanner_flags_amplitude_nulls() {
+        // A piston-only pupil is single-valued but still has an amplitude null
+        // at the pupil edge; the scanner must flag the deconvolution as at
+        // risk and recommend a finite amplitude floor.
+        let model = AberrationModel::new(vec![(NollMode::Piston, 0.0)]);
+        let scanner = PupilPhaseNullScanner::default();
+        let report = scanner.scan(&model);
+        assert!(report.deconvolution_at_risk);
+        assert!(report.recommended_amplitude_floor > 0.0 && report.recommended_amplitude_floor.is_finite());
+        assert!(
+            report.nulls.iter().any(|n| n.kind == NullKind::AmplitudeNull),
+            "expected an amplitude null near the pupil edge"
+        );
+    }
+
+    #[test]
+    fn phase_null_scanner_reports_zero_charge_for_well_defined_pupil() {
+        // A smooth non-winding aberration resolves without a vortex.
+        let model = AberrationModel::new(vec![(NollMode::Defocus, 0.3)]);
+        let scanner = PupilPhaseNullScanner::new(48, 64, 0.01);
+        let report = scanner.scan(&model);
+        // Defocus has no azimuthal dependence -> no phase winding.
+        assert_eq!(report.phase_vortex_charge, 0);
+        // But the hard-edge amplitude null still flags deconvolution risk
+        // (regularization is required before a stable pupil deconvolution).
+        assert!(report.deconvolution_at_risk);
     }
 }

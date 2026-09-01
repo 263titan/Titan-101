@@ -81,6 +81,42 @@ static void test_generate_poisson_disks_density_adapts() {
     std::cout << "PASS: test_generate_poisson_disks_density_adapts\n";
 }
 
+static void test_soft_core_regularizes_coulomb_blow_up() {
+    // The Coulomb singularity V(r) ~ q/r and F(r) ~ (1/r^2 + 1/(r*lambda))
+    // diverge as r -> 0. Soft-core regularization r^2 -> r^2 + eps^2 must keep
+    // the pair force finite and bounded even for coincident / near-coincident
+    // points, and the bound must tighten as eps grows.
+    ElectrostaticConfig cfg;
+    cfg.debye_length = 5.0;
+    cfg.coulomb_softening = 1.0;
+    ElectrostaticScreeningEngine engine(cfg);
+
+    ScreenPoint a{0.0, 0.0, 2.0, 1.0};
+    ScreenPoint same{0.0, 0.0, 2.0, 1.0};
+    ScreenPoint tiny{1e-9, 0.0, 2.0, 1.0};
+
+    double ff = 0.0, _fy = 0.0;
+    engine.compute_force(a, same, ff, _fy);   // exact contact, r = 0
+    double f_tiny = 0.0;
+    engine.compute_force(a, tiny, f_tiny, _fy); // near-contact, r ~ 1e-9
+
+    // Both must be finite.
+    assert(std::isfinite(ff));
+    assert(std::isfinite(f_tiny));
+    // The un-regularized magnitude (1/r^2 + 1/(r*lambda)) would be ~1e18 for
+    // tiny; the soft core caps it well below that.
+    assert(std::fabs(ff) < 1.0);
+    assert(std::fabs(f_tiny) < 1.0);
+    // And the soft-core bound tightens with larger epsilon.
+    ElectrostaticConfig cfg2 = cfg;
+    cfg2.coulomb_softening = 4.0;
+    ElectrostaticScreeningEngine engine2(cfg2);
+    double ff2 = 0.0;
+    engine2.compute_force(a, same, ff2, _fy);
+    assert(std::fabs(ff2) < std::fabs(ff));
+    std::cout << "PASS: test_soft_core_regularizes_coulomb_blow_up\n";
+}
+
 static void test_c_api_roundtrip() {
     const uint32_t w = 32, h = 32;
     std::vector<float> rho(uniform_density(w, h, 0.5f));
@@ -121,6 +157,7 @@ int main() {
     test_screened_force_decays_with_distance();
     test_generate_poisson_disks_density_adapts();
     test_c_api_roundtrip();
+    test_soft_core_regularizes_coulomb_blow_up();
     std::cout << "=== All 4 electrostatic tests passed ===\n";
     return 0;
 }

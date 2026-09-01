@@ -42,6 +42,12 @@ struct ElectrostaticConfig {
     size_t max_candidates = 30;       // dart-throwing candidates per active seed
     size_t relaxation_steps = 15;     // screened-Coulomb relaxation iterations
     double relaxation_step_size = 0.2;// relaxation step (px per iteration)
+    // Soft-core Coulomb regularization epsilon (px). The screened potential
+    //   V(r) = (q_i q_j / r) * exp(-r / lambda_D)
+    // and force blow up as r -> 0. Replacing r^2 with r^2 + eps^2 in the force
+    // denominator bounds the pairwise repulsion to a finite maximum at small
+    // separation, removing the Coulomb distance singularity during relaxation.
+    double coulomb_softening = 1.0;   // eps (px), soft-core radius
 };
 
 // Reusable Poisson-disk + screened-Coulomb engine. Stateless w.r.t. instance
@@ -61,20 +67,29 @@ public:
         return std::clamp(r, config_.r_min_base, config_.r_max_base);
     }
 
-    // Screened Coulomb force on p1 due to p2:
-    //   F = q_1 q_2 * (1/r^2 + 1/(r*lambda_D)) * exp(-r/lambda_D) * r_hat
+    // Screened Coulomb force on p1 due to p2 (soft-core regularized):
+    //   F = q_1 q_2 * (1/r_s^2 + 1/(r_s*lambda_D)) * exp(-r/lambda_D) * r_hat
+    // where r_s = sqrt(r^2 + eps^2) uses the soft-core regulated radius, so the
+    // repulsion saturates to a finite maximum as r -> 0 instead of diverging.
     // Repulsive for equal-sign charges (dots move apart to fill voids).
     inline void compute_force(const ScreenPoint& p1, const ScreenPoint& p2,
                               double& fx, double& fy) const {
         const double dx = p1.x - p2.x;
         const double dy = p1.y - p2.y;
         const double r_sq = dx * dx + dy * dy;
-        if (r_sq < 1e-6) { fx = 0.0; fy = 0.0; return; }
-        const double r = std::sqrt(r_sq);
+        const double eps_sq =
+            config_.coulomb_softening * config_.coulomb_softening;
+        const double core_sq = r_sq + eps_sq;       // r^2 + eps^2 (never zero)
         const double lambda = config_.debye_length;
+        const double r = std::sqrt(r_sq);
+        const double r_core = std::sqrt(core_sq);   // soft-core radius
         const double screened = std::exp(-r / lambda);
         const double mag = p1.charge * p2.charge *
-                           (1.0 / r_sq + 1.0 / (r * lambda)) * screened;
+                           (1.0 / core_sq + 1.0 / (r_core * lambda)) * screened;
+        // Direction uses the non-core separation; magnitude is regularized so a
+        // zero-offset pair (r=0) produces a bounded force along an arbitrary
+        // but deterministic heading (fx=fy=0 here when dx=dy=0).
+        if (r_sq < 1e-30) { fx = 0.0; fy = 0.0; return; }
         fx = mag * (dx / r);
         fy = mag * (dy / r);
     }

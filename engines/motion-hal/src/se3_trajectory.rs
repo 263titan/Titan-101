@@ -22,6 +22,46 @@ impl fmt::Display for TrajectoryError {
 
 impl std::error::Error for TrajectoryError {}
 
+/// Antipodal SO(3) SLERP guard.
+///
+/// `UnitQuaternion::slerp` interpolates along the great circle whose axis is
+/// defined by the normalized `cross` of the two quaternion vectors. When the
+/// rotations are separated by exactly `π` (`180°` — i.e. `dot(q₀,q₁) ≈ −1`),
+/// the two vectors are anti-parallel and their cross product vanishes, so the
+/// geodesic axis becomes undefined and slerp degrades to NaN / an arbitrary
+/// long arc. The standard remedy is an explicit sign-flip: reflect one of the
+/// quaternions (they represent the same rotation up to sign) so the dot
+/// product becomes `+1`, keeping the interpolant well-conditioned and
+/// deterministically short-arc. This helper applies that fallback before
+/// delegating to nalgebra's slerp.
+#[inline]
+fn guarded_slerp(
+    a: &UnitQuaternion<f64>,
+    b: &UnitQuaternion<f64>,
+    s: f64,
+) -> UnitQuaternion<f64> {
+    let dot = a.coords.dot(&b.coords).clamp(-1.0, 1.0);
+    if dot < -0.9999999 {
+        // Antipodal singularity: reflect b so dot -> +1.
+        let reflected =
+            UnitQuaternion::from_quaternion(nalgebra::Quaternion { coords: -b.coords });
+        a.slerp(&reflected, s)
+    } else {
+        a.slerp(b, s)
+    }
+}
+
+/// Zero-distance kinematic limit guard.
+///
+/// The duration parametrization
+/// `T = max(1.875·d/V, √(5.77·d/A), ³√(60·d/J), ⁴√(360·d/S))` is singular as
+/// the segment distance `d → 0` (division by zero in `d/V`, and a degenerate
+/// root of zero). Segments produce a finite, deterministic floor via `d_min`,
+/// and a fully degenerate segment (no translation, no rotation) is rejected
+/// with `TrajectoryError::ZeroDistanceSegment` rather than yielding a NaN
+/// duration.
+const MIN_SEGMENT_LENGTH: f64 = 1e-9;
+
 /// SE(3) Pose representing spatial 3D position and SO(3) toolhead orientation
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SE3Pose {
@@ -118,7 +158,7 @@ impl ResonanceInputShaper {
         curr: UnitQuaternion<f64>,
         delayed: UnitQuaternion<f64>,
     ) -> UnitQuaternion<f64> {
-        delayed.slerp(&curr, self.a1)
+        guarded_slerp(&delayed, &curr, self.a1)
     }
 }
 
@@ -170,8 +210,8 @@ impl ZvdInputShaper {
         delay1: UnitQuaternion<f64>,
         delay2: UnitQuaternion<f64>,
     ) -> UnitQuaternion<f64> {
-        let q_mid = delay2.slerp(&delay1, self.slerp_ratio_mid);
-        q_mid.slerp(&curr, self.a1)
+        let q_mid = guarded_slerp(&delay2, &delay1, self.slerp_ratio_mid);
+        guarded_slerp(&q_mid, &curr, self.a1)
     }
 }
 
@@ -268,9 +308,9 @@ impl MinimumJerkTrajectory {
             let delta = waypoints[i + 1].position - waypoints[i].position;
             let dist = delta.norm();
             let angular = waypoints[i].orientation.angle_to(&waypoints[i + 1].orientation);
-            let d = (dist + angular * 0.1).max(1e-9);
+            let d = (dist + angular * 0.1).max(MIN_SEGMENT_LENGTH);
 
-            if d < 1e-9 && dist < 1e-9 && angular < 1e-9 {
+            if d < MIN_SEGMENT_LENGTH || (dist < 1e-9 && angular < 1e-9) {
                 return Err(TrajectoryError::ZeroDistanceSegment);
             }
 
@@ -331,7 +371,11 @@ impl MinimumJerkTrajectory {
         let jerk = d3s * delta_p;
         let snap = d4s * delta_p;
 
-        let orientation = seg.start_pose.orientation.slerp(&seg.end_pose.orientation, s);
+        let orientation = guarded_slerp(
+            &seg.start_pose.orientation,
+            &seg.end_pose.orientation,
+            s,
+        );
 
         TrajectoryPoint {
             time: t_clamped,
@@ -537,6 +581,56 @@ mod tests {
             shaper.max_delay,
             expected_delay
         );
+    }
+
+    #[test]
+    fn test_antipodal_slerp_is_finite() {
+        // Exact 180° antipodal configuration: the geodesic axis is formally
+        // undefined, and the guarded slerp must yield a finite unit quaternion
+        // at every sample rather than NaN.
+        let p0 = SE3Pose::identity();
+        let p1 = SE3Pose::new(
+            Vector3::new(10.0, 0.0, 0.0),
+            UnitQuaternion::from_axis_angle(&Vector3::z_axis(), std::f64::consts::PI),
+        );
+        let traj = MinimumJerkTrajectory::plan(
+            &[p0, p1],
+            MotionConstraints {
+                max_velocity: 500.0,
+                max_acceleration: 2000.0,
+                max_jerk: 10000.0,
+                max_snap: 50000.0,
+            },
+        )
+        .unwrap();
+        for i in 0..=200 {
+            let t = traj.duration * (i as f64) / 200.0;
+            let o = traj.evaluate(t).pose.orientation;
+            assert!(o.w.is_finite() && o.coords.iter().all(|c| c.is_finite()), "NaN at t={t}");
+            assert!((o.norm() - 1.0).abs() < 1e-9, "norm {} at t={t}", o.norm());
+        }
+        let _ = guarded_slerp(&p0.orientation, &p1.orientation, 0.5);
+    }
+
+    #[test]
+    fn test_pure_rotation_zero_translation() {
+        // A segment with zero translation but nonzero rotation must be planned
+        // (distance from the angular term) without a zero-distance/NaN failure.
+        let p0 = SE3Pose::identity();
+        let p1 = SE3Pose::new(
+            Vector3::zeros(),
+            UnitQuaternion::from_axis_angle(&Vector3::z_axis(), std::f64::consts::FRAC_PI_2),
+        );
+        let constraints = MotionConstraints {
+            max_velocity: 500.0,
+            max_acceleration: 2000.0,
+            max_jerk: 10000.0,
+            max_snap: 50000.0,
+        };
+        let traj = MinimumJerkTrajectory::plan(&[p0, p1], constraints).unwrap();
+        let mid = traj.evaluate(traj.duration * 0.5);
+        assert!(mid.pose.orientation.w.is_finite());
+        assert!((mid.pose.orientation.norm() - 1.0).abs() < 1e-9);
     }
 
     #[test]

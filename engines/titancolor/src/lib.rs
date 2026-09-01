@@ -15,6 +15,7 @@ pub mod multispectral;
 pub mod riemannian;
 pub mod spectral;
 pub mod spectral_metrics;
+pub mod geodesic_shooting;
 pub mod spectral_optimizer;
 pub mod spot;
 pub mod types;
@@ -32,6 +33,7 @@ pub use multispectral::*;
 pub use riemannian::*;
 pub use spectral::*;
 pub use spectral_metrics::*;
+pub use geodesic_shooting::*;
 // spectral_optimizer is accessed via titancolor::spectral_optimizer::* (no glob
 // re-export to avoid SubstrateProperties name collision with ai_spectro).
 pub use spot::*;
