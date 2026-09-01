@@ -9,6 +9,7 @@ pub mod inline_camera;
 pub mod interface;
 pub mod mark_profiles;
 pub mod pipeline;
+pub mod psf_deconvolution;
 pub mod registration;
 pub mod types;
 
@@ -34,6 +35,9 @@ pub use pipeline::{
     BarcodeData, CommandType, CutJob, CutJobMetadata, CutPath, ExecutionChainManager,
     MarginBarcodeDecoder, RegistrationResult, ToolpathCommand, generate_toolpath,
     interpolate_continuous_transform,
+};
+pub use psf_deconvolution::{
+    AberrationModel, NollMode, PupilFunction, RichardsonLucyDeconv, zernike_wavefront,
 };
 pub use registration::Point2D;
 pub use registration::{
