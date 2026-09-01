@@ -16,7 +16,6 @@ import { createLogger, TITAN_VERSION } from '@titan/common';
 import { AuthClient } from '@titan/networking';
 import type { AuthConfig } from '@titan/networking';
 import {
-  ALL_TITAN_PROFILES,
   TITAN_SUMMARIES,
   resolveProfileByName,
   profileByName,
