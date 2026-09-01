@@ -13,9 +13,9 @@ pub mod profile_optimizer;
 pub mod psf_deconvolution;
 pub mod registration;
 pub mod resolution_matrix;
+pub mod types;
 pub mod underwhite_choke;
 pub mod vision_decomposition;
-pub mod types;
 
 pub use calibrate::{distort_point, estimate_radial_distortion, undistort_point};
 pub use contour::{
@@ -40,26 +40,24 @@ pub use pipeline::{
     MarginBarcodeDecoder, RegistrationResult, ToolpathCommand, generate_toolpath,
     interpolate_continuous_transform,
 };
-pub use psf_deconvolution::{
-    AberrationModel, NollMode, PupilFunction, RichardsonLucyDeconv, zernike_wavefront,
-};
 pub use profile_optimizer::{
     ClipMode, DEFAULT_TAC_THRESHOLD, DetectedArtworkFeature, ProfileOptimizer, RenderPlan,
     ScreenMode,
 };
-pub use underwhite_choke::{
-    ChokeConfig, UnderwhiteChokeEngine, UnderwhiteResult, presence_mask,
+pub use psf_deconvolution::{
+    AberrationModel, NollMode, PupilFunction, RichardsonLucyDeconv, zernike_wavefront,
 };
-pub use vision_decomposition::{
-    BandingRisk, CpuSemanticClassifier, DecompositionConfig, DecompositionResult, FineFeature,
-    OnnxVisionInference, SemanticZone, VisionDecomposer, ZoneKind,
-};
-pub use resolution_matrix::*;
 pub use registration::Point2D;
 pub use registration::{
     AffineTransform2D, RegistrationPipeline, RegistrationSolver, ThreadedRegistrationPipeline,
 };
+pub use resolution_matrix::*;
 pub use types::*;
+pub use underwhite_choke::{ChokeConfig, UnderwhiteChokeEngine, UnderwhiteResult, presence_mask};
+pub use vision_decomposition::{
+    BandingRisk, CpuSemanticClassifier, DecompositionConfig, DecompositionResult, FineFeature,
+    OnnxVisionInference, SemanticZone, VisionDecomposer, ZoneKind,
+};
 
 pub const fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")

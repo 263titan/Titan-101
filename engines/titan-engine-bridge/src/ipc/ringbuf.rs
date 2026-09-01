@@ -16,8 +16,8 @@
 // bytes verbatim without reallocating or repacking.
 
 use super::osmmap::OsMmapHandle;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 /// Size of the ring bookkeeping header in bytes. Each cursor (seq/wp/rp) sits
@@ -347,7 +347,9 @@ impl RingBufferMmap {
         // Publish: Release-store wp so the consumer sees a fully-written slot.
         unsafe {
             (*self.header).seq.fetch_add(1, Ordering::Relaxed);
-            (*self.header).wp.store(head.wrapping_add(1), Ordering::Release);
+            (*self.header)
+                .wp
+                .store(head.wrapping_add(1), Ordering::Release);
         }
         self.bytes_written
             .fetch_add(written as u64, Ordering::Relaxed);
@@ -371,7 +373,9 @@ impl RingBufferMmap {
         slot[..frame.len()].copy_from_slice(frame);
         unsafe {
             (*self.header).seq.fetch_add(1, Ordering::Relaxed);
-            (*self.header).wp.store(head.wrapping_add(1), Ordering::Release);
+            (*self.header)
+                .wp
+                .store(head.wrapping_add(1), Ordering::Release);
         }
         self.bytes_written
             .fetch_add(frame.len() as u64, Ordering::Relaxed);
@@ -387,7 +391,11 @@ impl RingBufferMmap {
             return None;
         }
         let slot = unsafe { core::slice::from_raw_parts(self.slot_ptr(tail), self.slot_len) };
-        Some(ReadGuard { ring: self, index: tail, slot })
+        Some(ReadGuard {
+            ring: self,
+            index: tail,
+            slot,
+        })
     }
 
     /// Peek the oldest unread frame WITHOUT consuming it. Returns
@@ -426,7 +434,9 @@ impl RingBufferMmap {
             .map(|(_offset, len)| len)
             .unwrap_or(self.slot_len);
         unsafe {
-            (*self.header).rp.store(tail.wrapping_add(1), Ordering::Release);
+            (*self.header)
+                .rp
+                .store(tail.wrapping_add(1), Ordering::Release);
         }
         self.bytes_read
             .fetch_add(frame_len as u64, Ordering::Relaxed);
@@ -563,7 +573,9 @@ impl Drop for ReadGuard<'_> {
     fn drop(&mut self) {
         // Commit the read by advancing rp (Release).
         unsafe {
-            (*self.ring.header).rp.store(self.index.wrapping_add(1), Ordering::Release);
+            (*self.ring.header)
+                .rp
+                .store(self.index.wrapping_add(1), Ordering::Release);
         }
     }
 }
@@ -636,9 +648,7 @@ mod tests {
     fn single_slot_roundtrip() {
         let ring = RingBufferMmap::create(4, 64).unwrap();
         let payload = vec![7u8; 40];
-        let written = ring
-            .try_write(1, 3, 0x01, 0, &payload)
-            .unwrap();
+        let written = ring.try_write(1, 3, 0x01, 0, &payload).unwrap();
         assert_eq!(written, BYHX_HEADER_LEN + 40 + BYHX_CHECKSUM_LEN);
         assert_eq!(ring.occupancy(), 1);
 
@@ -803,8 +813,7 @@ mod tests {
         assert!(offset % ring.slot_len() == 0, "frame is slot-aligned");
 
         // Read the frame region zero-copy.
-        let frame =
-            unsafe { core::slice::from_raw_parts(ring.data_ptr().add(offset), frame_len) };
+        let frame = unsafe { core::slice::from_raw_parts(ring.data_ptr().add(offset), frame_len) };
         let hdr = ByhxFrameHeader::parse(frame).unwrap();
         assert_eq!(hdr.command, CMD_DATA);
         assert_eq!(hdr.channel_id, 3);
@@ -834,7 +843,10 @@ mod tests {
 
         assert!(ring.try_peek_frame().is_some(), "first frame peeked");
         // Peek must not have advanced rp -> still full.
-        assert_eq!(ring.try_write(2, 0, 0x01, 0, &payload), Err(RingError::Full));
+        assert_eq!(
+            ring.try_write(2, 0, 0x01, 0, &payload),
+            Err(RingError::Full)
+        );
 
         // Commit one, then the producer can write again.
         assert!(ring.commit_one());

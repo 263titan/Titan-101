@@ -79,9 +79,7 @@ impl TitanResolutionProfile {
         if n == 1 {
             return vec![0.5 * (self.min_drop_volume_pl + self.max_drop_volume_pl)];
         }
-        let t = (self.max_drop_volume_pl / self.min_drop_volume_pl)
-            .ln()
-            / (n as f32 - 1.0);
+        let t = (self.max_drop_volume_pl / self.min_drop_volume_pl).ln() / (n as f32 - 1.0);
         (0..n)
             .map(|i| self.min_drop_volume_pl * (t * i as f32).exp())
             .collect()
@@ -265,8 +263,10 @@ impl ResolutionRenderConfig {
             synthesize_varnish: self.profile.dpi_y >= 2880,
             ink_edge_choke_px: self.profile.default_choke_px.round() as u32,
             rationale: vec![
-                format!("{} resolution grid {:.2}x{:.2} µm", self.profile.name,
-                        self.carriage_grid_step_um, self.media_grid_step_um),
+                format!(
+                    "{} resolution grid {:.2}x{:.2} µm",
+                    self.profile.name, self.carriage_grid_step_um, self.media_grid_step_um
+                ),
                 format!("VSDT ladder {:?} pL", self.vsdt_pl),
             ],
         }
@@ -322,7 +322,11 @@ mod tests {
         let cfg = TITAN_ULTRA_HD.resolve();
         assert!(cfg.dominates_ultra_hd);
         // 2.0 px choke at 8.82 µm pitch = 17.64 µm.
-        assert!((cfg.choke_um - 17.64).abs() < 0.05, "choke {}", cfg.choke_um);
+        assert!(
+            (cfg.choke_um - 17.64).abs() < 0.05,
+            "choke {}",
+            cfg.choke_um
+        );
         assert!(cfg.media_advance_step_um < 9.0);
     }
 
@@ -352,8 +356,16 @@ mod tests {
     fn matrix_grid_steps_match_spec_table() {
         // Exact physical grid steps from the standardized Titan matrix.
         let expect = |p: &TitanResolutionProfile, sx: f64, sy: f64| {
-            assert!((p.grid_step_x_um() - sx).abs() < 0.01, "X step {} != {sx}", p.grid_step_x_um());
-            assert!((p.grid_step_y_um() - sy).abs() < 0.01, "Y step {} != {sy}", p.grid_step_y_um());
+            assert!(
+                (p.grid_step_x_um() - sx).abs() < 0.01,
+                "X step {} != {sx}",
+                p.grid_step_x_um()
+            );
+            assert!(
+                (p.grid_step_y_um() - sy).abs() < 0.01,
+                "Y step {} != {sy}",
+                p.grid_step_y_um()
+            );
         };
         expect(&TITAN_EXPRESS, 35.28, 35.28);
         expect(&TITAN_PRODUCTION, 35.28, 23.52);
@@ -363,7 +375,12 @@ mod tests {
         // Media-axis resolution must converge (non-increasing) toward Ultra-HD.
         let y = ALL_TITAN_PROFILES.map(|p| p.grid_step_y_um());
         for w in y.windows(2) {
-            assert!(w[1] <= w[0], "media step must not grow: {} then {}", w[0], w[1]);
+            assert!(
+                w[1] <= w[0],
+                "media step must not grow: {} then {}",
+                w[0],
+                w[1]
+            );
         }
     }
 
@@ -391,7 +408,10 @@ mod tests {
     #[test]
     fn profile_lookup_by_name() {
         assert_eq!(profile_by_name("Titan Precision"), Some(TITAN_PRECISION));
-        assert_eq!(profile_by_name("Titan Ultra-HD Master"), Some(TITAN_ULTRA_HD));
+        assert_eq!(
+            profile_by_name("Titan Ultra-HD Master"),
+            Some(TITAN_ULTRA_HD)
+        );
         assert_eq!(profile_by_name("nope"), None);
     }
 }

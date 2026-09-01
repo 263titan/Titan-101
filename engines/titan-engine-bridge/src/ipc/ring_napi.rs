@@ -14,8 +14,8 @@
 //   ring_commit(name) -> frees the consumed slot (advances rp)
 
 use super::ringbuf::{RingBufferMmap, RingError};
-use napi::bindgen_prelude::{Buffer, BufferSlice};
 use napi::Env;
+use napi::bindgen_prelude::{Buffer, BufferSlice};
 use napi_derive::napi;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -45,12 +45,8 @@ fn no_such_ring(name: &str) -> napi::Error {
 /// bytes each, registered under `name`.
 #[napi]
 pub fn ring_create(name: String, capacity: u32, slot_len: u32) -> napi::Result<()> {
-    let ring = RingBufferMmap::create(capacity as usize, slot_len as usize)
-        .map_err(ring_err)?;
-    registry()
-        .as_mut()
-        .unwrap()
-        .insert(name, Arc::new(ring));
+    let ring = RingBufferMmap::create(capacity as usize, slot_len as usize).map_err(ring_err)?;
+    registry().as_mut().unwrap().insert(name, Arc::new(ring));
     Ok(())
 }
 

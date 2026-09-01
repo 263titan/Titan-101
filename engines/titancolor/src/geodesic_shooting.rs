@@ -43,7 +43,10 @@ impl fmt::Display for GeodesicError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::SingularMetricTensor => {
-                write!(f, "singular metric tensor (det g = 0); inverse metric undefined")
+                write!(
+                    f,
+                    "singular metric tensor (det g = 0); inverse metric undefined"
+                )
             }
             Self::ConvergenceFailure(msg) => write!(f, "geodesic BVP convergence failure: {msg}"),
         }
@@ -128,7 +131,10 @@ impl<const N: usize> DampedShootingSolver<N> {
         let mut path = Vec::with_capacity(self.n_steps + 1);
         let mut pos = *x0;
         let vel = *v0;
-        path.push(GeodesicState { position: pos, velocity: vel });
+        path.push(GeodesicState {
+            position: pos,
+            velocity: vel,
+        });
         // RK4 over the trivial (flat) ODE ẍ = 0: exact Euler = ẋ const.
         // We still use RK4 to keep the interface identical to the curved case.
         for _ in 0..self.n_steps {
@@ -137,7 +143,10 @@ impl<const N: usize> DampedShootingSolver<N> {
             let k3 = vel;
             let k4 = vel;
             pos += (self.step / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
-            path.push(GeodesicState { position: pos, velocity: vel });
+            path.push(GeodesicState {
+                position: pos,
+                velocity: vel,
+            });
         }
         Ok(path)
     }
@@ -207,20 +216,19 @@ impl<const N: usize> DampedShootingSolver<N> {
             let mut step_accepted = false;
             for _ in 0..5 {
                 let damped_matrix = jtj + lambda * eye;
-                let delta_v0: SVector<f64, N> =
-                    if let Some(inv) = damped_matrix.try_inverse() {
-                        inv * rhs
-                    } else {
-                        // SVD pseudo-inverse fallback J† = V Σ† Uᵀ.
-                        let m = DMatrix::from_fn(N, N, |r, c| jacobian[(r, c)]);
-                        let svd = m.svd(true, true);
-                        let pseudo_inv = svd
-                            .pseudo_inverse(1e-8)
-                            .map_err(|_| GeodesicError::SingularMetricTensor)?;
-                        let rhs_d = DVector::from_column_slice(current_error.as_slice());
-                        let delta_d = pseudo_inv * rhs_d;
-                        SVector::<f64, N>::from_column_slice(delta_d.as_slice())
-                    };
+                let delta_v0: SVector<f64, N> = if let Some(inv) = damped_matrix.try_inverse() {
+                    inv * rhs
+                } else {
+                    // SVD pseudo-inverse fallback J† = V Σ† Uᵀ.
+                    let m = DMatrix::from_fn(N, N, |r, c| jacobian[(r, c)]);
+                    let svd = m.svd(true, true);
+                    let pseudo_inv = svd
+                        .pseudo_inverse(1e-8)
+                        .map_err(|_| GeodesicError::SingularMetricTensor)?;
+                    let rhs_d = DVector::from_column_slice(current_error.as_slice());
+                    let delta_d = pseudo_inv * rhs_d;
+                    SVector::<f64, N>::from_column_slice(delta_d.as_slice())
+                };
 
                 let v0_candidate = v0_guess - delta_v0;
                 let cand_path = self.integrate_curved(metric, x0, &v0_candidate)?;
@@ -268,7 +276,9 @@ mod tests {
         let p0 = SVector::<f64, 3>::new(0.0, 0.0, 0.0);
         let p1 = SVector::<f64, 3>::new(10.0, 5.0, 2.0);
 
-        let path = solver.compute_geodesic_path_damped(&metric, &p0, &p1).unwrap();
+        let path = solver
+            .compute_geodesic_path_damped(&metric, &p0, &p1)
+            .unwrap();
         let end_pos = path.last().unwrap().position;
         assert!(
             (end_pos - p1).norm() < 1e-5,

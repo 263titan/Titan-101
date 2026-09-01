@@ -102,10 +102,7 @@ impl DropSpec {
     /// Largest nominal droplet volume.
     #[must_use]
     pub fn max_drop_pl(&self) -> f32 {
-        self.pico_liters
-            .last()
-            .copied()
-            .unwrap_or(20.0)
+        self.pico_liters.last().copied().unwrap_or(20.0)
     }
 }
 
@@ -326,7 +323,11 @@ fn build_am_mask(cfg: &ScreenConfig) -> Vec<f32> {
     let n = MASK_PERIOD;
     let mut mask = vec![0.0f32; n * n];
 
-    let lpi_ratio = if cfg.lpi > 0 { cfg.lpi as f32 / 175.0 } else { 1.0 };
+    let lpi_ratio = if cfg.lpi > 0 {
+        cfg.lpi as f32 / 175.0
+    } else {
+        1.0
+    };
     // Clamp cells-per-period so the dot pitch spans ≥2 samples (avoids the
     // degenerate pitch=1 case where every pixel sits at a cell corner).
     let cells_per_dir = ((n as f32 / lpi_ratio) as usize).clamp(2, n / 2);
@@ -455,8 +456,7 @@ impl ClassicScreener {
             // Seed current row from source.
             for x in 0..width {
                 for c in 0..channels {
-                    cur[x * channels + c] =
-                        src[(y * width + x) * channels + c] as f32;
+                    cur[x * channels + c] = src[(y * width + x) * channels + c] as f32;
                 }
             }
             next.iter_mut().for_each(|v| *v = 0.0);
@@ -498,8 +498,7 @@ impl ClassicScreener {
                 }
             }
 
-            dst[y * width * channels..(y + 1) * width * channels]
-                .copy_from_slice(&out_row);
+            dst[y * width * channels..(y + 1) * width * channels].copy_from_slice(&out_row);
             std::mem::swap(&mut cur, &mut next);
         }
     }
@@ -520,7 +519,15 @@ impl ClassicScreener {
     ) {
         // Reuse the adaptive single-bit diffusion with the nozzle-health map.
         adaptive_single_bit(
-            src, width, height, channels, dst, head_severity, nozzle_count, pass, cfg,
+            src,
+            width,
+            height,
+            channels,
+            dst,
+            head_severity,
+            nozzle_count,
+            pass,
+            cfg,
         );
     }
 }
@@ -567,8 +574,7 @@ pub(crate) fn adaptive_single_bit(
 
         for x in 0..width {
             for c in 0..channels {
-                cur[x * channels + c] =
-                    src[(y * width + x) * channels + c] as f32;
+                cur[x * channels + c] = src[(y * width + x) * channels + c] as f32;
             }
         }
         next.iter_mut().for_each(|v| *v = 0.0);
@@ -610,8 +616,7 @@ pub(crate) fn adaptive_single_bit(
             }
         }
 
-        dst[y * width * channels..(y + 1) * width * channels]
-            .copy_from_slice(&out_row);
+        dst[y * width * channels..(y + 1) * width * channels].copy_from_slice(&out_row);
         std::mem::swap(&mut cur, &mut next);
     }
 }
@@ -797,7 +802,14 @@ impl AdvancedScreener {
     }
 
     /// Dynamic GCR + TAC ink limiting on continuous-tone data (port).
-    pub fn apply_gcr_and_ink_limit(data: &mut [u8], width: usize, _height: usize, channels: usize, cfg: &ScreenConfig, key_channel: usize) {
+    pub fn apply_gcr_and_ink_limit(
+        data: &mut [u8],
+        width: usize,
+        _height: usize,
+        channels: usize,
+        cfg: &ScreenConfig,
+        key_channel: usize,
+    ) {
         if channels < 4 {
             return;
         }
@@ -847,7 +859,13 @@ impl AdvancedScreener {
     }
 
     /// Integrated pass-overlap interweaving / feathering (port of applyPassInterleave).
-    pub fn apply_pass_interleave(data: &mut [u8], width: usize, height: usize, channels: usize, cfg: &ScreenConfig) {
+    pub fn apply_pass_interleave(
+        data: &mut [u8],
+        width: usize,
+        height: usize,
+        channels: usize,
+        cfg: &ScreenConfig,
+    ) {
         if cfg.pass_count < 2 {
             return;
         }
@@ -1025,26 +1043,21 @@ impl ScreeningEngine {
         // 2) GCR + ink limit (contone). Safe default K index when 4+ channels.
         let key_index = channels.saturating_sub(1).min(3);
         AdvancedScreener::apply_gcr_and_ink_limit(
-            &mut work,
-            width,
-            height,
-            channels,
-            cfg,
-            key_index,
+            &mut work, width, height, channels, cfg, key_index,
         );
 
         // 3) Screen.
         let mut dst = vec![0u8; expected];
         match cfg.kind {
-            ScreenKind::AmRosette => ClassicScreener::screen_am_rosette(
-                &work, width, height, channels, cfg, &mut dst,
-            ),
+            ScreenKind::AmRosette => {
+                ClassicScreener::screen_am_rosette(&work, width, height, channels, cfg, &mut dst)
+            }
             ScreenKind::Bayer => {
                 ClassicScreener::screen_bayer(&work, width, height, channels, cfg, &mut dst)
             }
-            ScreenKind::FloydSteinberg => ClassicScreener::screen_floyd_steinberg(
-                &work, width, height, channels, &mut dst,
-            ),
+            ScreenKind::FloydSteinberg => {
+                ClassicScreener::screen_floyd_steinberg(&work, width, height, channels, &mut dst)
+            }
             ScreenKind::AdaptiveErrorDiff if !head_severity.is_empty() => {
                 ClassicScreener::screen_adaptive_error_diff(
                     &work,
@@ -1504,7 +1517,8 @@ mod tests {
     fn engine_screen_rejects_undersized_buffer() {
         let src = vec![0u8; 10];
         let cfg = ScreenConfig::default();
-        let result = ScreeningEngine::screen(&src, 100, 100, 4, &cfg, &DropSpec::default(), &[], 0, 0);
+        let result =
+            ScreeningEngine::screen(&src, 100, 100, 4, &cfg, &DropSpec::default(), &[], 0, 0);
         assert!(result.is_none());
     }
 
@@ -1512,8 +1526,7 @@ mod tests {
     fn engine_screen_auto_rejects_undersized() {
         let src = vec![0u8; 10];
         let profile = JobProfile::default();
-        let result =
-            ScreeningEngine::screen_auto(&src, 100, 100, &profile, &DropSpec::default());
+        let result = ScreeningEngine::screen_auto(&src, 100, 100, &profile, &DropSpec::default());
         assert!(result.is_none());
     }
 
@@ -1526,4 +1539,3 @@ mod tests {
         }
     }
 }
-

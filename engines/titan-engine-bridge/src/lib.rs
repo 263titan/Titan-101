@@ -3495,9 +3495,7 @@ pub fn get_machine_profile(profile_name: String) -> serde_json::Value {
 // render stage consumes.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-use plotvision_engine::{
-    ALL_TITAN_PROFILES, ResolutionRenderConfig, TitanResolutionProfile,
-};
+use plotvision_engine::{ALL_TITAN_PROFILES, ResolutionRenderConfig, TitanResolutionProfile};
 
 /// Serializes a `TitanResolutionProfile` to a JSON object for the UI.
 fn titan_profile_to_json(p: &TitanResolutionProfile) -> serde_json::Value {

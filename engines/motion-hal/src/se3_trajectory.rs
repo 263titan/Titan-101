@@ -35,16 +35,11 @@ impl std::error::Error for TrajectoryError {}
 /// deterministically short-arc. This helper applies that fallback before
 /// delegating to nalgebra's slerp.
 #[inline]
-fn guarded_slerp(
-    a: &UnitQuaternion<f64>,
-    b: &UnitQuaternion<f64>,
-    s: f64,
-) -> UnitQuaternion<f64> {
+fn guarded_slerp(a: &UnitQuaternion<f64>, b: &UnitQuaternion<f64>, s: f64) -> UnitQuaternion<f64> {
     let dot = a.coords.dot(&b.coords).clamp(-1.0, 1.0);
     if dot < -0.9999999 {
         // Antipodal singularity: reflect b so dot -> +1.
-        let reflected =
-            UnitQuaternion::from_quaternion(nalgebra::Quaternion { coords: -b.coords });
+        let reflected = UnitQuaternion::from_quaternion(nalgebra::Quaternion { coords: -b.coords });
         a.slerp(&reflected, s)
     } else {
         a.slerp(b, s)
@@ -307,7 +302,9 @@ impl MinimumJerkTrajectory {
         for i in 0..num_segments {
             let delta = waypoints[i + 1].position - waypoints[i].position;
             let dist = delta.norm();
-            let angular = waypoints[i].orientation.angle_to(&waypoints[i + 1].orientation);
+            let angular = waypoints[i]
+                .orientation
+                .angle_to(&waypoints[i + 1].orientation);
             let d = (dist + angular * 0.1).max(MIN_SEGMENT_LENGTH);
 
             if d < MIN_SEGMENT_LENGTH || (dist < 1e-9 && angular < 1e-9) {
@@ -371,11 +368,7 @@ impl MinimumJerkTrajectory {
         let jerk = d3s * delta_p;
         let snap = d4s * delta_p;
 
-        let orientation = guarded_slerp(
-            &seg.start_pose.orientation,
-            &seg.end_pose.orientation,
-            s,
-        );
+        let orientation = guarded_slerp(&seg.start_pose.orientation, &seg.end_pose.orientation, s);
 
         TrajectoryPoint {
             time: t_clamped,
@@ -429,11 +422,23 @@ impl MinimumJerkTrajectory {
         TrajectoryPoint {
             time: t,
             pose: SE3Pose {
-                position: shaper.shape_vec(curr.pose.position, delay1.pose.position, delay2.pose.position),
-                orientation: shaper.shape_quat(curr.pose.orientation, delay1.pose.orientation, delay2.pose.orientation),
+                position: shaper.shape_vec(
+                    curr.pose.position,
+                    delay1.pose.position,
+                    delay2.pose.position,
+                ),
+                orientation: shaper.shape_quat(
+                    curr.pose.orientation,
+                    delay1.pose.orientation,
+                    delay2.pose.orientation,
+                ),
             },
             velocity: shaper.shape_vec(curr.velocity, delay1.velocity, delay2.velocity),
-            acceleration: shaper.shape_vec(curr.acceleration, delay1.acceleration, delay2.acceleration),
+            acceleration: shaper.shape_vec(
+                curr.acceleration,
+                delay1.acceleration,
+                delay2.acceleration,
+            ),
             jerk: shaper.shape_vec(curr.jerk, delay1.jerk, delay2.jerk),
             snap: shaper.shape_vec(curr.snap, delay1.snap, delay2.snap),
         }
@@ -470,7 +475,12 @@ impl MinimumJerkTrajectory {
                 ),
             },
             velocity: shaper.shape_vec(p00.velocity, p10.velocity, p01.velocity, p11.velocity),
-            acceleration: shaper.shape_vec(p00.acceleration, p10.acceleration, p01.acceleration, p11.acceleration),
+            acceleration: shaper.shape_vec(
+                p00.acceleration,
+                p10.acceleration,
+                p01.acceleration,
+                p11.acceleration,
+            ),
             jerk: shaper.shape_vec(p00.jerk, p10.jerk, p01.jerk, p11.jerk),
             snap: shaper.shape_vec(p00.snap, p10.snap, p01.snap, p11.snap),
         }
@@ -606,7 +616,10 @@ mod tests {
         for i in 0..=200 {
             let t = traj.duration * (i as f64) / 200.0;
             let o = traj.evaluate(t).pose.orientation;
-            assert!(o.w.is_finite() && o.coords.iter().all(|c| c.is_finite()), "NaN at t={t}");
+            assert!(
+                o.w.is_finite() && o.coords.iter().all(|c| c.is_finite()),
+                "NaN at t={t}"
+            );
             assert!((o.norm() - 1.0).abs() < 1e-9, "norm {} at t={t}", o.norm());
         }
         let _ = guarded_slerp(&p0.orientation, &p1.orientation, 0.5);

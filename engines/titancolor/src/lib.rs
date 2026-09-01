@@ -10,12 +10,12 @@ pub mod delta_e;
 pub mod fogra;
 pub mod g7;
 pub mod gamut;
+pub mod geodesic_shooting;
 pub mod icc;
 pub mod multispectral;
 pub mod riemannian;
 pub mod spectral;
 pub mod spectral_metrics;
-pub mod geodesic_shooting;
 pub mod spectral_optimizer;
 pub mod spot;
 pub mod types;
@@ -28,12 +28,12 @@ pub use delta_e::*;
 pub use fogra::*;
 pub use g7::*;
 pub use gamut::*;
+pub use geodesic_shooting::*;
 pub use icc::*;
 pub use multispectral::*;
 pub use riemannian::*;
 pub use spectral::*;
 pub use spectral_metrics::*;
-pub use geodesic_shooting::*;
 // spectral_optimizer is accessed via titancolor::spectral_optimizer::* (no glob
 // re-export to avoid SubstrateProperties name collision with ai_spectro).
 pub use spot::*;

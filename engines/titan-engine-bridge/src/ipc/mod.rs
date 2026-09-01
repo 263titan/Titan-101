@@ -4,11 +4,11 @@
 // RingBufferMmap (lockless SPSC ring with 128-byte header, BYHX-aligned slots).
 
 pub mod osmmap;
-pub mod ringbuf;
 pub mod ring_napi;
+pub mod ringbuf;
 
 pub use osmmap::{MmapError, OsMmapHandle};
 pub use ringbuf::{
-    byhx_checksum, write_byhx_frame, ByhxFrameHeader, ReadGuard, RingBufferMmap, RingError,
-    CMD_DATA, CMD_JOB_END, CMD_JOB_START,
+    ByhxFrameHeader, CMD_DATA, CMD_JOB_END, CMD_JOB_START, ReadGuard, RingBufferMmap, RingError,
+    byhx_checksum, write_byhx_frame,
 };

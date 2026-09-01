@@ -230,8 +230,15 @@ impl IccLut3D {
     ///
     /// `src` holds `width * height` pixels of 3 (r,g,b) channels each. Returns a
     /// planar destination of `width * height * channels_out` f32 values.
-    pub fn apply_plane(&self, src: &[f32], width: usize, height: usize) -> Result<Vec<f32>, LutError> {
-        let pixels = width.checked_mul(height).ok_or(LutError::PixelRunOutOfRange)?;
+    pub fn apply_plane(
+        &self,
+        src: &[f32],
+        width: usize,
+        height: usize,
+    ) -> Result<Vec<f32>, LutError> {
+        let pixels = width
+            .checked_mul(height)
+            .ok_or(LutError::PixelRunOutOfRange)?;
         let needed = pixels.checked_mul(3).ok_or(LutError::PixelRunOutOfRange)?;
         if src.len() < needed {
             return Err(LutError::PixelRunOutOfRange);
@@ -336,7 +343,10 @@ mod tests {
     #[test]
     fn channel_out_of_range_rejected() {
         let lut = IccLut3D::identity(33, 4);
-        assert_eq!(lut.sample(0.0, 0.0, 0.0, 4), Err(LutError::ChannelOutOfRange));
+        assert_eq!(
+            lut.sample(0.0, 0.0, 0.0, 4),
+            Err(LutError::ChannelOutOfRange)
+        );
     }
 
     #[test]
@@ -388,7 +398,13 @@ mod tests {
         assert!(ICC_LUT_SHADER_WGSL.contains("mix("));
         assert!(ICC_LUT_SHADER_WGSL.contains("channels_out"));
         // Structural tokens wgpu expects to parse.
-        for token in ["@group", "@binding", "var<storage", "var<uniform", "@builtin"] {
+        for token in [
+            "@group",
+            "@binding",
+            "var<storage",
+            "var<uniform",
+            "@builtin",
+        ] {
             assert!(ICC_LUT_SHADER_WGSL.contains(token), "missing {token}");
         }
     }

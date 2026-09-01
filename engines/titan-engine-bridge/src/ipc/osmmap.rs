@@ -79,14 +79,7 @@ unsafe extern "C" {
     fn shm_open(name: *const i8, oflag: i32, mode: u32) -> i32;
     fn shm_unlink(name: *const i8) -> i32;
     fn ftruncate(fd: i32, length: i64) -> i32;
-    fn mmap(
-        addr: *mut u8,
-        length: usize,
-        prot: i32,
-        flags: i32,
-        fd: i32,
-        offset: i64,
-    ) -> *mut u8;
+    fn mmap(addr: *mut u8, length: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> *mut u8;
     fn munmap(addr: *mut u8, length: usize) -> i32;
     fn close(fd: i32) -> i32;
 }
@@ -155,13 +148,12 @@ impl OsMmapHandle {
         #[cfg(windows)]
         {
             use std::os::windows::ffi::OsStrExt;
-            let wname: Option<Box<[u16]>> = name
-                .map(|n| {
-                    std::ffi::OsStr::new(n)
-                        .encode_wide()
-                        .chain(std::iter::once(0))
-                        .collect::<Box<[u16]>>()
-                });
+            let wname: Option<Box<[u16]>> = name.map(|n| {
+                std::ffi::OsStr::new(n)
+                    .encode_wide()
+                    .chain(std::iter::once(0))
+                    .collect::<Box<[u16]>>()
+            });
             // dwMaximumSizeLow must account for the header + data; the caller
             // passes the full mapped size (header + slots).
             let size_low = len as u32;
@@ -179,9 +171,7 @@ impl OsMmapHandle {
             if handle == winc::INVALID_HANDLE_VALUE || handle == 0 {
                 return Err(MmapError::CreateFailed);
             }
-            let base = unsafe {
-                map_view_of_file(handle, winc::FILE_MAP_ALL_ACCESS, 0, 0, len)
-            };
+            let base = unsafe { map_view_of_file(handle, winc::FILE_MAP_ALL_ACCESS, 0, 0, len) };
             if base.is_null() {
                 unsafe {
                     close_handle(handle);
@@ -230,8 +220,13 @@ impl OsMmapHandle {
                 .chain(core::iter::once(&0))
                 .copied()
                 .collect::<Box<[u8]>>();
-            let fd =
-                unsafe { shm_open(name_owned.as_ptr().cast(), posixc::O_CREAT | posixc::O_RDWR, posixc::S_IRWXU) };
+            let fd = unsafe {
+                shm_open(
+                    name_owned.as_ptr().cast(),
+                    posixc::O_CREAT | posixc::O_RDWR,
+                    posixc::S_IRWXU,
+                )
+            };
             if fd < 0 {
                 return Err(MmapError::CreateFailed);
             }

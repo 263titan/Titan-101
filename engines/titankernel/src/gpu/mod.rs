@@ -5,9 +5,11 @@ use std::collections::HashMap;
 // See `compute.rs` for the dependency-free kernel layer that wgpu will drive.
 pub mod compute;
 
-pub use compute::{ComputeKernelDispatcher, ICC_LUT_GRID, IccLut3D, ICC_LUT_SHADER_WGSL};
+pub use compute::{ComputeKernelDispatcher, ICC_LUT_GRID, ICC_LUT_SHADER_WGSL, IccLut3D};
 pub mod riemannian_geodesic;
-pub use riemannian_geodesic::{LabPair, RiemannianBatchEvaluator, RiemannianBatchResult, RIEMANNIAN_GEODESIC_WGSL};
+pub use riemannian_geodesic::{
+    LabPair, RIEMANNIAN_GEODESIC_WGSL, RiemannianBatchEvaluator, RiemannianBatchResult,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum GpuBackend {

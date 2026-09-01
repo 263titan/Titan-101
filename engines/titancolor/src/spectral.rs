@@ -394,7 +394,10 @@ impl BispectralMatrix {
     /// # Panics
     /// Never.
     #[must_use]
-    pub fn compute_radiance(&self, illuminant_spd: &[f32; SPECTRAL_BANDS]) -> [f32; SPECTRAL_BANDS] {
+    pub fn compute_radiance(
+        &self,
+        illuminant_spd: &[f32; SPECTRAL_BANDS],
+    ) -> [f32; SPECTRAL_BANDS] {
         let mut radiance = [0.0f32; SPECTRAL_BANDS];
         for em in 0..SPECTRAL_BANDS {
             let mut sum = 0.0f32;
@@ -412,7 +415,11 @@ impl BispectralMatrix {
     /// Normalization uses the illuminant's `y_sum` so a perfect white diagonal
     /// yields the illuminant's white point.
     #[must_use]
-    pub fn radiance_to_xyz(&self, radiance: &[f32; SPECTRAL_BANDS], illuminant_spd: &[f32; SPECTRAL_BANDS]) -> [f32; 3] {
+    pub fn radiance_to_xyz(
+        &self,
+        radiance: &[f32; SPECTRAL_BANDS],
+        illuminant_spd: &[f32; SPECTRAL_BANDS],
+    ) -> [f32; 3] {
         let mut x = 0.0f32;
         let mut y = 0.0f32;
         let mut z = 0.0f32;

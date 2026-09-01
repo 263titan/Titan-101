@@ -270,8 +270,10 @@ impl<'a> VisionDecomposer<'a> {
                 let right = luma.get(x + 1, y) as i32;
                 let up = luma.get(x, y - 1) as i32;
                 let down = luma.get(x, y + 1) as i32;
-                let edge = (v - left).abs() > 60 || (v - right).abs() > 60
-                    || (v - up).abs() > 60 || (v - down).abs() > 60;
+                let edge = (v - left).abs() > 60
+                    || (v - right).abs() > 60
+                    || (v - up).abs() > 60
+                    || (v - down).abs() > 60;
                 if !edge {
                     continue;
                 }
@@ -279,8 +281,7 @@ impl<'a> VisionDecomposer<'a> {
                 if stroke_px > self.config.micro_text_max_stroke_px {
                     continue;
                 }
-                let stroke_microns =
-                    stroke_px * (25_400.0 / self.config.reference_dpi as f64);
+                let stroke_microns = stroke_px * (25_400.0 / self.config.reference_dpi as f64);
                 if stroke_microns <= max_microns {
                     result.fine_features.push(FineFeature {
                         bbox: [x, y, x + 1, y + 1],
@@ -402,10 +403,7 @@ mod tests {
                 60
             }
         });
-        let d = VisionDecomposer::new(
-            DecompositionConfig::default(),
-            &CpuSemanticClassifier,
-        );
+        let d = VisionDecomposer::new(DecompositionConfig::default(), &CpuSemanticClassifier);
         let r = d.decompose(&luma);
         assert!(!r.zones.is_empty());
         let has_ct = r.zones.iter().any(|z| z.kind == ZoneKind::ContinuousTone);

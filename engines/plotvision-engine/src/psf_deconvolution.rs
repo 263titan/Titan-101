@@ -90,11 +90,7 @@ impl NollMode {
 /// Evaluates the circle polynomial `Z_n^m(rho, phi)` for low-order modes using
 /// the standard radial polynomials. Returns `w(u,v)` in units of waves of the
 /// dominated coefficient (coefficient applied by the caller).
-pub fn zernike_wavefront(
-    mode: NollMode,
-    rho: f64,
-    phi: f64,
-) -> f64 {
+pub fn zernike_wavefront(mode: NollMode, rho: f64, phi: f64) -> f64 {
     // Clamp rho to the unit pupil.
     let rho = rho.clamp(0.0, 1.0);
     let cos = phi.cos();
@@ -127,18 +123,15 @@ impl AberrationModel {
 
     /// Evaluates the pupil phase W(u,v) at normalized pupil coordinates.
     pub fn wavefront(&self, rho: f64, phi: f64) -> f64 {
-        self.modes
-            .iter()
-            .fold(0.0, |acc, (m, c)| acc + *c * zernike_wavefront(*m, rho, phi))
+        self.modes.iter().fold(0.0, |acc, (m, c)| {
+            acc + *c * zernike_wavefront(*m, rho, phi)
+        })
     }
 
     /// Dominated radial aberration magnitude used to scale the diffraction PSF
     /// width (a simple proxy for the full pupil = aperture convolution).
     pub fn width_factor(&self) -> f64 {
-        self.modes
-            .iter()
-            .map(|(_, c)| c.abs())
-            .fold(0.0, f64::max)
+        self.modes.iter().map(|(_, c)| c.abs()).fold(0.0, f64::max)
     }
 }
 
@@ -267,11 +260,7 @@ impl Default for PupilPhaseNullScanner {
 }
 
 impl PupilPhaseNullScanner {
-    pub fn new(
-        radial_steps: usize,
-        azimuthal_steps: usize,
-        amplitude_threshold: f64,
-    ) -> Self {
+    pub fn new(radial_steps: usize, azimuthal_steps: usize, amplitude_threshold: f64) -> Self {
         Self {
             radial_steps,
             azimuthal_steps,
@@ -313,7 +302,8 @@ impl PupilPhaseNullScanner {
                 let w = model.wavefront(rho, phi);
                 let mut delta = w - prev;
                 // Wrap delta into (-π, π] to recover the true geodesic jump.
-                delta -= 2.0 * std::f64::consts::PI * (delta / (2.0 * std::f64::consts::PI)).round();
+                delta -=
+                    2.0 * std::f64::consts::PI * (delta / (2.0 * std::f64::consts::PI)).round();
                 total_delta += delta;
                 prev = w;
             }
@@ -484,7 +474,8 @@ mod tests {
     fn aberration_model_additivity() {
         let model = AberrationModel::new(vec![(NollMode::Defocus, 0.5)]);
         let w1 = model.wavefront(0.8, 0.0);
-        let model2 = AberrationModel::new(vec![(NollMode::Defocus, 0.5), (NollMode::Defocus, 0.25)]);
+        let model2 =
+            AberrationModel::new(vec![(NollMode::Defocus, 0.5), (NollMode::Defocus, 0.25)]);
         let w2 = model2.wavefront(0.8, 0.0);
         assert!(w2 > w1);
     }
@@ -508,9 +499,15 @@ mod tests {
         let scanner = PupilPhaseNullScanner::default();
         let report = scanner.scan(&model);
         assert!(report.deconvolution_at_risk);
-        assert!(report.recommended_amplitude_floor > 0.0 && report.recommended_amplitude_floor.is_finite());
         assert!(
-            report.nulls.iter().any(|n| n.kind == NullKind::AmplitudeNull),
+            report.recommended_amplitude_floor > 0.0
+                && report.recommended_amplitude_floor.is_finite()
+        );
+        assert!(
+            report
+                .nulls
+                .iter()
+                .any(|n| n.kind == NullKind::AmplitudeNull),
             "expected an amplitude null near the pupil edge"
         );
     }

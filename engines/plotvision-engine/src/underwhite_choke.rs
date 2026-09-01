@@ -114,20 +114,12 @@ impl UnderwhiteChokeEngine {
             white.push(if *p > 1 && on_core { 255 } else { 0 });
         }
         let white_mask = ImageBuffer::new(w, h, white);
-        let white_ink_pixels = white_mask
-            .pixels
-            .iter()
-            .filter(|&&v| v > 1)
-            .count() as u64;
+        let white_ink_pixels = white_mask.pixels.iter().filter(|&&v| v > 1).count() as u64;
 
         // 2) Selective varnish: cluster focal points into ink regions where a
         //    spot varnish adds value (logo / text / high contrast).
         let varnish_mask = self.build_varnish_map(ink_presence, focal_points, w, h);
-        let varnish_ink = varnish_mask
-            .pixels
-            .iter()
-            .filter(|&&v| v > 1)
-            .count() as u64;
+        let varnish_ink = varnish_mask.pixels.iter().filter(|&&v| v > 1).count() as u64;
         let varnish_clusters = if varnish_ink > 0 {
             u32::try_from(focal_points.len()).unwrap_or(0)
         } else {
@@ -268,8 +260,14 @@ mod tests {
 
     #[test]
     fn erosion_radius_respects_drop_size() {
-        let small = ChokeConfig { drop_microns: 20.0, ..ChokeConfig::default() };
-        let large = ChokeConfig { drop_microns: 80.0, ..ChokeConfig::default() };
+        let small = ChokeConfig {
+            drop_microns: 20.0,
+            ..ChokeConfig::default()
+        };
+        let large = ChokeConfig {
+            drop_microns: 80.0,
+            ..ChokeConfig::default()
+        };
         // Larger drops -> wider choke.
         assert!(large.erosion_radius_px() >= small.erosion_radius_px());
     }

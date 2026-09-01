@@ -168,7 +168,9 @@ impl ProfileOptimizer {
         let any_out_of_gamut = features.iter().any(|f| f.out_of_gamut);
         let any_specular = features.iter().any(|f| f.has_specular_highlights);
         let any_sharp_edges = features.iter().any(|f| f.has_fine_sharp_edges);
-        let any_ct = features.iter().any(|f| f.total_area_coverage_percent < 100.0);
+        let any_ct = features
+            .iter()
+            .any(|f| f.total_area_coverage_percent < 100.0);
 
         // Continuous-tone areas with moderate coverage -> FM; flat art eats AM.
         if any_ct && !any_sharp_edges {
@@ -225,7 +227,13 @@ impl ProfileOptimizer {
 mod tests {
     use super::*;
 
-    fn feature(label: &str, tac: f64, gamut: bool, spec: bool, sharp: bool) -> DetectedArtworkFeature {
+    fn feature(
+        label: &str,
+        tac: f64,
+        gamut: bool,
+        spec: bool,
+        sharp: bool,
+    ) -> DetectedArtworkFeature {
         DetectedArtworkFeature {
             label: label.to_string(),
             total_area_coverage_percent: tac,

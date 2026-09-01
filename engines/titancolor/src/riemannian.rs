@@ -68,11 +68,21 @@ impl RiemannianMetric for CieLabWeightedMetric {
     fn metric(&self, _x: &Vector3<f64>) -> DMatrix<f64> {
         let w = &self.weights;
         // Diagonal metric with weights squared.
-        DMatrix::from_vec(3, 3, vec![
-            w.x * w.x, 0.0, 0.0,
-            0.0, w.y * w.y, 0.0,
-            0.0, 0.0, w.z * w.z,
-        ])
+        DMatrix::from_vec(
+            3,
+            3,
+            vec![
+                w.x * w.x,
+                0.0,
+                0.0,
+                0.0,
+                w.y * w.y,
+                0.0,
+                0.0,
+                0.0,
+                w.z * w.z,
+            ],
+        )
     }
 }
 
@@ -123,8 +133,7 @@ impl ChristoffelSymbol {
                 for j in 0..3 {
                     let mut sum = 0.0;
                     for l in 0..3 {
-                        sum += g_inv[(k, l)]
-                            * (dg[i][j][l] + dg[j][i][l] - dg[l][i][j]);
+                        sum += g_inv[(k, l)] * (dg[i][j][l] + dg[j][i][l] - dg[l][i][j]);
                     }
                     gamma[k][i][j] = 0.5 * sum;
                 }
@@ -153,11 +162,7 @@ impl GeodesicIntegrator {
     /// Integrate a single RK4 step of the geodesic ODE.
     ///
     /// State `y = (position, velocity)` ∈ R^6; derivative is `(velocity, -Γ·v·v)`.
-    pub fn rk4_step(
-        metric: &dyn RiemannianMetric,
-        y: &[f64; 6],
-        h: f64,
-    ) -> [f64; 6] {
+    pub fn rk4_step(metric: &dyn RiemannianMetric, y: &[f64; 6], h: f64) -> [f64; 6] {
         let pos = |s: &[f64; 6]| Vector3::new(s[0], s[1], s[2]);
         let vel = |s: &[f64; 6]| Vector3::new(s[3], s[4], s[5]);
 
@@ -176,7 +181,8 @@ impl GeodesicIntegrator {
                 a[k] = s;
             }
             a
-        };        let k1_v = vel(y);
+        };
+        let k1_v = vel(y);
         let k1_a = accel(y);
 
         let mut y2 = [0.0f64; 6];
@@ -206,8 +212,8 @@ impl GeodesicIntegrator {
         let mut y_next = [0.0f64; 6];
         for i in 0..3 {
             y_next[i] = y[i] + (h / 6.0) * (k1_v[i] + 2.0 * k2_v[i] + 2.0 * k3_v[i] + k4_v[i]);
-            y_next[i + 3] = y[i + 3]
-                + (h / 6.0) * (k1_a[i] + 2.0 * k2_a[i] + 2.0 * k3_a[i] + k4_a[i]);
+            y_next[i + 3] =
+                y[i + 3] + (h / 6.0) * (k1_a[i] + 2.0 * k2_a[i] + 2.0 * k3_a[i] + k4_a[i]);
         }
         y_next
     }
@@ -321,7 +327,11 @@ mod tests {
         for k in 0..3 {
             for i in 0..3 {
                 for j in 0..3 {
-                    assert!(gamma[k][i][j].abs() < 1e-3, "gamma[{k}][{i}][{j}] = {}", gamma[k][i][j]);
+                    assert!(
+                        gamma[k][i][j].abs() < 1e-3,
+                        "gamma[{k}][{i}][{j}] = {}",
+                        gamma[k][i][j]
+                    );
                 }
             }
         }
