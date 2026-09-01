@@ -9,8 +9,11 @@ pub mod inline_camera;
 pub mod interface;
 pub mod mark_profiles;
 pub mod pipeline;
+pub mod profile_optimizer;
 pub mod psf_deconvolution;
 pub mod registration;
+pub mod underwhite_choke;
+pub mod vision_decomposition;
 pub mod types;
 
 pub use calibrate::{distort_point, estimate_radial_distortion, undistort_point};
@@ -38,6 +41,17 @@ pub use pipeline::{
 };
 pub use psf_deconvolution::{
     AberrationModel, NollMode, PupilFunction, RichardsonLucyDeconv, zernike_wavefront,
+};
+pub use profile_optimizer::{
+    ClipMode, DEFAULT_TAC_THRESHOLD, DetectedArtworkFeature, ProfileOptimizer, RenderPlan,
+    ScreenMode,
+};
+pub use underwhite_choke::{
+    ChokeConfig, UnderwhiteChokeEngine, UnderwhiteResult, presence_mask,
+};
+pub use vision_decomposition::{
+    BandingRisk, CpuSemanticClassifier, DecompositionConfig, DecompositionResult, FineFeature,
+    OnnxVisionInference, SemanticZone, VisionDecomposer, ZoneKind,
 };
 pub use registration::Point2D;
 pub use registration::{
