@@ -9,6 +9,7 @@
 // SAFETY: all pointers are checked for null / INVALID_HANDLE_VALUE before use;
 // the mapping is unmap/free'd exactly once on Drop.
 
+#[allow(unused_imports)]
 use std::ptr;
 
 #[cfg(windows)]
