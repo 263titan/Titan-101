@@ -399,12 +399,12 @@ impl BispectralMatrix {
         illuminant_spd: &[f32; SPECTRAL_BANDS],
     ) -> [f32; SPECTRAL_BANDS] {
         let mut radiance = [0.0f32; SPECTRAL_BANDS];
-        for em in 0..SPECTRAL_BANDS {
+        for (em, radiance_em) in radiance.iter_mut().enumerate().take(SPECTRAL_BANDS) {
             let mut sum = 0.0f32;
-            for ex in 0..SPECTRAL_BANDS {
-                sum += self.eem[ex][em] * illuminant_spd[ex];
+            for (ex, illuminant_ex) in illuminant_spd.iter().enumerate().take(SPECTRAL_BANDS) {
+                sum += self.eem[ex][em] * illuminant_ex;
             }
-            radiance[em] = sum;
+            *radiance_em = sum;
         }
         radiance
     }
