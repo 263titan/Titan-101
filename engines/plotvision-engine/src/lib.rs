@@ -12,6 +12,7 @@ pub mod pipeline;
 pub mod profile_optimizer;
 pub mod psf_deconvolution;
 pub mod registration;
+pub mod resolution_matrix;
 pub mod underwhite_choke;
 pub mod vision_decomposition;
 pub mod types;
@@ -53,6 +54,7 @@ pub use vision_decomposition::{
     BandingRisk, CpuSemanticClassifier, DecompositionConfig, DecompositionResult, FineFeature,
     OnnxVisionInference, SemanticZone, VisionDecomposer, ZoneKind,
 };
+pub use resolution_matrix::*;
 pub use registration::Point2D;
 pub use registration::{
     AffineTransform2D, RegistrationPipeline, RegistrationSolver, ThreadedRegistrationPipeline,
