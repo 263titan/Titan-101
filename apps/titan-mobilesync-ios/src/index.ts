@@ -1,7 +1,9 @@
 import { createLogger } from '@titan/common';
-import { useMobileSyncStore } from './core/store.js';
-import { createNotificationService } from './core/notifications.js';
-import { AppNavigator } from './navigation/AppNavigator.js';
+import {
+  useMobileSyncStore,
+  createNotificationService,
+  AppNavigator,
+} from '@titan/mobilesync-shared';
 
 const log = createLogger('mobilesync:ios');
 

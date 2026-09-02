@@ -10,7 +10,8 @@
       "options": {
         "command": "tsc -p apps/titan-mobilesync-android/tsconfig.json",
         "cwd": "."
-      }
+      },
+      "dependsOn": ["mobilesync-shared:build"]
     },
     "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "apps/titan-mobilesync-android/jest.config.ts", "passWithNoTests": true } },
     "lint": { "executor": "@nx/eslint:lint" }

@@ -35,7 +35,9 @@
       "@titan/framework": ["./libs/framework/src/index.ts"],
       "@titan/framework/*": ["./libs/framework/src/*"],
       "@titan/motion-hal": ["./libs/motion-hal/src/index.ts"],
-      "@titan/motion-hal/*": ["./libs/motion-hal/src/*"]
+      "@titan/motion-hal/*": ["./libs/motion-hal/src/*"],
+      "@titan/mobilesync-shared": ["./libs/mobilesync-shared/src/index.ts"],
+      "@titan/mobilesync-shared/*": ["./libs/mobilesync-shared/src/*"]
     }
   },
   "exclude": ["node_modules", "tmp"]

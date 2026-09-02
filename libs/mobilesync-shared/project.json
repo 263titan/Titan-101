@@ -1,0 +1,12 @@
+{
+  "name": "mobilesync-shared",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/mobilesync-shared/src",
+  "projectType": "library",
+  "tags": ["scope:lib", "type:react-native"],
+  "targets": {
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/libs/mobilesync-shared", "main": "libs/mobilesync-shared/src/index.ts", "tsConfig": "libs/mobilesync-shared/tsconfig.json" } },
+    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "libs/mobilesync-shared/jest.config.ts", "passWithNoTests": true } },
+    "lint": { "executor": "@nx/eslint:lint" }
+  }
+}

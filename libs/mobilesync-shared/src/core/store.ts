@@ -10,7 +10,7 @@ interface JobFilters {
   site?: string;
 }
 
-interface MobileSyncState {
+export interface MobileSyncState {
   jobs: Job[];
   devices: Device[];
   selectedJob: Job | null;

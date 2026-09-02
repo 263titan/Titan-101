@@ -471,6 +471,9 @@ importers:
       '@titan/common':
         specifier: workspace:*
         version: link:../../libs/common
+      '@titan/mobilesync-shared':
+        specifier: workspace:*
+        version: link:../../libs/mobilesync-shared
       '@titan/networking':
         specifier: workspace:*
         version: link:../../libs/networking
@@ -514,6 +517,9 @@ importers:
       '@titan/common':
         specifier: workspace:*
         version: link:../../libs/common
+      '@titan/mobilesync-shared':
+        specifier: workspace:*
+        version: link:../../libs/mobilesync-shared
       '@titan/networking':
         specifier: workspace:*
         version: link:../../libs/networking
@@ -897,6 +903,49 @@ importers:
         specifier: workspace:*
         version: link:../common
     devDependencies:
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  libs/mobilesync-shared:
+    dependencies:
+      '@react-navigation/bottom-tabs':
+        specifier: ^7.18.14
+        version: 7.18.17(@react-navigation/native@7.3.17(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8))(react-native-safe-area-context@5.9.1(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8))(react-native-screens@4.27.0(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8))(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8)
+      '@react-navigation/native':
+        specifier: ^7.3.14
+        version: 7.3.17(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8)
+      '@react-navigation/native-stack':
+        specifier: ^7.18.6
+        version: 7.18.9(@react-navigation/native@7.3.17(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8))(react-native-safe-area-context@5.9.1(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8))(react-native-screens@4.27.0(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8))(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8)
+      '@react-navigation/stack':
+        specifier: ^7.10.17
+        version: 7.10.23(@react-navigation/native@7.3.17(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8))(react-native-gesture-handler@3.2.1(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8))(react-native-safe-area-context@5.9.1(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8))(react-native-screens@4.27.0(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8))(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8)
+      '@titan/common':
+        specifier: workspace:*
+        version: link:../common
+      '@titan/networking':
+        specifier: workspace:*
+        version: link:../networking
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-native:
+        specifier: ^0.86.0
+        version: 0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8)
+      react-native-safe-area-context:
+        specifier: ^5.8.0
+        version: 5.9.1(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8)
+      react-native-screens:
+        specifier: ^4.26.2
+        version: 4.27.0(react-native@0.86.3(@babel/core@7.29.7)(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8))(react@19.2.8)
+      zustand:
+        specifier: ^5.0.14
+        version: 5.0.15(@types/react@19.2.18)(react@19.2.8)(use-sync-external-store@1.6.0(react@19.2.8))
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.17
+        version: 19.2.18
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -16694,7 +16743,7 @@ snapshots:
       es6-error: 4.1.1
       matcher: 3.0.0
       roarr: 2.15.4
-      semver: 7.7.4
+      semver: 7.8.5
       serialize-error: 7.0.1
     optional: true
 
@@ -18224,7 +18273,7 @@ snapshots:
 
   node-abi@4.34.0:
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.5
 
   node-addon-api@7.0.0: {}
 
@@ -18232,7 +18281,7 @@ snapshots:
 
   node-api-version@0.2.1:
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.5
 
   node-cron@4.6.0: {}
 
@@ -18260,7 +18309,7 @@ snapshots:
       graceful-fs: 4.2.11
       nopt: 9.0.0
       proc-log: 6.1.0
-      semver: 7.7.4
+      semver: 7.8.5
       tar: 7.5.22
       tinyglobby: 0.2.17
       undici: 6.28.0

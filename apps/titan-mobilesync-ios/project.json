@@ -5,7 +5,7 @@
   "projectType": "application",
   "tags": ["scope:app", "type:react-native"],
   "targets": {
-    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/apps/titan-mobilesync-ios", "main": "apps/titan-mobilesync-ios/src/index.ts", "tsConfig": "apps/titan-mobilesync-ios/tsconfig.json" } },
+    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/apps/titan-mobilesync-ios", "main": "apps/titan-mobilesync-ios/src/index.ts", "tsConfig": "apps/titan-mobilesync-ios/tsconfig.json" }, "dependsOn": ["mobilesync-shared:build"] },
     "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "apps/titan-mobilesync-ios/jest.config.ts", "passWithNoTests": true } },
     "lint": { "executor": "@nx/eslint:lint" }
   }
