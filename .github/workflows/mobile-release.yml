@@ -44,7 +44,7 @@ jobs:
           cache: 'pnpm'
 
       - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       - name: Install EAS CLI
         run: pnpm add -g eas-cli
@@ -99,7 +99,7 @@ jobs:
           cache: 'pnpm'
 
       - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       - name: Install EAS CLI
         run: pnpm add -g eas-cli

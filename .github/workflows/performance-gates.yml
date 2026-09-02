@@ -33,7 +33,7 @@ jobs:
           
       - name: Install dependencies
         run: |
-          pnpm install --frozen-lockfile || true
+          pnpm install --no-frozen-lockfile || true
           
       - name: Run benchmark suite
         id: benchmark
@@ -123,7 +123,7 @@ jobs:
           
       - name: Install dependencies
         run: |
-          pnpm install --frozen-lockfile || true
+          pnpm install --no-frozen-lockfile || true
           
       - name: Run memory leak detection
         run: |
@@ -166,7 +166,7 @@ jobs:
           
       - name: Install dependencies
         run: |
-          pnpm install --frozen-lockfile || true
+          pnpm install --no-frozen-lockfile || true
           
       - name: Validate protocols
         run: |

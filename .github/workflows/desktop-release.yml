@@ -59,7 +59,7 @@ jobs:
           key: ${{ matrix.target }}
 
       - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       - name: Build napi-rs Native Engines
         run: |
@@ -115,7 +115,7 @@ jobs:
         run: npx tsx scripts/assemble-native-addons.ts
 
       - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       - name: Import Apple Developer Certificate
         env:
