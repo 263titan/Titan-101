@@ -10,9 +10,9 @@ export function GetStartedPanel({ onLaunchModule }: Props) {
   const operatorName = useHubStore((s) => s.operatorName);
 
   const quickActions = [
-    { label: 'Quick Ingest Artwork', module: 'uv-flatbed' as WorkspaceId, accent: '#00AD80' },
-    { label: 'New DTF Gang Sheet', module: 'dtf' as WorkspaceId, accent: '#075E54' },
-    { label: 'UV Flatbed Job', module: 'uv-flatbed' as WorkspaceId, accent: '#6C5CE7' },
+    { label: 'Quick Ingest Artwork', module: 'rip' as WorkspaceId, accent: '#00AD80' },
+    { label: 'New Production Run', module: 'rip' as WorkspaceId, accent: '#075E54' },
+    { label: 'Open Titan-RIP Workspace', module: 'rip' as WorkspaceId, accent: '#6C5CE7' },
   ];
 
   return (

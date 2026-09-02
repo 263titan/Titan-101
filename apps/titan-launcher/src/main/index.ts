@@ -3,7 +3,7 @@
 // Handles: window lifecycle, titan:// protocol, keychain, daemon IPC, auto-update.
 // ─────────────────────────────────────────────────────────────────────────────
 import {
-  app, BrowserWindow, ipcMain, shell, protocol, net,
+  app, BrowserWindow, dialog, ipcMain, shell, protocol, net,
   session, nativeTheme, Notification,
 } from 'electron';
 import path from 'path';
@@ -25,6 +25,38 @@ import {
 
 const log = createLogger('launcher:main');
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Guard against unhandled EPIPE exceptions: when the terminal/pipe that owns
+// stdout/stderr is closed (e.g. `pnpm dev`, wrapped process runners), an async
+// log write emits EPIPE on the stream which, with no 'error' listener, would
+// crash the launcher. Ignoring EPIPE keeps logging working for any still-open
+// pipe and prevents the process from terminating mid-session.
+for (const stream of [process.stdout, process.stderr]) {
+  stream?.on('error', (err) => {
+    if ((err as NodeJS.ErrnoException)?.code === 'EPIPE') return;
+  });
+}
+
+// Last-resort EPIPE guard. Electron's default main-process behaviour opens an
+// error dialog ("A JavaScript error occurred in the main process") for any
+// uncaught exception. A broken stdout/stderr pipe is triggered every time an
+// app is launched in dev, so swallow EPIPE here and NEVER block the native
+// dialog for genuine non-EPIPE errors (re-throwing lets Electron show it).
+process.on('uncaughtException', (err) => {
+  const code = (err as NodeJS.ErrnoException)?.code;
+  if (code === 'EPIPE' || code === 'ERR_STREAM_WRITE_AFTER_END') {
+    return;
+  }
+  // Preserve Electron's default behaviour for any genuine error: show the
+  // native dialog and terminate. Installing an 'uncaughtException' handler
+  // disables Electron's built-in dialog, so we reproduce it here.
+  log.error('Uncaught main-process exception', err);
+  try {
+    dialog.showErrorBox('A JavaScript error occurred in the main process', err.stack || err.message);
+  } finally {
+    process.exit(1);
+  }
+});
 
 // Dev mode: bypass auth only when explicitly enabled via TITAN_DEV_MODE=1
 const DEV_MODE = process.env['TITAN_DEV_MODE'] === '1';
@@ -237,10 +269,6 @@ const APP_PATHS: Record<string, string> = {
   'titan-printsync':          path.join(APPS_ROOT, 'titan-printsync',          'out', 'main', 'index.js'),
   'titan-fontsync':           path.join(APPS_ROOT, 'titan-fontsync',           'out', 'main', 'index.js'),
   'titan-mobilesync':         path.join(APPS_ROOT, 'titan-mobilesync',         'out', 'main', 'index.js'),
-  'titan-cut':                path.join(APPS_ROOT, 'titan-cut',                'out', 'main', 'index.js'),
-  'titan-dtf':                path.join(APPS_ROOT, 'titan-dtf',                'out', 'main', 'index.js'),
-  'titan-engrave':            path.join(APPS_ROOT, 'titan-engrave',            'out', 'main', 'index.js'),
-  'titan-sign':               path.join(APPS_ROOT, 'titan-sign',               'out', 'main', 'index.js'),
   'titan-web':                path.join(APPS_ROOT, 'titan-web',                'out', 'main', 'index.js'),
   'titan-workflow':           path.join(APPS_ROOT, 'titan-workflow',           'out', 'main', 'index.js'),
   'titan-admin':              path.join(APPS_ROOT, 'titan-admin',              'out', 'main', 'index.js'),

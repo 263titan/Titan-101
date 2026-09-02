@@ -87,20 +87,12 @@ const FALLBACK_SUBSTRATES: SubstrateProfile[] = [
 function emptySessions(): Record<WorkspaceId, WorkspaceSession> {
   return {
     rip: createDefaultSession(),
-    'uv-flatbed': createDefaultSession(),
-    dtf: createDefaultSession(),
-    'eco-solvent': createDefaultSession(),
-    sublimation: createDefaultSession(),
-    latex: createDefaultSession(),
-    aqueous: createDefaultSession(),
-    'hard-solvent': createDefaultSession(),
-    dtg: createDefaultSession(),
   };
 }
 
 export const useWorkspaceStore = create<WorkspaceState>((set, _get) => ({
   initialized: false,
-  activeMode: 'uv-flatbed',
+  activeMode: 'rip',
   sessions: emptySessions(),
 
   activeJob: null,

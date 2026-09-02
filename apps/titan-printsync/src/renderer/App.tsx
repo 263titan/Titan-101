@@ -3,12 +3,12 @@ import { useState, useEffect, useCallback } from 'react';
 import { PrintSyncShell } from '@titan/ui';
 import { HubDashboard } from './components/HubDashboard.js';
 import { WorkspaceView } from './components/WorkspaceView.js';
+import { TitleBar, getDefaultMenus } from './components/TitleBar.js';
 import { useWorkspaceStore } from './state/useWorkspaceStore.js';
 import type { WorkspaceId } from './workspace-config.js';
-import { WORKSPACES } from './workspace-config.js';
 import { useHubStore } from './store/useHubStore.js';
 
-const ALL_WORKSPACE_IDS = WORKSPACES.map((w) => w.id);
+const ALL_WORKSPACE_IDS: WorkspaceId[] = ['rip'];
 
 export function App() {
   const [visited, setVisited] = useState<Set<WorkspaceId>>(new Set());
@@ -17,8 +17,6 @@ export function App() {
   const activeModule = useHubStore((s) => s.activeModule);
   const setActiveMode = useWorkspaceStore((s) => s.setActiveMode);
   const returnToDashboard = useHubStore((s) => s.returnToDashboard);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _activeModuleConfig = WORKSPACES.find((w) => w.id === activeModule);
 
   useEffect(() => {
     window.titanPrintsync?.app
@@ -45,14 +43,11 @@ export function App() {
     returnToDashboard();
   }, [returnToDashboard]);
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _showDashboard = activeModule === null;
-
   if (activeModule) {
     return (
       <PrintSyncShell
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        workspace={activeModule as any}
+        workspace="rip"
+        header={<TitleBar menus={getDefaultMenus(handleBack)} />}
         onToolSelect={(toolId) => console.log('Tool selected:', toolId)}
       >
         {/* Each visited workspace stays mounted */}

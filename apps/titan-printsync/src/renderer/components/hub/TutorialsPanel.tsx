@@ -1,10 +1,10 @@
 const GUIDES = [
-  { title: 'Mastering DTF White Choke', category: 'DTF', difficulty: 'Advanced' },
-  { title: 'UV Varnish Texture Maps', category: 'UV', difficulty: 'Intermediate' },
+  { title: 'Canvas Sheet Setup — Size & Presets', category: 'RIP', difficulty: 'Beginner' },
+  { title: 'Color Profiles — ICC & Rendering Intents', category: 'RIP', difficulty: 'Intermediate' },
+  { title: 'Resolution & Raster Output', category: 'RIP', difficulty: 'Beginner' },
+  { title: 'Titan-RIP Production Workflow', category: 'RIP', difficulty: 'Intermediate' },
   { title: 'Color Management Basics', category: 'General', difficulty: 'Beginner' },
-  { title: 'Gang Sheet Optimization', category: 'DTF', difficulty: 'Intermediate' },
-  { title: 'Sublimation Color Profiling', category: 'Sublimation', difficulty: 'Advanced' },
-  { title: 'Banner Seam Overlap Setup', category: 'Eco-Solvent', difficulty: 'Beginner' },
+  { title: 'Queue & Printer Fleet Management', category: 'RIP', difficulty: 'Beginner' },
 ];
 
 export function TutorialsPanel() {

@@ -31,7 +31,7 @@ export interface ContextualRibbonProps {
 }
 
 export function ContextualRibbon({
-  sections,
+  sections = [],
   actions = [],
   className = '',
   onSectionToggle,

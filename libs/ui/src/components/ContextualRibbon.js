@@ -1,7 +1,7 @@
 import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useState, useCallback } from 'react';
 import './ContextualRibbon.css';
-export function ContextualRibbon({ sections, actions = [], className = '', onSectionToggle, }) {
+export function ContextualRibbon({ sections = [], actions = [], className = '', onSectionToggle, }) {
     const [activeSection, setActiveSection] = useState(null);
     const handleSectionClick = useCallback((sectionId) => {
         const newActive = activeSection === sectionId ? null : sectionId;

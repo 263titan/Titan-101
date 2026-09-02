@@ -1,15 +1,13 @@
 import { useState, useCallback, useRef } from 'react';
 import { useWorkspaceStore } from '../state/useWorkspaceStore.js';
 import { useCalibrationStore } from '../store/calibration-store.js';
+import { useCanvasStore } from '../store/canvas-store.js';
 import { CalibrationTool } from './calibration/CalibrationTool.js';
 import { InfinitePrintCanvas } from './InfinitePrintCanvas.js';
 import { useZebraOverlay } from '../shaders/useZebraOverlay.js';
 import { HorizontalRuler, VerticalRuler, RulerCorner } from './Rulers.js';
 import { SceneOverlay } from './SceneOverlay.js';
 import type { IngestResult } from '../hooks/useArtworkIngest.js';
-
-const BED_W = 1600;
-const BED_H = 3000;
 
 interface Point { x: number; y: number; }
 
@@ -27,6 +25,9 @@ interface Props {
 export function ProductionCanvas({ artwork, onProgress }: Props) {
   const { activeJob } = useWorkspaceStore();
   const calibrationActive = useCalibrationStore((s) => s.active);
+  const sheetW = useCanvasStore((s) => s.mediaW);
+  const sheetH = useCanvasStore((s) => s.mediaH);
+  const resolutionDpi = useCanvasStore((s) => s.resolutionDpi);
   const sourceCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [layers, setLayers] = useState<DiagnosticLayer[]>([
@@ -52,7 +53,7 @@ export function ProductionCanvas({ artwork, onProgress }: Props) {
       /* No artwork loaded — draw tiled job preview */
       const jw = activeJob.dimensions.widthMm ?? 400;
       const jh = activeJob.dimensions.heightMm ?? 600;
-      const cols = Math.max(1, Math.floor(BED_W / (jw + 10)));
+      const cols = Math.max(1, Math.floor(sheetW / (jw + 10)));
       const px = 10;
       const py = 40;
 
@@ -149,7 +150,7 @@ export function ProductionCanvas({ artwork, onProgress }: Props) {
         }
       }
     }
-  }, [activeJob, artwork, layerMap]);
+  }, [activeJob, artwork, layerMap, sheetW]);
 
   if (calibrationActive) {
     return <CalibrationTool />;
@@ -163,7 +164,8 @@ export function ProductionCanvas({ artwork, onProgress }: Props) {
       <div className="ps-canvas-container" style={{ position: 'relative', overflow: 'hidden' }}>
         <InfinitePrintCanvas
           ref={sourceCanvasRef}
-          media={{ widthMm: BED_W, heightMm: BED_H }}
+          media={{ widthMm: sheetW, heightMm: sheetH }}
+          dpi={resolutionDpi}
           overlay={activeJob ? overlay : undefined}
           filePath={artwork?.filePath ?? null}
           artWidthMm={artwork?.header.physicalWidthMm}

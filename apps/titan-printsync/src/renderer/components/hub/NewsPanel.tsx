@@ -3,7 +3,7 @@ const ENTRIES = [
     title: 'PrintSync v0.1.0 — Initial Release',
     date: 'July 2026',
     type: 'release',
-    body: 'Core RIP engine with UV, DTF, Eco-Solvent, Sublimation, Latex, Aqueous, Hard Solvent, and DTG workspace modules.',
+    body: 'Next-gen Titan-RIP engine with unified Canvas Sheet Setup — size, color profiles, and resolution controls for professional production.',
   },
   {
     title: 'New Media Profile: Premium Cast Gloss Vinyl',

@@ -145,14 +145,7 @@ export function getDefaultMenus(onBack: () => void): MenuGroup[] {
       items: [
         { label: 'Back to Hub', action: onBack },
         { separator: true, label: '' },
-        { label: 'UV Flatbed', action: () => {} },
-        { label: 'DTF', action: () => {} },
-        { label: 'Eco-Solvent', action: () => {} },
-        { label: 'Sublimation', action: () => {} },
-        { label: 'Latex', action: () => {} },
-        { label: 'Aqueous', action: () => {} },
-        { label: 'Hard Solvent', action: () => {} },
-        { label: 'DTG', action: () => {} },
+        { label: 'Titan-RIP', action: onBack },
       ],
     },
     {

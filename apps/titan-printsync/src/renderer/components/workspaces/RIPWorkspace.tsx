@@ -1,5 +1,4 @@
 import { useState, useCallback, useRef } from 'react';
-import { WorkspaceShell } from '../WorkspaceShell.js';
 import { HotFolderPanel } from '../HotFolderPanel.js';
 import { TruePathPanel } from '../TruePathPanel.js';
 import { ArcInterpolationPanel } from '../ArcInterpolationPanel.js';
@@ -13,6 +12,8 @@ import { LeftSidebar } from '../LeftSidebar.js';
 import { CalibrationTool } from '../calibration/CalibrationTool.js';
 import { useWorkspaceStore } from '../../state/useWorkspaceStore.js';
 import { useCalibrationStore } from '../../store/calibration-store.js';
+import { useCanvasStore } from '../../store/canvas-store.js';
+import { COLOR_PROFILES, DEFAULT_COLOR_PROFILE } from '../../lib/color-profiles.js';
 import { useArtworkIngest, type IngestResult } from '../../hooks/useArtworkIngest.js';
 import { PlusIcon, StatusBarContent } from './workspace-shared.js';
 import { RightDockerPanel, QueueIcon, PrinterIcon, ColorIcon, FolderIcon, PathIcon, ArcIcon, DollarIcon, TerminalIcon } from '../RightDockerPanel.js';
@@ -31,6 +32,8 @@ export function RIPWorkspace({ onBack }: Props) {
   const calibrationActive = useCalibrationStore((s) => s.active);
   const engineStatus = useWorkspaceStore((s) => s.engineStatus);
   const activeCount = devices.filter((d) => d.status === 'printing').length;
+  const activeProfile = useCanvasStore((s) => COLOR_PROFILES.find((p) => p.id === s.colorProfileId) ?? DEFAULT_COLOR_PROFILE);
+  const resolutionDpi = useCanvasStore((s) => s.resolutionDpi);
   const { selectAndIngest } = useArtworkIngest();
   const [artwork, setArtwork] = useState<IngestResult | null>(null);
   const [ingesting, setIngesting] = useState(false);
@@ -89,25 +92,23 @@ export function RIPWorkspace({ onBack }: Props) {
       setIngestState('streaming');
       setArtwork(result);
 
-      addJob({
+      const job = {
         jobId: `job-${Date.now()}`,
         filename,
         dimensions: { widthMm: result.header.physicalWidthMm, heightMm: result.header.physicalHeightMm },
-        colorSpace: 'CMYK', status: 'queued', inkMl: 0, substrate: '', copies: 1, addedAt: Date.now(),
-      });
-      setActiveJob({
-        jobId: `job-${Date.now()}`,
-        filename,
-        dimensions: { widthMm: result.header.physicalWidthMm, heightMm: result.header.physicalHeightMm },
-        colorSpace: 'CMYK', status: 'queued', inkMl: 0, substrate: '', copies: 1, addedAt: Date.now(),
-      });
+        colorSpace: activeProfile.colorSpace,
+        status: 'queued' as const,
+        inkMl: 0, substrate: '', copies: 1, addedAt: Date.now(),
+      };
+      addJob(job);
+      setActiveJob(job);
     } catch (err) {
       console.error('[RIPWorkspace] Ingestion failed:', err);
       setIngestState('idle');
     } finally {
       setIngesting(false);
     }
-  }, [selectAndIngest, ingesting, addJob, setActiveJob]);
+  }, [selectAndIngest, ingesting, addJob, setActiveJob, activeProfile]);
 
   const tabs = [
     { id: 'queue', label: 'Queue', description: 'Active job, progress, and queue controls', icon: <QueueIcon /> },
@@ -199,41 +200,47 @@ export function RIPWorkspace({ onBack }: Props) {
     />
   );
 
+  // Single-shell layout: outer PrintSyncShell provides the window chrome (TitleBar).
+  // This workspace owns only its toolbar, strips, nav rail, canvas, docker and status.
   return (
-    <WorkspaceShell
-      title="PRINTSYNC"
-      toolbarContent={
-        <>
-          <span className="ps-toolbar-label">RIP</span>
-          <div className="ps-toolbar-sep" />
-          <button className="ps-tool-btn primary" type="button" onClick={handleIngest} disabled={ingesting}><PlusIcon /> {ingesting ? 'LOADING...' : 'INGEST'}</button>
-          <div className="ps-toolbar-spacer" />
-          <span className="ps-toolbar-label">{activeCount}/{devices.length} active</span>
-        </>
-      }
-      navContent={<LeftSidebar onBack={onBack} />}
-      hideToolbarBack
-      rightDocker={rightDocker}
-      rightDockerCollapsed={rightDockerCollapsed}
-      propertiesBarContent={<PropertiesStrip artwork={artwork} />}
-      workspaceBarContent={<WorkspaceStrip />}
-      statusBarContent={<StatusBarContent workspace="rip" engineStatus={engineStatus} activeJob={activeJob} />}
-      onBack={onBack}
-    >
-      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-        {calibrationActive ? <CalibrationTool /> : (
-          <ProductionCanvas artwork={artwork} onProgress={handleProgressUpdate} />
-        )}
-
-        <ProgressBar
-          isVisible={isProgressVisible}
-          progress={tileProgress.loaded}
-          total={tileProgress.total}
-          statusText={statusTextMap[ingestState]}
-          speedText={speedText}
-          etaText={etaText}
-        />
+    <div className="ps-rip-workspace">
+      {/* RIP toolbar */}
+      <div className="ps-toolbar">
+        <span className="ps-toolbar-label">RIP</span>
+        <div className="ps-toolbar-sep" />
+        <button className="ps-tool-btn primary" type="button" onClick={handleIngest} disabled={ingesting}><PlusIcon /> {ingesting ? 'LOADING...' : 'INGEST'}</button>
+        <div className="ps-toolbar-spacer" />
+        <span className="ps-toolbar-label">{activeProfile.name}</span>
+        <div className="ps-toolbar-sep" />
+        <span className="ps-toolbar-label">{resolutionDpi.toLocaleString()} dpi</span>
+        <div className="ps-toolbar-sep" />
+        <span className="ps-toolbar-label">{activeCount}/{devices.length} active</span>
       </div>
-    </WorkspaceShell>
+
+      <div className="ps-props-bar"><PropertiesStrip artwork={artwork} /></div>
+      <div className="ps-ws-bar"><WorkspaceStrip /></div>
+
+      <div className={`ps-main-grid has-right-docker ${rightDockerCollapsed ? 'right-docker-collapsed' : ''}`}>
+        <nav className="ps-nav-rail"><LeftSidebar onBack={onBack} /></nav>
+        <main className="ps-canvas-area">
+          <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+            {calibrationActive ? <CalibrationTool /> : (
+              <ProductionCanvas artwork={artwork} onProgress={handleProgressUpdate} />
+            )}
+            <ProgressBar
+              isVisible={isProgressVisible}
+              progress={tileProgress.loaded}
+              total={tileProgress.total}
+              statusText={statusTextMap[ingestState]}
+              speedText={speedText}
+              etaText={etaText}
+            />
+          </div>
+        </main>
+        <aside className="ps-right-docker">{rightDocker}</aside>
+      </div>
+
+      <footer className="ps-statusbar"><StatusBarContent workspace="rip" engineStatus={engineStatus} activeJob={activeJob} /></footer>
+    </div>
   );
 }

@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { useHubStore, type MainHubTab } from '../store/useHubStore.js';
 import type { WorkspaceId } from '../workspace-config.js';
 import { GetStartedPanel } from './hub/GetStartedPanel.js';
-import { WorkspacePanel } from './hub/WorkspacePanel.js';
+import { CanvasSheetSetupPanel } from './hub/CanvasSheetSetupPanel.js';
 import { TutorialsPanel } from './hub/TutorialsPanel.js';
 import { NewsPanel } from './hub/NewsPanel.js';
 import { StorePanel } from './hub/StorePanel.js';
@@ -106,7 +106,7 @@ export function HubDashboard({ version, onLaunchModule }: Props) {
       {/* Main viewport */}
       <div className="ps-hub-viewport">
         {activeTab === 'get-started' && <GetStartedPanel onLaunchModule={onLaunchModule} />}
-        {activeTab === 'workspace' && <WorkspacePanel onLaunchModule={onLaunchModule} />}
+        {activeTab === 'workspace' && <CanvasSheetSetupPanel onLaunchModule={onLaunchModule} />}
         {activeTab === 'tutorials' && <TutorialsPanel />}
         {activeTab === 'news' && <NewsPanel />}
         {activeTab === 'store' && <StorePanel />}
