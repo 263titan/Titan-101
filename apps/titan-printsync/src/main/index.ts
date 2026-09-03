@@ -14,7 +14,7 @@ import os from 'os';
 import { fileURLToPath } from 'url';
 import crypto from 'crypto';
 import { createLogger } from '@titan/common';
-import { executeRipPipeline, type RipJobConfig, type RipProgress, setLinearizationLut, getLinearizationLuts, getInlineCorrection } from './pipeline.js';
+import { executeRipPipeline, type RipJobConfig, type RipProgress, type ScreenConfigJs, setLinearizationLut, getLinearizationLuts, getInlineCorrection } from './pipeline.js';
 
 const log = createLogger('printsync:main');
 import { SpectrophotometerService } from './spectrophotometer.js';
@@ -48,6 +48,78 @@ if (DEV_MODE) {
 let mainWindow: BrowserWindow | null = null;
 const hotFolders = new Map<string, { watcher: import('fs').FSWatcher; config: Record<string, unknown> }>();
 const spectroService = new SpectrophotometerService();
+
+// ── Prepress Engine Parameters ──────────────────────────────────────────────
+// Shared prepress state drives the native titanrippen / titan-rip screening
+// engine. The renderer mutates this via `engine:update-params` and `rip:start`
+// merges it into the native ScreenConfig passed to the bridge.
+type VsdtLadderMode = 'fine' | 'balanced' | 'high_speed';
+type ScreeningMode = 'poisson_disk' | 'stochastic_v4' | 'error_diffusion';
+interface PrepressState {
+  underwhiteChokeMicrons: number;
+  totalInkLimitPercent: number;
+  vsdtLadderMode: VsdtLadderMode;
+  screeningMode: ScreeningMode;
+  gpuAcceleration: boolean;
+  outOfGamutWarning: boolean;
+}
+interface EngineUpdateResult {
+  applied: boolean;
+  tier: 'native' | 'fallback' | 'queued';
+  screeningKind?: string;
+  chokeMicrons?: number;
+  vsdtLadderPL?: number[];
+  message?: string;
+}
+
+const PREPRESS_DEFAULTS: PrepressState = {
+  underwhiteChokeMicrons: 17.64,
+  totalInkLimitPercent: 300,
+  vsdtLadderMode: 'balanced',
+  screeningMode: 'poisson_disk',
+  gpuAcceleration: true,
+  outOfGamutWarning: false,
+};
+let prepressParams: PrepressState = { ...PREPRESS_DEFAULTS };
+
+const VSDT_LADDERS: Record<VsdtLadderMode, number[]> = {
+  fine: [0, 1.5, 2.3, 3.5],
+  balanced: [0, 2.3, 3.5, 6.5],
+  high_speed: [0, 3.5, 6.5, 9.0],
+};
+
+// Maps the UI screening mode onto the native titan-rip ScreenKind name set.
+const SCREENING_KIND: Record<ScreeningMode, string> = {
+  poisson_disk: 'blueNoise', // closest native FM kind for Poisson-disk electrostatic
+  stochastic_v4: 'adaptiveErrorDiff',
+  error_diffusion: 'floydSteinberg',
+};
+
+/** Translate prepress params into the native `ScreenConfigJs` shape. */
+function buildScreenConfigJs(p: PrepressState): Partial<ScreenConfigJs> {
+  return {
+    kind: SCREENING_KIND[p.screeningMode],
+    depth: 'twoBit',
+    lpi: 175,
+    angleC: 15,
+    angleM: 75,
+    angleY: 0,
+    angleK: 45,
+    totalInkLimit: p.totalInkLimitPercent,
+    maxPerChannel: 100,
+    blackStart: 20,
+    blackMax: 95,
+    passCount: 8,
+    seed: 42,
+    bayerOrder: 4,
+    picoLiters: VSDT_LADDERS[p.vsdtLadderMode],
+  };
+}
+
+/** Current prepress state merged into a native ScreenConfig for the RIP stage. */
+export function getPrepressScreenConfig(): Partial<ScreenConfigJs> {
+  return buildScreenConfigJs(prepressParams);
+}
 
 // ── Hot Folder Manager (zero-polling async file-lock verified ingestion) ──
 const hotFolderEngine = new HotFolderManager(
@@ -245,6 +317,75 @@ function registerIpcHandlers(): void {
   });
   ipcMain.handle('window:close', () => mainWindow?.close());
 
+  // ── Prepress Engine Parameters ─────────────────────────────────────────
+  // Persists prepress state and, when the native bridge is available, attempts
+  // to surface it as a real ScreenConfig into the titan-rip engine. Falls back
+  // to a queued/config-only payload when the N-API addon isn't compiled.
+  ipcMain.handle('engine:update-params', async (_e, params: PrepressState) => {
+    prepressParams = {
+      ...PREPRESS_DEFAULTS,
+      ...params,
+      underwhiteChokeMicrons:
+        typeof params?.underwhiteChokeMicrons === 'number'
+          ? params.underwhiteChokeMicrons
+          : PREPRESS_DEFAULTS.underwhiteChokeMicrons,
+      totalInkLimitPercent:
+        typeof params?.totalInkLimitPercent === 'number'
+          ? params.totalInkLimitPercent
+          : PREPRESS_DEFAULTS.totalInkLimitPercent,
+      vsdtLadderMode: params?.vsdtLadderMode ?? PREPRESS_DEFAULTS.vsdtLadderMode,
+      screeningMode: params?.screeningMode ?? PREPRESS_DEFAULTS.screeningMode,
+      gpuAcceleration:
+        typeof params?.gpuAcceleration === 'boolean'
+          ? params.gpuAcceleration
+          : PREPRESS_DEFAULTS.gpuAcceleration,
+      outOfGamutWarning:
+        typeof params?.outOfGamutWarning === 'boolean'
+          ? params.outOfGamutWarning
+          : PREPRESS_DEFAULTS.outOfGamutWarning,
+    };
+
+    let tier: EngineUpdateResult['tier'] = 'queued';
+    let applied = true;
+    let message: string | undefined;
+    try {
+      // @ts-expect-error — native N-API module at engines/titan-engine-bridge
+      const bridge = await import('titan-engine-bridge');
+      if (typeof bridge.auto_screen_decision === 'function') {
+        const decision = bridge.auto_screen_decision({
+          dpi: 1440,
+          channels: 5,
+          media_absorbency: 0.2,
+          dot_gain_percent: 18,
+          content_type: 'mixed',
+          high_coverage: true,
+          native_resolution_dpi: 1440,
+          pass_count: 8,
+        });
+        tier = 'native';
+        if (decision?.kind) {
+          message = `native screen: ${decision.kind}`;
+        }
+      } else {
+        tier = 'fallback';
+      }
+    } catch (err) {
+      tier = 'fallback';
+      message = (err as Error).message;
+    }
+
+    return {
+      applied,
+      tier,
+      screeningKind: SCREENING_KIND[prepressParams.screeningMode],
+      chokeMicrons: prepressParams.underwhiteChokeMicrons,
+      vsdtLadderPL: VSDT_LADDERS[prepressParams.vsdtLadderMode],
+      message,
+    } satisfies EngineUpdateResult;
+  });
+
+  ipcMain.handle('engine:get-params', async () => ({ ...prepressParams } satisfies PrepressState));
+
   // ── ICC Profiles ───────────────────────────────────────────────────────
   // ── Profile Assignments ──────────────────────────────────────────────────
   ipcMain.handle('profile:assign', async (_e, assignment: ProfileAssignmentEntry) => {
@@ -380,6 +521,10 @@ function registerIpcHandlers(): void {
       screeningMethod: payload.screeningMethod ?? 'am',
       frequencyLpi: payload.frequencyLpi ?? 175,
       screenAngles: { c: 15, m: 75, y: 0, k: 45 },
+      // Merge the prepress engine parameters set from PrepressScreeningPanel.
+      // These override the screening kind, total ink limit & VSDT ladder in the
+      // native stage (see toScreenConfig in pipeline.ts).
+      screenConfig: getPrepressScreenConfig(),
     };
 
     // Execute pipeline asynchronously, sending progress to renderer

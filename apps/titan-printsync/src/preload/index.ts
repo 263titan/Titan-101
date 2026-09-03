@@ -23,9 +23,34 @@ export interface RipResult {
   error?: string;
 }
 
+export type VsdtLadderMode = 'fine' | 'balanced' | 'high_speed';
+export type ScreeningMode = 'poisson_disk' | 'stochastic_v4' | 'error_diffusion';
+
+export interface PrepressState {
+  underwhiteChokeMicrons: number;
+  totalInkLimitPercent: number;
+  vsdtLadderMode: VsdtLadderMode;
+  screeningMode: ScreeningMode;
+  gpuAcceleration: boolean;
+  outOfGamutWarning: boolean;
+}
+
+export interface EngineUpdateResult {
+  applied: boolean;
+  tier: 'native' | 'fallback' | 'queued';
+  screeningKind?: string;
+  chokeMicrons?: number;
+  vsdtLadderPL?: number[];
+  message?: string;
+}
+
 export interface PrintSyncBridgeApi {
   app: {
     getVersion: () => Promise<{ version: string; name: string }>;
+  };
+  engine: {
+    updateEngineParams: (params: PrepressState) => Promise<EngineUpdateResult>;
+    getEngineParams: () => Promise<PrepressState>;
   };
   window: {
     minimize: () => Promise<void>;
@@ -257,6 +282,10 @@ export interface PrintSyncBridgeApi {
 const api: PrintSyncBridgeApi = {
   app: {
     getVersion: () => ipcRenderer.invoke('app:version'),
+  },
+  engine: {
+    updateEngineParams: (params) => ipcRenderer.invoke('engine:update-params', params),
+    getEngineParams: () => ipcRenderer.invoke('engine:get-params'),
   },
   window: {
     minimize: () => ipcRenderer.invoke('window:minimize'),

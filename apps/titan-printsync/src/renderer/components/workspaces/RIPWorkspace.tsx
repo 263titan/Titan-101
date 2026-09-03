@@ -17,6 +17,7 @@ import { COLOR_PROFILES, DEFAULT_COLOR_PROFILE } from '../../lib/color-profiles.
 import { useArtworkIngest, type IngestResult } from '../../hooks/useArtworkIngest.js';
 import { PlusIcon, StatusBarContent } from './workspace-shared.js';
 import { RightDockerPanel, QueueIcon, PrinterIcon, ColorIcon, FolderIcon, PathIcon, ArcIcon, DollarIcon, TerminalIcon } from '../RightDockerPanel.js';
+import { PrepressScreeningPanel } from '../rip/PrepressScreeningPanel.js';
 import { PropertiesStrip } from '../PropertiesStrip.js';
 import { WorkspaceStrip } from '../WorkspaceStrip.js';
 import { ProgressBar } from '../ProgressBar.js';
@@ -114,6 +115,7 @@ export function RIPWorkspace({ onBack }: Props) {
     { id: 'queue', label: 'Queue', description: 'Active job, progress, and queue controls', icon: <QueueIcon /> },
     { id: 'printer', label: 'Printer', description: 'Printer fleet and media telemetry', icon: <PrinterIcon /> },
     { id: 'color', label: 'Color', description: 'Color inspector and workpiece properties', icon: <ColorIcon /> },
+    { id: 'prepress', label: 'Prepress', description: 'Sub-micron screening, TIL, VSDT & dithering core', icon: <PrepressIcon /> },
     { id: 'hotfolders', label: 'Hot Folders', description: 'Hot folder watch directories', icon: <FolderIcon /> },
     { id: 'cutpath', label: 'Cut Path', description: 'TruePath contour cut path', icon: <PathIcon /> },
     { id: 'arc', label: 'Arc', description: 'Arc interpolation settings', icon: <ArcIcon /> },
@@ -158,6 +160,13 @@ export function RIPWorkspace({ onBack }: Props) {
             );
           case 'color':
             return <RipColorInspectorPanel />;
+          case 'prepress':
+            return (
+              <div className="ps-docker-section">
+                <div className="ps-docker-header">Prepress &amp; Screening</div>
+                <PrepressScreeningPanel />
+              </div>
+            );
           case 'hotfolders':
             return (
               <div className="ps-docker-section">
@@ -242,5 +251,16 @@ export function RIPWorkspace({ onBack }: Props) {
 
       <footer className="ps-statusbar"><StatusBarContent workspace="rip" engineStatus={engineStatus} activeJob={activeJob} /></footer>
     </div>
+  );
+}
+
+/* ── Prepress icon (sliders-style) ── */
+
+function PrepressIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3" />
+      <path d="M2 14h4M10 8h4M18 16h4" />
+    </svg>
   );
 }

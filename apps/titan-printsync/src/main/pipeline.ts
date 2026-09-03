@@ -52,10 +52,15 @@ export interface RipJobConfig {
   nativeResolutionDpi?: number;
   /** Number of physical print passes. */
   passCount?: number;
+  /**
+   * Prepress engine parameters (from PrepressScreeningPanel) merged into the
+   * native screening config: kind, total ink limit, and VSDT drop ladder.
+   */
+  screenConfig?: Partial<ScreenConfigJs>;
 }
 
 /** JS-facing screening config for `screenBufferInPlace` (mirrors the bridge `ScreenConfigJs`). */
-interface ScreenConfigJs {
+export interface ScreenConfigJs {
   kind: string;
   depth: string;
   lpi: number;
@@ -122,10 +127,10 @@ function toScreenKind(method: string): string {
 /** Builds the bridge `ScreenConfigJs` object from job settings. */
 function toScreenConfig(job: RipJobConfig): ScreenConfigJs {
   const channels = job.channels >= 4 ? 4 : job.channels;
-  const kind = toScreenKind(job.screeningMethod);
+  const kind = job.screenConfig?.kind ?? toScreenKind(job.screeningMethod);
   // Multi-bit VSDT requires drop-capable heads; otherwise default to two-bit.
   const depth = kind === 'vsdt' ? 'twoBit' : kind === 'amRosette' || kind === 'bayer' ? 'oneBit' : 'twoBit';
-  return {
+  const cfg: ScreenConfigJs = {
     kind,
     depth,
     lpi: Math.max(1, job.frequencyLpi || 175),
@@ -141,6 +146,7 @@ function toScreenConfig(job: RipJobConfig): ScreenConfigJs {
     seed: 0xC0FFEE,
     bayerOrder: 3,
   };
+  return { ...cfg, ...job.screenConfig };
 }
 
 /** Builds the bridge `JobProfileJs` object for TITAN AUTO-SCREEN™. */
