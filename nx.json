@@ -1,62 +1,27 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "packageManager": "pnpm",
-  "affected": {
-    "defaultBase": "main"
-  },
+  "affected": { "defaultBase": "main" },
   "targetDefaults": {
-    "build": {
-      "dependsOn": [
-        "^build"
-      ],
-      "inputs": [
-        "production",
-        "^production"
-      ],
-      "cache": true
-    },
+    "build": { "dependsOn": ["^build"], "inputs": ["production", "^production"], "cache": true },
     "test": {
-      "inputs": [
-        "default",
-        "^production",
-        "{workspaceRoot}/jest.config.ts"
-      ],
+      "inputs": ["default", "^production", "{workspaceRoot}/jest.config.ts"],
       "cache": true
     },
-    "lint": {
-      "inputs": [
-        "default",
-        "{workspaceRoot}/eslint.config.mjs"
-      ],
-      "cache": true
-    },
-    "typecheck": {
-      "cache": true
-    },
+    "lint": { "inputs": ["default", "{workspaceRoot}/eslint.config.mjs"], "cache": true },
+    "typecheck": { "cache": true },
     "@nx/esbuild:esbuild": {
       "cache": true,
-      "dependsOn": [
-        "^build"
-      ],
+      "dependsOn": ["^build"],
       "inputs": [
         "production",
         "^production",
-        {
-          "json": "{workspaceRoot}/tsconfig.json",
-          "fields": [
-            "extends",
-            "files",
-            "include"
-          ]
-        }
+        { "json": "{workspaceRoot}/tsconfig.json", "fields": ["extends", "files", "include"] }
       ]
     }
   },
   "namedInputs": {
-    "default": [
-      "{projectRoot}/**/*",
-      "sharedGlobals"
-    ],
+    "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "production": [
       "default",
       "!{projectRoot}/**/*.spec.ts",
@@ -76,12 +41,7 @@
   "cacheDirectory": ".nx/cache",
   "parallel": 3,
   "plugins": [
-    {
-      "plugin": "@nx/eslint/plugin",
-      "options": {
-        "targetName": "eslint:lint"
-      }
-    },
+    { "plugin": "@nx/eslint/plugin", "options": { "targetName": "eslint:lint" } },
     {
       "plugin": "@nx/expo/plugin",
       "options": {
@@ -98,5 +58,6 @@
         "watchDepsTargetName": "watch-deps"
       }
     }
-  ]
+  ],
+  "nxCloudId": "6a992007233670dda2c6ee94"
 }
