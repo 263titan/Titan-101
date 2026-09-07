@@ -1,5 +1,6 @@
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_group, criterion_main};
 use nest_engine::nest::{NestShape, nest_true_shape};
+use std::hint::black_box;
 
 fn make_squares(n: usize) -> Vec<NestShape> {
     (0..n)

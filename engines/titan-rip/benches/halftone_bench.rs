@@ -1,4 +1,5 @@
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_group, criterion_main};
+use std::hint::black_box;
 use titan_rip::halftone::{AdaptiveHalftoner, HalftoneConfig, PrintheadState, ScreeningMethod};
 use titan_rip::simulator::{create_banded_head, create_defective_head};
 
