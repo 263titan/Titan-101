@@ -1,5 +1,11 @@
 # Titan CI — Affected Build and Test
 # Runs on every push. Only rebuilds and retests affected projects.
+#
+# Remote caching via Nx Cloud: NX_CLOUD_ACCESS_TOKEN is injected from the
+# GitHub secret and never committed. Configure the secret in the repository:
+#   - PR / unprotected runs:   a read-scoped Nx Cloud token
+#   - push to protected refs:  a write-scoped token to seed the remote cache
+# If the secret is absent (e.g. fork PRs), Nx falls back to the local cache.
 
 name: CI
 
@@ -51,6 +57,8 @@ jobs:
     name: Detect Affected Projects
     runs-on: ubuntu-latest
     needs: setup
+    env:
+      NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
     outputs:
       ts-projects: ${{ steps.affected.outputs.ts }}
       rust-projects: ${{ steps.affected.outputs.rust }}
@@ -71,6 +79,8 @@ jobs:
     name: Build (TypeScript)
     runs-on: ubuntu-latest
     needs: affected
+    env:
+      NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,6 +114,8 @@ jobs:
     name: Build (Rust Engines)
     runs-on: ubuntu-latest
     needs: affected
+    env:
+      NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -141,6 +153,8 @@ jobs:
     name: Unit Tests
     runs-on: ubuntu-latest
     needs: [build-ts, build-rust]
+    env:
+      NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -177,6 +191,8 @@ jobs:
     name: Lint & Type Check
     runs-on: ubuntu-latest
     needs: setup
+    env:
+      NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:

@@ -56,6 +56,8 @@ jobs:
 
       - name: Build DeviceSync + TruePath
         continue-on-error: true
+        env:
+          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
         run: |
           pnpm nx build devicesync || echo "::warning::DeviceSync build failed (tsconfig rootDir issue with motion-hal)"
           pnpm nx build truepath || echo "::warning::TruePath build failed"
@@ -67,6 +69,7 @@ jobs:
           TITAN_LAB: 'true'
           TITAN_LAB_HOST: ${{ vars.TITAN_LAB_HOST }}
           TITAN_DEVICE_FILTER: ${{ inputs.device }}
+          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
         run: |
           mkdir -p tests/hardware/results
           pnpm nx run tests-hardware:test 2>&1 | tee tests/hardware/results/output.log || {
