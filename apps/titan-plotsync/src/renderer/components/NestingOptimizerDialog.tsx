@@ -147,7 +147,7 @@ export const NestingOptimizerDialog: React.FC<Props> = ({ visible, onClose }) =>
           x_mm: p.x,
           y_mm: p.y,
           rotation_rad: p.rotation,
-          vertices: p.vertices,
+          vertices: (p.vertices || []) as [number, number][],
         })),
         roll_width_mm: result.rollWidth,
         total_roll_length_mm: result.rollLength,

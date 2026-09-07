@@ -15,6 +15,7 @@ pub struct HosonTcpDriver {
     port: u16,
     sequence: u16,
     job_active: bool,
+    stream: Option<std::net::TcpStream>,
 }
 
 impl HosonTcpDriver {
@@ -25,6 +26,7 @@ impl HosonTcpDriver {
             port: 9100,
             sequence: 0,
             job_active: false,
+            stream: None,
         }
     }
 
@@ -83,14 +85,23 @@ impl MachineDriver for HosonTcpDriver {
             (endpoint.to_string(), 9100)
         };
 
+        let stream = std::net::TcpStream::connect((host.as_str(), port))
+            .map_err(|e| DriverError::ConnectionFailed(format!("Failed to connect to {host}:{port}: {e}")))?;
+        let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+        let _ = stream.set_write_timeout(Some(std::time::Duration::from_secs(5)));
+
         self.host = host;
         self.port = port;
+        self.stream = Some(stream);
         self.connected = true;
         self.sequence = 0;
         Ok(())
     }
 
     fn disconnect(&mut self) -> Result<(), DriverError> {
+        if let Some(stream) = self.stream.take() {
+            let _ = stream.shutdown(std::net::Shutdown::Both);
+        }
         self.connected = false;
         self.job_active = false;
         Ok(())
@@ -104,7 +115,12 @@ impl MachineDriver for HosonTcpDriver {
         if !self.connected {
             return Err(DriverError::NotConnected);
         }
-        let _frame = self.encode_frame(FrameCommand::JobStart, &[]);
+        let frame = self.encode_frame(FrameCommand::JobStart, &[]);
+        if let Some(ref mut stream) = self.stream {
+            use std::io::Write;
+            stream.write_all(&frame).map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+            stream.flush().map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+        }
         self.job_active = true;
         let _ = header;
         Ok(())
@@ -119,7 +135,12 @@ impl MachineDriver for HosonTcpDriver {
                 "No active job — call start_job first".into(),
             ));
         }
-        let _frame = self.encode_frame(FrameCommand::Data, band_data);
+        let frame = self.encode_frame(FrameCommand::Data, band_data);
+        if let Some(ref mut stream) = self.stream {
+            use std::io::Write;
+            stream.write_all(&frame).map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+            stream.flush().map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+        }
         let _ = pass_index;
         Ok(())
     }
@@ -128,7 +149,12 @@ impl MachineDriver for HosonTcpDriver {
         if !self.connected {
             return Err(DriverError::NotConnected);
         }
-        let _frame = self.encode_frame(FrameCommand::JobEnd, &[]);
+        let frame = self.encode_frame(FrameCommand::JobEnd, &[]);
+        if let Some(ref mut stream) = self.stream {
+            use std::io::Write;
+            stream.write_all(&frame).map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+            stream.flush().map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+        }
         self.job_active = false;
         Ok(())
     }
@@ -163,10 +189,35 @@ mod tests {
 
     #[test]
     fn test_hoson_connect_disconnect() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+
         let mut driver = HosonTcpDriver::new();
         assert!(!driver.is_connected());
-        driver.connect("192.168.1.100:9100").unwrap();
+        driver.connect(&addr.to_string()).unwrap();
         assert!(driver.is_connected());
+
+        let (mut server_stream, _) = listener.accept().unwrap();
+
+        let header = JobHeaderConfig {
+            job_id: "hoson-job-1".into(),
+            media_width_mm: 600.0,
+            resolution_x: 720,
+            resolution_y: 1440,
+            pass_count: 2,
+            feed_speed_pps: 10000,
+            channel_count: 6,
+            head_count: 2,
+        };
+        driver.start_job(&header).unwrap();
+        driver.stream_raster_band(0, &[0xAA, 0xBB, 0xCC]).unwrap();
+        driver.end_job().unwrap();
+
+        use std::io::Read;
+        let mut buf = [0u8; 128];
+        let bytes_read = server_stream.read(&mut buf).unwrap();
+        assert!(bytes_read > 0, "Server must have received TCP streamed frames");
+
         driver.disconnect().unwrap();
         assert!(!driver.is_connected());
     }

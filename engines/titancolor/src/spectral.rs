@@ -893,6 +893,7 @@ mod tests {
 
     // ── Bispectral Donaldson Matrix (prototype) ──────────────────────────────
 
+    #[allow(dead_code)]
     fn passive_diagonal_matrix(reflectance: f32) -> BispectralMatrix {
         let mut eem = [[0.0; SPECTRAL_BANDS]; SPECTRAL_BANDS];
         for i in 0..SPECTRAL_BANDS {

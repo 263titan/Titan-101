@@ -12,7 +12,7 @@ const config: Config = {
   },
   moduleFileExtensions: ['ts','tsx','js','jsx','json'],
   extensionsToTreatAsEsm: [],
-  transformIgnorePatterns: ['node_modules/(?!(jose)/)'],
+  transformIgnorePatterns: ['node_modules/(?!.*jose/)'],
   testTimeout: 15000,
   coverageDirectory: '../../coverage/integration',
 };

@@ -8,11 +8,14 @@ import { callRpc } from './client.js';
 import {
   DeviceSyncServiceClient,
   type DeviceStreamRequest,
+  type DeviceStatusRequest,
   type DeviceStatusResponse,
   type CutterProfileRequest,
   type CutterProfileResponse,
   type ListDevicesRequest,
   type ListDevicesResponse,
+  type SendJobRequest,
+  type SendJobResponse,
 } from './generated/devicesync.js';
 
 const SERVICE_NAME = 'devicesync';
@@ -149,6 +152,25 @@ export class DeviceSyncClient {
     const rpc = adaptUnary(this.raw.listDevices.bind(this.raw));
     return callRpc(rpc, {} as ListDevicesRequest, { deadlineMs: deadlineMs ?? this.defaultDeadlineMs, serviceName: SERVICE_NAME, retries: 1 });
   }
+
+  /** Query a single device's live status (spooler health / ink / errors). */
+  async getDeviceStatus(deviceId: string, deadlineMs?: number): Promise<DeviceStatusResponse | null> {
+    const rpc = adaptUnary(this.raw.getDeviceStatus.bind(this.raw));
+    const request: DeviceStatusRequest = { deviceId };
+    try {
+      return await callRpc(rpc, request, { deadlineMs: deadlineMs ?? this.defaultDeadlineMs, serviceName: SERVICE_NAME, retries: 1 });
+    } catch (error) {
+      const code = (error as { code?: number }).code;
+      if (code === grpc.status.NOT_FOUND) return null;
+      throw error;
+    }
+  }
+
+  /** Spool raw job payload to a connected device. `data` is base64-encoded. */
+  async sendJob(request: SendJobRequest, deadlineMs?: number): Promise<SendJobResponse> {
+    const rpc = adaptUnary(this.raw.sendJob.bind(this.raw));
+    return callRpc(rpc, request, { deadlineMs: deadlineMs ?? this.defaultDeadlineMs, serviceName: SERVICE_NAME, retries: 1 });
+  }
 }
 
 // Re-export generated types so consumers don't need a separate import
@@ -168,4 +190,6 @@ export {
   type RasterTileResponse,
   type ListDevicesRequest,
   type ListDevicesResponse,
+  type SendJobRequest,
+  type SendJobResponse,
 } from './generated/devicesync.js';

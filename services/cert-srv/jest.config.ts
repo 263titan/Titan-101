@@ -7,7 +7,7 @@ const config: Config = {
   testMatch: ['**/*.test.ts', '**/*.spec.ts'],
   // jose is ESM-only — must be transformed through Babel
   transformIgnorePatterns: [
-    'node_modules/(?!(jose)/)',
+    'node_modules/(?!.*jose/)',
   ],
   moduleNameMapper: {
     '^@titan/common$': '<rootDir>/../../libs/common/__mocks__/@titan/common.ts',

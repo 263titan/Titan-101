@@ -31,8 +31,8 @@
     ],
     "icon": "build/icon.ico",
     "artifactName": "${productName}-${version}-${arch}.${ext}",
-    "certificateFile": process.env.WIN_CERTIFICATE_FILE,
-    "certificatePassword": process.env.WIN_CERTIFICATE_PASSWORD,
+    "certificateFile": "${env.WIN_CERTIFICATE_FILE}",
+    "certificatePassword": "${env.WIN_CERTIFICATE_PASSWORD}",
     "signAndEditExecutable": true,
     "signDlls": true,
     "publisherName": "Titan Technologies"
@@ -54,12 +54,12 @@
     "gatekeeperAssess": false,
     "entitlements": "build/entitlements.mac.plist",
     "entitlementsInherit": "build/entitlements.mac.plist",
-    "provisioningProfile": process.env.MAC_PROVISIONING_PROFILE,
-    "identity": process.env.MAC_IDENTITY || "Developer ID Application: Titan Technologies",
+    "provisioningProfile": "${env.MAC_PROVISIONING_PROFILE}",
+    "identity": "${env.MAC_IDENTITY}",
     "notarize": {
-      "teamId": process.env.APPLE_TEAM_ID,
-      "appleId": process.env.APPLE_ID,
-      "appleIdPassword": process.env.APPLE_PASSWORD
+      "teamId": "${env.APPLE_TEAM_ID}",
+      "appleId": "${env.APPLE_ID}",
+      "appleIdPassword": "${env.APPLE_PASSWORD}"
     }
   },
   "linux": {

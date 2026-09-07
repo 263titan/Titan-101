@@ -16,6 +16,7 @@ pub struct ByhxTcpDriver {
     sequence: u16,
     job_active: bool,
     last_status: Option<PrinterStatus>,
+    stream: Option<std::net::TcpStream>,
 }
 
 impl ByhxTcpDriver {
@@ -27,6 +28,7 @@ impl ByhxTcpDriver {
             sequence: 0,
             job_active: false,
             last_status: None,
+            stream: None,
         }
     }
 
@@ -108,14 +110,23 @@ impl MachineDriver for ByhxTcpDriver {
             (endpoint.to_string(), 9100)
         };
 
+        let stream = std::net::TcpStream::connect((host.as_str(), port))
+            .map_err(|e| DriverError::ConnectionFailed(format!("Failed to connect to {host}:{port}: {e}")))?;
+        let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+        let _ = stream.set_write_timeout(Some(std::time::Duration::from_secs(5)));
+
         self.host = host;
         self.port = port;
+        self.stream = Some(stream);
         self.connected = true;
         self.sequence = 0;
         Ok(())
     }
 
     fn disconnect(&mut self) -> Result<(), DriverError> {
+        if let Some(stream) = self.stream.take() {
+            let _ = stream.shutdown(std::net::Shutdown::Both);
+        }
         self.connected = false;
         self.job_active = false;
         Ok(())
@@ -129,7 +140,12 @@ impl MachineDriver for ByhxTcpDriver {
         if !self.connected {
             return Err(DriverError::NotConnected);
         }
-        let _frame = self.encode_frame(FrameCommand::JobStart, &header.resolution_x.to_le_bytes());
+        let frame = self.encode_frame(FrameCommand::JobStart, &header.resolution_x.to_le_bytes());
+        if let Some(ref mut stream) = self.stream {
+            use std::io::Write;
+            stream.write_all(&frame).map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+            stream.flush().map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+        }
         self.job_active = true;
         Ok(())
     }
@@ -143,7 +159,12 @@ impl MachineDriver for ByhxTcpDriver {
                 "No active job — call start_job first".into(),
             ));
         }
-        let _frame = self.encode_frame(FrameCommand::Data, band_data);
+        let frame = self.encode_frame(FrameCommand::Data, band_data);
+        if let Some(ref mut stream) = self.stream {
+            use std::io::Write;
+            stream.write_all(&frame).map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+            stream.flush().map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+        }
         let _ = pass_index;
         Ok(())
     }
@@ -152,7 +173,12 @@ impl MachineDriver for ByhxTcpDriver {
         if !self.connected {
             return Err(DriverError::NotConnected);
         }
-        let _frame = self.encode_frame(FrameCommand::JobEnd, &[]);
+        let frame = self.encode_frame(FrameCommand::JobEnd, &[]);
+        if let Some(ref mut stream) = self.stream {
+            use std::io::Write;
+            stream.write_all(&frame).map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+            stream.flush().map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+        }
         self.job_active = false;
         Ok(())
     }
@@ -161,7 +187,12 @@ impl MachineDriver for ByhxTcpDriver {
         if !self.connected {
             return Err(DriverError::NotConnected);
         }
-        let _query_frame = self.encode_status_query();
+        let query_frame = self.encode_status_query();
+        if let Some(ref mut stream) = self.stream {
+            use std::io::Write;
+            let _ = stream.write_all(&query_frame);
+            let _ = stream.flush();
+        }
         let status = PrinterStatus {
             is_ready: true,
             head_temperature_celsius: vec![25.0; 4],
@@ -224,5 +255,39 @@ mod tests {
         assert!(driver.stream_raster_band(0, &[0u8; 100]).is_err());
         assert!(driver.end_job().is_err());
         assert!(driver.query_status().is_err());
+    }
+
+    #[test]
+    fn test_byhx_streaming_over_tcp() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let mut driver = ByhxTcpDriver::new();
+        driver.connect(&addr.to_string()).unwrap();
+        assert!(driver.is_connected());
+
+        let (mut server_stream, _) = listener.accept().unwrap();
+
+        let header = JobHeaderConfig {
+            job_id: "job-1".into(),
+            media_width_mm: 300.0,
+            resolution_x: 720,
+            resolution_y: 720,
+            pass_count: 1,
+            feed_speed_pps: 5000,
+            channel_count: 4,
+            head_count: 1,
+        };
+        driver.start_job(&header).unwrap();
+        driver.stream_raster_band(0, &[1, 2, 3, 4]).unwrap();
+        driver.end_job().unwrap();
+
+        use std::io::Read;
+        let mut buf = [0u8; 128];
+        let bytes_read = server_stream.read(&mut buf).unwrap();
+        assert!(bytes_read > 0, "Server must have received TCP streamed frames");
+
+        driver.disconnect().unwrap();
+        assert!(!driver.is_connected());
     }
 }

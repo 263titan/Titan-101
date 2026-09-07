@@ -1848,9 +1848,25 @@ static BUFFER_STATS: BufferPoolStats = BufferPoolStats {
     total_bytes_allocated: AtomicU64::new(0),
 };
 
+/// Hard cap on a single RIP scanline/tile allocation (1 GiB). Prevents a
+/// caller from requesting `u32::MAX` and panicking the allocator mid-pipeline.
+const MAX_PIPELINE_BUFFER_BYTES: u32 = 1 << 30;
+
 /// Allocate a reusable buffer from the pool, or create a new one.
+///
+/// The pool now performs a *best-fit* scan: previously only the front buffer
+/// was inspected, so oversized buffers were popped from the front and
+/// permanently discarded (eviction). A large pool (e.g. 250MB scanlines) could
+/// be flushed by a single small request.
 #[napi]
-pub fn allocate_pipeline_buffer(size: u32) -> Vec<u8> {
+pub fn allocate_pipeline_buffer(size: u32) -> napi::Result<Vec<u8>> {
+    if size > MAX_PIPELINE_BUFFER_BYTES {
+        return Err(napi::Error::from_reason(format!(
+            "allocate_pipeline_buffer: requested {size} bytes exceeds the {} byte cap",
+            MAX_PIPELINE_BUFFER_BYTES
+        )));
+    }
+
     BUFFER_STATS
         .total_allocations
         .fetch_add(1, Ordering::Relaxed);
@@ -1865,19 +1881,27 @@ pub fn allocate_pipeline_buffer(size: u32) -> Vec<u8> {
     }
 
     if let Some(ref mut q) = *pool {
-        while let Some(buf) = q.pop_front() {
-            if buf.len() >= size as usize {
-                BUFFER_STATS.pool_hits.fetch_add(1, Ordering::Relaxed);
-                BUFFER_STATS
-                    .current_pool_size
-                    .fetch_sub(1, Ordering::Relaxed);
-                return buf;
+        let mut best_idx: Option<usize> = None;
+        let mut best_len = usize::MAX;
+        for (i, buf) in q.iter().enumerate() {
+            let len = buf.len();
+            if len >= size as usize && len < best_len {
+                best_len = len;
+                best_idx = Some(i);
             }
+        }
+        if let Some(idx) = best_idx {
+            let buf = q.remove(idx).expect("best-fit index must be in range");
+            BUFFER_STATS.pool_hits.fetch_add(1, Ordering::Relaxed);
+            BUFFER_STATS
+                .current_pool_size
+                .fetch_sub(1, Ordering::Relaxed);
+            return Ok(buf);
         }
     }
 
     BUFFER_STATS.pool_misses.fetch_add(1, Ordering::Relaxed);
-    vec![0u8; size as usize]
+    Ok(vec![0u8; size as usize])
 }
 
 /// Return a buffer to the pool for reuse (avoids repeated allocation).

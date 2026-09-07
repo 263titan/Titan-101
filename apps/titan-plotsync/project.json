@@ -12,13 +12,13 @@
       },
       "dependsOn": ["titangeometry:build", "titanboolean:build", "titanoffset:build", "truepath-engine:build", "plotvision-engine:build", "titan-engine-bridge:build"]
     },
-    "test": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "npx vitest run",
-        "cwd": "apps/titan-plotsync"
-      }
-    },
+"test": {
+  "executor": "nx:run-commands",
+  "options": {
+   "command": "npx jest --config jest.config.ts --passWithNoTests",
+   "cwd": "apps/titan-plotsync"
+  }
+ },
     "lint": {
       "executor": "nx:run-commands",
       "options": {

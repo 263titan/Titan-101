@@ -23,8 +23,8 @@ describe('LWWShapeSet', () => {
     set.upsert({ id: 'shape-1', x: 10, y: 20, width: 100, height: 50, rotation: 0, fill: '#ff0000' });
     const shapes = set.getShapes();
     expect(shapes).toHaveLength(1);
-    expect(shapes[0].x).toBe(10);
-    expect(shapes[0].author).toBe('peer-A');
+    expect(shapes[0]!.x).toBe(10);
+    expect(shapes[0]!.author).toBe('peer-A');
   });
 
   it('should apply LWW semantics - higher ts wins', () => {
@@ -40,8 +40,8 @@ describe('LWWShapeSet', () => {
     const changed = set.merge(remoteWin);
 
     expect(changed).toBe(true);
-    expect(set.getShapes()[0].x).toBe(99);
-    expect(set.getShapes()[0].author).toBe('peer-B');
+    expect(set.getShapes()[0]!.x).toBe(99);
+    expect(set.getShapes()[0]!.author).toBe('peer-B');
   });
 
   it('should NOT overwrite with older remote ts', () => {
@@ -55,7 +55,7 @@ describe('LWWShapeSet', () => {
     const changed = set.merge(remoteOld);
 
     expect(changed).toBe(false);
-    expect(set.getShapes()[0].x).toBe(local.x); // local wins
+    expect(set.getShapes()[0]!.x).toBe(local.x); // local wins
   });
 
   it('should soft-delete shapes', () => {
@@ -64,7 +64,7 @@ describe('LWWShapeSet', () => {
     set.delete('shape-1');
     expect(set.getShapes()).toHaveLength(0);
     expect(set.getFullState()).toHaveLength(1); // tombstone survives
-    expect(set.getFullState()[0].deleted).toBe(true);
+    expect(set.getFullState()[0]!.deleted).toBe(true);
   });
 });
 
@@ -76,7 +76,7 @@ describe('CollaborationSession', () => {
     session.onUpdate(shapes => updates.push(shapes));
     session.localUpdate({ id: 'shape-1', x: 5, y: 5, width: 100, height: 100, rotation: 0, fill: '#000' });
     expect(updates).toHaveLength(1);
-    expect(updates[0][0].id).toBe('shape-1');
+    expect(updates[0]![0]!.id).toBe('shape-1');
   });
 
   it('should merge remote state correctly in a two-peer scenario', () => {
@@ -95,8 +95,8 @@ describe('CollaborationSession', () => {
     // A receives B's modification — B's ts is higher, so B wins
     sessionA.receiveRemote(stateB);
 
-    expect(sessionA.getShapes()[0].x).toBe(99);
-    expect(sessionA.getShapes()[0].author).toBe('peer-B');
+    expect(sessionA.getShapes()[0]!.x).toBe(99);
+    expect(sessionA.getShapes()[0]!.author).toBe('peer-B');
   });
 
   it('should converge state deterministically across 50 concurrent high-frequency peers', () => {
@@ -116,7 +116,7 @@ describe('CollaborationSession', () => {
     for (let i = 0; i < PEER_COUNT; i++) {
       for (let m = 0; m < MUTATIONS_PER_PEER; m++) {
         const shapeId = `shape-${m % 10}`;
-        const state = peers[i].localUpdate({
+        const state = peers[i]!.localUpdate({
           id: shapeId,
           x: Math.random() * 1000,
           y: Math.random() * 1000,
@@ -135,25 +135,25 @@ describe('CollaborationSession', () => {
 
     for (const update of networkBuffer) {
       for (let i = 0; i < PEER_COUNT; i++) {
-        peers[i].receiveRemote(update);
+        peers[i]!.receiveRemote(update);
       }
     }
 
     // Phase 3: Assert convergence. All peers MUST have the exact same LWW state.
-    const finalState = peers[0].getShapes();
+    const finalState = peers[0]!.getShapes();
     expect(finalState).toHaveLength(10); // Since we used shape-0 to shape-9
 
     for (let i = 1; i < PEER_COUNT; i++) {
-      const peerState = peers[i].getShapes();
+      const peerState = peers[i]!.getShapes();
       expect(peerState).toHaveLength(10);
       
       // Deep compare memory structures
       for (let s = 0; s < 10; s++) {
-        expect(peerState[s].id).toBe(finalState[s].id);
-        expect(peerState[s].ts).toBe(finalState[s].ts);
-        expect(peerState[s].author).toBe(finalState[s].author);
-        expect(peerState[s].x).toBe(finalState[s].x);
-        expect(peerState[s].y).toBe(finalState[s].y);
+        expect(peerState[s]!.id).toBe(finalState[s]!.id);
+        expect(peerState[s]!.ts).toBe(finalState[s]!.ts);
+        expect(peerState[s]!.author).toBe(finalState[s]!.author);
+        expect(peerState[s]!.x).toBe(finalState[s]!.x);
+        expect(peerState[s]!.y).toBe(finalState[s]!.y);
       }
     }
   });

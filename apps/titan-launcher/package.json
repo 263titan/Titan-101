@@ -1,8 +1,8 @@
 {
-  "name": "@titan/launcher",
+  "name": "@titan/titan-launcher",
   "version": "0.1.0",
   "private": true,
-  "description": "Titan Production Suite — Professional print & cut workflow launcher",
+  "description": "Titan Production Suite â€” Professional print & cut workflow launcher",
   "author": "263Titan",
   "main": "./out/main/index.js",
   "scripts": {
@@ -34,7 +34,7 @@
     "electron-builder": "^26.15.3",
     "electron-vite": "^5.0.0",
     "tailwindcss": "^4.3.3",
-    "typescript": "^7.0.2",
+    "typescript": "~5.8.3",
     "vite": "^8.1.5"
   }
 }

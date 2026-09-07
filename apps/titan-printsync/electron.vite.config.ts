@@ -10,7 +10,10 @@ export default defineConfig({
         exclude: ['@titan/common'],
       },
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/main/index.ts') },
+        input: {
+          index: resolve(__dirname, 'src/main/index.ts'),
+          tileDecodeWorker: resolve(__dirname, 'src/main/tileDecodeWorker.ts'),
+        },
         external: ['titan-engine-bridge', 'devicesync', 'electron'],
         output: {
           format: 'cjs',

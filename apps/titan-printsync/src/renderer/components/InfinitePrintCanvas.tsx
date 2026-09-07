@@ -199,6 +199,22 @@ export const InfinitePrintCanvas = forwardRef<HTMLCanvasElement, Props>(
           }).catch(() => tileCache.loading.delete(key));
         }
       }
+
+      // The overall progress bar tracks the full image grid (0..6204), but tiles
+      // are only fetched for the visible viewport. Mark the ingest as ready once
+      // every *visible* tile has rendered so the loader resolves instead of
+      // standing on "Loading artwork… 0/6204".
+      const visibleLoaded = (() => {
+        for (let ty = minTileY; ty <= maxTileY && ty < imgTileRows; ty++) {
+          for (let tx = minTileX; tx <= maxTileX && tx < imgTileCols; tx++) {
+            if (!loadedSetRef.current.has(`${tx},${ty}`)) return false;
+          }
+        }
+        return true;
+      })();
+      if (visibleLoaded && totalTilesRef.current > 0) {
+        onProgress?.({ loaded: totalTilesRef.current, total: totalTilesRef.current });
+      }
     }, [filePath, hasArtwork, safeArtW, safeArtH, zoom, pan, media, screenToMm, safeDpi, onProgress, getVisibleTileRange]);
 
     const render = useCallback(() => {

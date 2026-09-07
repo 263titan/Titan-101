@@ -6,6 +6,7 @@
 
 import { createReadStream, statSync } from 'fs';
 import { EventEmitter } from 'events';
+import zlib from 'node:zlib';
 import { createLogger } from '@titan/common';
 
 const log = createLogger('streaming-pdf-parser');
@@ -246,7 +247,16 @@ export class StreamingPDFParser extends EventEmitter {
     const endStreamIdx = text.indexOf(ENDSTREAM_MARKER);
     if (streamIdx > 0 && endStreamIdx > streamIdx) {
       const streamStart = text.indexOf('\n', streamIdx) + 1;
-      stream = Buffer.from(text.substring(streamStart, endStreamIdx), 'latin1');
+      const rawBuffer = Buffer.from(text.substring(streamStart, endStreamIdx), 'latin1');
+      if (data.Filter === '/FlateDecode' || (typeof data.Filter === 'string' && data.Filter.includes('FlateDecode'))) {
+        try {
+          stream = zlib.inflateSync(rawBuffer);
+        } catch {
+          stream = rawBuffer;
+        }
+      } else {
+        stream = rawBuffer;
+      }
     }
 
     return { objNum, genNum, type, data, stream };
@@ -276,13 +286,17 @@ export class StreamingPDFParser extends EventEmitter {
 
   private parseBox(value: string | undefined): { x: number; y: number; width: number; height: number } | null {
     if (!value) return null;
-    const nums = value.match(/[\d.]+/g);
+    const nums = value.match(/[-+]?[\d.]+/g);
     if (!nums || nums.length < 4) return null;
+    const llx = parseFloat(nums[0]!);
+    const lly = parseFloat(nums[1]!);
+    const urx = parseFloat(nums[2]!);
+    const ury = parseFloat(nums[3]!);
     return {
-      x: parseFloat(nums[0]!),
-      y: parseFloat(nums[1]!),
-      width: parseFloat(nums[2]!),
-      height: parseFloat(nums[3]!),
+      x: llx,
+      y: lly,
+      width: Math.abs(urx - llx),
+      height: Math.abs(ury - lly),
     };
   }
 
@@ -357,17 +371,47 @@ export class StreamingPDFParser extends EventEmitter {
   static parseColor(operator: string, stack: number[]): [number, number, number, number] {
     switch (operator) {
       case 'rg': // RGB fill
-        return [(stack[0] ?? 0) * 255, (stack[1] ?? 0) * 255, (stack[2] ?? 0) * 255, 255];
-      case 'k': // CMYK fill
-        return [(1 - (stack[0] ?? 0)) * 255, (1 - (stack[1] ?? 0)) * 255, (1 - (stack[2] ?? 0)) * 255, (1 - (stack[3] ?? 0)) * 255];
+        return [
+          Math.round((stack[0] ?? 0) * 255),
+          Math.round((stack[1] ?? 0) * 255),
+          Math.round((stack[2] ?? 0) * 255),
+          255,
+        ];
+      case 'k': // CMYK fill: stack has [c, m, y, k] in 0..1
+        return [
+          Math.round((stack[0] ?? 0) * 255),
+          Math.round((stack[1] ?? 0) * 255),
+          Math.round((stack[2] ?? 0) * 255),
+          Math.round((stack[3] ?? 0) * 255),
+        ];
       case 'g': // Gray fill
-        return [(stack[0] ?? 0) * 255, (stack[0] ?? 0) * 255, (stack[0] ?? 0) * 255, 255];
+        return [
+          Math.round((stack[0] ?? 0) * 255),
+          Math.round((stack[0] ?? 0) * 255),
+          Math.round((stack[0] ?? 0) * 255),
+          255,
+        ];
       case 'RG': // RGB stroke
-        return [(stack[0] ?? 0) * 255, (stack[1] ?? 0) * 255, (stack[2] ?? 0) * 255, 255];
-      case 'K': // CMYK stroke
-        return [(1 - (stack[0] ?? 0)) * 255, (1 - (stack[1] ?? 0)) * 255, (1 - (stack[2] ?? 0)) * 255, (1 - (stack[3] ?? 0)) * 255];
+        return [
+          Math.round((stack[0] ?? 0) * 255),
+          Math.round((stack[1] ?? 0) * 255),
+          Math.round((stack[2] ?? 0) * 255),
+          255,
+        ];
+      case 'K': // CMYK stroke: stack has [c, m, y, k] in 0..1
+        return [
+          Math.round((stack[0] ?? 0) * 255),
+          Math.round((stack[1] ?? 0) * 255),
+          Math.round((stack[2] ?? 0) * 255),
+          Math.round((stack[3] ?? 0) * 255),
+        ];
       case 'G': // Gray stroke
-        return [(stack[0] ?? 0) * 255, (stack[0] ?? 0) * 255, (stack[0] ?? 0) * 255, 255];
+        return [
+          Math.round((stack[0] ?? 0) * 255),
+          Math.round((stack[0] ?? 0) * 255),
+          Math.round((stack[0] ?? 0) * 255),
+          255,
+        ];
       default:
         return [0, 0, 0, 255];
     }

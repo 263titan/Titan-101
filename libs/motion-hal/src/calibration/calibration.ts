@@ -88,7 +88,12 @@ export const BLADE_OFFSET_PATTERN_DEFAULTS = {
   gapMm: 12,
 } as const;
 
-export interface BladeOffsetPatternOptions extends Partial<typeof BLADE_OFFSET_PATTERN_DEFAULTS> {
+export interface BladeOffsetPatternOptions {
+  startMm?: number;
+  endMm?: number;
+  stepMm?: number;
+  boxSizeMm?: number;
+  gapMm?: number;
   overcutMm?: number;
 }
 

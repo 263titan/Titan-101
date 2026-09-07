@@ -22,10 +22,10 @@ describe('offsetPolylineMm', () => {
     expect(r.paths).toHaveLength(1);
     expect(r.closed[0]).toBe(true);
     // The algorithm may clean the result, so we check that it's a valid polygon
-    expect(r.paths[0].length).toBeGreaterThanOrEqual(3);
+    expect(r.paths[0]!.length).toBeGreaterThanOrEqual(3);
     // Check that the offset has expanded the shape
     const originalArea = Math.abs(signedAreaMm(square));
-    const offsetArea = Math.abs(signedAreaMm(r.paths[0]));
+    const offsetArea = Math.abs(signedAreaMm(r.paths[0]!));
     // Offset should increase area, but algorithmic cleaning may affect exact values
     expect(offsetArea).toBeGreaterThan(originalArea * 0.8); // Allow some tolerance
   });
@@ -34,10 +34,10 @@ describe('offsetPolylineMm', () => {
     const r = offsetPolylineMm(square, { distanceMm: -2, closed: true, joinType: 'miter' });
     expect(r.paths).toHaveLength(1);
     // The algorithm may clean the result or handle degenerate cases
-    if (r.paths[0].length >= 3) {
+    if (r.paths[0]!.length >= 3) {
       // Check that the offset has contracted the shape
       const originalArea = Math.abs(signedAreaMm(square));
-      const offsetArea = Math.abs(signedAreaMm(r.paths[0]));
+      const offsetArea = Math.abs(signedAreaMm(r.paths[0]!));
       // Inset should decrease area, but algorithmic cleaning may affect exact values
       expect(offsetArea).toBeLessThan(originalArea * 1.2); // Allow some tolerance
     }
@@ -102,14 +102,14 @@ describe('offsetPolylineMm', () => {
     const r = offsetPolylineMm(cwSquare, { distanceMm: 2, closed: true, joinType: 'miter' });
     // The expanded square should be larger than the original regardless of winding
     const originalArea = Math.abs(signedAreaMm(cwSquare));
-    const offsetArea = Math.abs(signedAreaMm(r.paths[0]));
+    const offsetArea = Math.abs(signedAreaMm(r.paths[0]!));
     expect(offsetArea).toBeGreaterThan(originalArea);
   });
 
   it('passes degenerate input through untouched without throwing', () => {
     expect(offsetPolylineMm([], { distanceMm: 2 }).paths).toEqual([[]]);
     const tiny = offsetPolylineMm([{ x: 0, y: 0 }], { distanceMm: 2 });
-    expect(tiny.paths[0]).toHaveLength(1);
+    expect(tiny.paths[0]!).toHaveLength(1);
     const collapse = offsetPolylineMm(square, { distanceMm: -9, closed: true, joinType: 'round' });
     expect(Array.isArray(collapse.paths)).toBe(true);
   });

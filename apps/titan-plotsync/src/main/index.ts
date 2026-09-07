@@ -10,12 +10,34 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
 import { getHardwareDriver } from './hardware-driver';
 import { registerFontSyncIpc } from './font-sync';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const _require = createRequire(import.meta.url);
 const execFileAsync = promisify(execFile);
 const MAX_IMPORT_BYTES = 100 * 1024 * 1024;
+
+let cachedNativeBridge: Record<string, unknown> | null = null;
+function getNativeBridge(): Record<string, unknown> | null {
+  if (cachedNativeBridge) return cachedNativeBridge;
+  const candidates = [
+    path.resolve(__dirname, '../../../../engines/titan-engine-bridge/index.node'),
+    path.resolve(process.cwd(), 'engines/titan-engine-bridge/index.node'),
+    path.resolve((process as unknown as { resourcesPath?: string }).resourcesPath ?? '', 'engines/titan-engine-bridge/index.node'),
+    path.resolve(__dirname, '../engines/titan-engine-bridge/index.node'),
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) {
+        cachedNativeBridge = _require(candidate) as Record<string, unknown>;
+        return cachedNativeBridge;
+      }
+    } catch { /* try next candidate */ }
+  }
+  return null;
+}
 
 // Windows development machines with a blocked Chromium GPU/cache directory
 // otherwise terminate the renderer before React can mount. The dev launcher
@@ -301,12 +323,7 @@ async function resolveImageMagick(): Promise<string | null> {
 
 /** Load the native titan-engine-bridge N-API module (null when unavailable). */
 async function loadNativeBridge(): Promise<Record<string, (...args: unknown[]) => unknown> | null> {
-  try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    return await import(bridgePath) as Record<string, (...args: unknown[]) => unknown>;
-  } catch {
-    return null;
-  }
+  return (getNativeBridge() as Record<string, (...args: unknown[]) => unknown> | null) ?? null;
 }
 
 // Exact Rust boolean operations (union / subtract / intersect / xor).
@@ -350,9 +367,7 @@ ipcMain.handle('engine:offsetPolygon', async (_e, points: Array<{ x: number; y: 
 
 ipcMain.handle('engine:getVersions', async () => {
   try {
-    // Try to load the native engine bridge
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    const bridge = await import(bridgePath) as { engine_versions?: () => Record<string, string> };
+    const bridge = getNativeBridge() as { engine_versions?: () => Record<string, string> } | null;
     return { 
       success: true, 
       versions: bridge?.engine_versions ? bridge.engine_versions() : { bridge: 'unknown' }
@@ -365,13 +380,12 @@ ipcMain.handle('engine:getVersions', async () => {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ipcMain.handle('engine:nestShapes', async (_e, shapes: any[][], containerWidth: number, containerHeight: number, options?: { iterations?: number; angleStep?: number; spacing?: number }) => {
   try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    const bridge = await import(bridgePath) as {
+    const bridge = getNativeBridge() as {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       nest_shapes?: (shapes: any[][], width: number, height: number) => any;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       nest_shapes_with_options?: (shapes: any[][], width: number, height: number, iterations: number, angleStep: number, spacing: number) => any;
-    };
+    } | null;
     
     if (bridge?.nest_shapes_with_options || bridge?.nest_shapes) {
       const iterations = Math.max(1, Math.round(options?.iterations ?? 5));
@@ -430,9 +444,8 @@ ipcMain.handle('engine:nestShapes', async (_e, shapes: any[][], containerWidth: 
 
 ipcMain.handle('engine:detectContour', async (_e, imageData: ImageData, threshold: number) => {
   try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const bridge = await import(bridgePath) as { detect_contour?: (imageData: any, width: number, height: number, threshold: number) => any };
+    const bridge = getNativeBridge() as { detect_contour?: (imageData: any, width: number, height: number, threshold: number) => any } | null;
     
     if (bridge?.detect_contour) {
       const { width, height, data } = imageData;
@@ -453,9 +466,8 @@ ipcMain.handle('engine:detectContour', async (_e, imageData: ImageData, threshol
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ipcMain.handle('engine:optimizeCutPath', async (_e, cutPath: any[], bladeWidth: number, overcut: number) => {
   try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const bridge = await import(bridgePath) as { optimize_cut_path_simple?: (path: any[], bladeWidth: number, overcut: number) => any };
+    const bridge = getNativeBridge() as { optimize_cut_path_simple?: (path: any[], bladeWidth: number, overcut: number) => any } | null;
 
     if (bridge?.optimize_cut_path_simple) {
       const result = bridge.optimize_cut_path_simple(cutPath, bladeWidth, overcut);
@@ -475,8 +487,7 @@ ipcMain.handle('engine:optimizeCutPath', async (_e, cutPath: any[], bladeWidth: 
 
 ipcMain.handle('plotter:verifyGcode', async (_e, gcode: string) => {
   try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    const bridge = await import(bridgePath) as { verify_gcode_output?: (gcode: string) => Record<string, unknown> };
+    const bridge = getNativeBridge() as { verify_gcode_output?: (gcode: string) => Record<string, unknown> } | null;
     
     if (bridge?.verify_gcode_output) {
       const result = bridge.verify_gcode_output(gcode);
@@ -492,8 +503,7 @@ ipcMain.handle('plotter:verifyGcode', async (_e, gcode: string) => {
 
 ipcMain.handle('plotter:verifyHpgl2', async (_e, hpgl: string) => {
   try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    const bridge = await import(bridgePath) as { verify_hpgl2_output?: (hpgl: string) => Record<string, unknown> };
+    const bridge = getNativeBridge() as { verify_hpgl2_output?: (hpgl: string) => Record<string, unknown> } | null;
     
     if (bridge?.verify_hpgl2_output) {
       const result = bridge.verify_hpgl2_output(hpgl);
@@ -509,8 +519,7 @@ ipcMain.handle('plotter:verifyHpgl2', async (_e, hpgl: string) => {
 
 ipcMain.handle('plotter:verifyGpgl', async (_e, pgpl: string) => {
   try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    const bridge = await import(bridgePath) as { verify_gpgl_output?: (pgpl: string) => Record<string, unknown> };
+    const bridge = getNativeBridge() as { verify_gpgl_output?: (pgpl: string) => Record<string, unknown> } | null;
     
     if (bridge?.verify_gpgl_output) {
       const result = bridge.verify_gpgl_output(pgpl);
@@ -528,8 +537,7 @@ ipcMain.handle('plotter:verifyGpgl', async (_e, pgpl: string) => {
 
 ipcMain.handle('benchmark:run', async (_e, operation: string, iterations: number) => {
   try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    const bridge = await import(bridgePath) as { run_benchmark?: (operation: string, iterations: number) => Record<string, unknown> };
+    const bridge = getNativeBridge() as { run_benchmark?: (operation: string, iterations: number) => Record<string, unknown> } | null;
     
     if (bridge?.run_benchmark) {
       const result = bridge.run_benchmark(operation, iterations);
@@ -545,8 +553,7 @@ ipcMain.handle('benchmark:run', async (_e, operation: string, iterations: number
 
 ipcMain.handle('benchmark:getResults', async () => {
   try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    const bridge = await import(bridgePath) as { get_benchmark_results?: () => Record<string, unknown> };
+    const bridge = getNativeBridge() as { get_benchmark_results?: () => Record<string, unknown> } | null;
     
     if (bridge?.get_benchmark_results) {
       const results = bridge.get_benchmark_results();
@@ -562,8 +569,7 @@ ipcMain.handle('benchmark:getResults', async () => {
 
 ipcMain.handle('benchmark:clear', async () => {
   try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    const bridge = await import(bridgePath) as { clear_benchmark_results?: () => void };
+    const bridge = getNativeBridge() as { clear_benchmark_results?: () => void } | null;
     
     if (bridge?.clear_benchmark_results) {
       bridge.clear_benchmark_results();
@@ -579,8 +585,7 @@ ipcMain.handle('benchmark:clear', async () => {
 
 ipcMain.handle('benchmark:nesting', async (_e, shapesCount: number, containerWidth: number, containerHeight: number) => {
   try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    const bridge = await import(bridgePath) as { benchmark_nesting?: (shapesCount: number, containerWidth: number, containerHeight: number) => Record<string, unknown> };
+    const bridge = getNativeBridge() as { benchmark_nesting?: (shapesCount: number, containerWidth: number, containerHeight: number) => Record<string, unknown> } | null;
     
     if (bridge?.benchmark_nesting) {
       const result = bridge.benchmark_nesting(shapesCount, containerWidth, containerHeight);
@@ -598,8 +603,7 @@ ipcMain.handle('benchmark:nesting', async (_e, shapesCount: number, containerWid
 
 ipcMain.handle('memory:getBufferStats', async () => {
   try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    const bridge = await import(bridgePath) as { get_buffer_pool_stats?: () => Record<string, unknown> };
+    const bridge = getNativeBridge() as { get_buffer_pool_stats?: () => Record<string, unknown> } | null;
     
     if (bridge?.get_buffer_pool_stats) {
       const stats = bridge.get_buffer_pool_stats();
@@ -615,8 +619,7 @@ ipcMain.handle('memory:getBufferStats', async () => {
 
 ipcMain.handle('memory:detectLeaks', async () => {
   try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    const bridge = await import(bridgePath) as { detect_memory_leaks?: () => Record<string, unknown> };
+    const bridge = getNativeBridge() as { detect_memory_leaks?: () => Record<string, unknown> } | null;
     
     if (bridge?.detect_memory_leaks) {
       const leakInfo = bridge.detect_memory_leaks();
@@ -632,8 +635,7 @@ ipcMain.handle('memory:detectLeaks', async () => {
 
 ipcMain.handle('memory:resetStats', async () => {
   try {
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    const bridge = await import(bridgePath) as { reset_buffer_pool_stats?: () => void };
+    const bridge = getNativeBridge() as { reset_buffer_pool_stats?: () => void } | null;
     
     if (bridge?.reset_buffer_pool_stats) {
       bridge.reset_buffer_pool_stats();
@@ -707,10 +709,8 @@ ipcMain.handle('hardware:listPorts', async () => {
   try {
     const driver = getHardwareDriver();
     const result = await driver.listSerialPorts();
-    // Enrich with native Rust USB-bridge discovery (FTDI/CP210x/PL2303/CH340…).
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const bridge = await import(bridgePath) as {
+      const bridge = getNativeBridge() as {
         discover_usb_serial_ports?: () => Array<{
           port_name: string;
           chip: string;
@@ -720,7 +720,7 @@ ipcMain.handle('hardware:listPorts', async () => {
           product: string | null;
           serial_number: string | null;
         }>;
-      };
+      } | null;
       if (typeof bridge?.discover_usb_serial_ports === 'function') {
         const usbPorts = bridge.discover_usb_serial_ports() ?? [];
         const known = new Set((result.ports ?? []).map((p) => p.path));

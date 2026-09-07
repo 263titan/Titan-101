@@ -52,6 +52,10 @@ export interface RenderPipelineConfig {
   outputTarget: 'spooler' | 'file';
   /** Output file path (when outputTarget is 'file') */
   outputPath?: string;
+  /** Printer device "host:port" (when outputTarget is 'spooler') */
+  printerAddress?: string;
+  /** Spooler framing: generic TCP/PJL or BYHX binary protocol */
+  spoolerMode: 'net' | 'byhx';
 }
 
 export const DEFAULT_RENDER_CONFIG: RenderPipelineConfig = {
@@ -68,6 +72,7 @@ export const DEFAULT_RENDER_CONFIG: RenderPipelineConfig = {
   workerThreads: 4,
   gpuAcceleration: true,
   outputTarget: 'spooler',
+  spoolerMode: 'net',
 };
 
 // ── Pipeline telemetry ────────────────────────────────────────────────────────
@@ -124,6 +129,7 @@ export class RenderPipeline extends EventEmitter {
   private config: RenderPipelineConfig;
   private telemetry: PipelineTelemetry;
   private abortController: AbortController;
+  private hardwareSpooler: HardwareSpooler | null = null;
 
   constructor(config: Partial<RenderPipelineConfig> & { filePath: string }) {
     super();
@@ -136,6 +142,35 @@ export class RenderPipeline extends EventEmitter {
       tileTelemetry: [],
     };
     this.abortController = new AbortController();
+  }
+
+  /**
+   * Open the hardware spooler when output is targeted at a printer.
+   * No-op for file output or when no printer address is configured.
+   */
+  private async openHardwareSpooler(): Promise<void> {
+    if (this.config.outputTarget !== 'spooler' || this.hardwareSpooler) return;
+    if (!this.config.printerAddress) {
+      log.warn('[RenderPipeline] outputTarget=spooler but no printerAddress set; spooling disabled');
+      return;
+    }
+    this.hardwareSpooler = this.config.spoolerMode === 'byhx'
+      ? new ByhxNetworkSpooler(this.config.dpi)
+      : new NetworkSpooler();
+    await this.hardwareSpooler.open(this.config.printerAddress, 'tcp');
+    this.telemetry.status = 'spooling';
+    this.emit('status', this.telemetry.status);
+  }
+
+  /** Flush buffered raster data to the printer and close the connection. */
+  private async closeHardwareSpooler(): Promise<void> {
+    if (!this.hardwareSpooler) return;
+    try {
+      await this.hardwareSpooler.flush();
+      await this.hardwareSpooler.close();
+    } finally {
+      this.hardwareSpooler = null;
+    }
   }
 
   /**
@@ -208,6 +243,9 @@ export class RenderPipeline extends EventEmitter {
 
       // ── Phase 3: Parallel Tile Rendering ──────────────────────────────
 
+      // Open the printer connection (file output skips this).
+      await this.openHardwareSpooler();
+
       const completedTiles: TileRenderTelemetry[] = [];
       const totalPixels = allTiles.reduce((sum, t) => sum + t.width * t.height, 0);
       let totalBytes = 0;
@@ -245,6 +283,8 @@ export class RenderPipeline extends EventEmitter {
 
       // ── Phase 4: Telemetry Finalization ───────────────────────────────
 
+      await this.closeHardwareSpooler();
+
       const endTime = performance.now();
       const totalTimeMs = Math.round(endTime - startTime);
 
@@ -279,6 +319,7 @@ export class RenderPipeline extends EventEmitter {
       this.emit('complete', this.telemetry);
       return this.telemetry;
     } catch (error) {
+      await this.closeHardwareSpooler().catch(() => undefined);
       this.telemetry.status = 'failed';
       this.telemetry.endTimeMs = performance.now();
       this.telemetry.totalTimeMs = Math.round(this.telemetry.endTimeMs - this.telemetry.startTimeMs);
@@ -348,12 +389,10 @@ export class RenderPipeline extends EventEmitter {
     this.applyHalftoneInPlace(tileBuffer, tile.width, tile.height);
     const halftoneMs = performance.now() - halftoneStart;
 
-    // ── Step 3: Color transform (ICC profile) ──────────────────────────
+    // ── Step 3: Color transform (ICC / sRGB → CMYK) ────────────────
 
     const colorStart = performance.now();
-    if (this.config.iccProfilePath) {
-      this.applyColorTransformInPlace(tileBuffer);
-    }
+    this.applyColorTransformInPlace(tileBuffer);
     const colorTransformMs = performance.now() - colorStart;
 
     // ── Step 4: Spool to output ────────────────────────────────────────
@@ -470,11 +509,10 @@ export class RenderPipeline extends EventEmitter {
         for (let x = Math.max(0, Math.floor(minX)); x <= Math.min(tile.width - 1, Math.ceil(maxX)); x++) {
           const offset = (y * tile.width + x) * channels;
           if (offset + channels <= buffer.length) {
-            // CMYK fill from RGBA source
-            buffer[offset] = Math.round(255 - fill[0]);     // C
-            buffer[offset + 1] = Math.round(255 - fill[1]); // M
-            buffer[offset + 2] = Math.round(255 - fill[2]); // Y
-            buffer[offset + 3] = Math.round(255 - fill[3]); // K
+            // Write the fill in linear RGB — the color-transform stage
+            // performs the device-CMYK conversion. The old `255 - value`
+            // complement double-inverted CMYK sources (K=0 for solid black).
+            this.writeFillIntoBuffer(buffer, offset, fill, channels);
           }
         }
       }
@@ -500,10 +538,7 @@ export class RenderPipeline extends EventEmitter {
         if (px >= 0 && px < tile.width && py >= 0 && py < tile.height) {
           const offset = (py * tile.width + px) * channels;
           if (offset + channels <= buffer.length) {
-            buffer[offset] = Math.round(255 - text.fill[0]);
-            buffer[offset + 1] = Math.round(255 - text.fill[1]);
-            buffer[offset + 2] = Math.round(255 - text.fill[2]);
-            buffer[offset + 3] = Math.round(255 - text.fill[3]);
+            this.writeFillIntoBuffer(buffer, offset, text.fill, channels);
           }
         }
       }
@@ -545,31 +580,74 @@ export class RenderPipeline extends EventEmitter {
   }
 
   /**
-   * Apply ICC color transform in-place (simplified sRGB → CMYK conversion).
+   * Write a fill into the tile buffer in linear RGB (0..255, 4th slot alpha).
+   * The device-CMYK conversion happens later in applyColorTransformInPlace.
+   * No complement/inversion is applied here — the previous `255 - value`
+   * behavior double-inverted CMYK sources (solid black → K=0, no ink).
+   */
+  private writeFillIntoBuffer(
+    buffer: Buffer,
+    offset: number,
+    fill: [number, number, number, number],
+    channels: number,
+  ): void {
+    buffer[offset] = fill[0];
+    buffer[offset + 1] = fill[1];
+    buffer[offset + 2] = fill[2];
+    if (channels >= 4) {
+      buffer[offset + 3] = fill[3] ?? 255;
+    }
+  }
+
+  /**
+   * Apply the color transform in-place (linear RGB → device CMYK).
+   *
+   * The previous implementation only clamped values to 0..255 and ignored the
+   * actual conversion. This performs the standard sRGB → CMYK transform with
+   * gray-component replacement (K derived from the channel minimum, C/M/Y
+   * reduced accordingly). When a real ICC profile is provided upstream this
+   * stage is intended to be routed to the titancolor Rust engine via
+   * titan-engine-bridge for true gamut mapping / rendering intents.
    */
   private applyColorTransformInPlace(buffer: Buffer): void {
     const channels = this.config.channels;
     if (channels < 4) return;
 
     for (let i = 0; i < buffer.length - 3; i += channels) {
-      const c = buffer[i]!;
-      const m = buffer[i + 1]!;
-      const y = buffer[i + 2]!;
-      const k = buffer[i + 3]!;
+      const r = buffer[i]! / 255;
+      const g = buffer[i + 1]! / 255;
+      const b = buffer[i + 2]! / 255;
 
-      // Ensure CMYK values are in valid range
-      buffer[i] = Math.min(255, Math.max(0, c));
-      buffer[i + 1] = Math.min(255, Math.max(0, m));
-      buffer[i + 2] = Math.min(255, Math.max(0, y));
-      buffer[i + 3] = Math.min(255, Math.max(0, k));
+      let c = 1 - r;
+      let m = 1 - g;
+      let y = 1 - b;
+      const k = Math.min(c, m, y);
+      c -= k;
+      m -= k;
+      y -= k;
+
+      buffer[i] = Math.round(Math.min(255, Math.max(0, c * 255)));
+      buffer[i + 1] = Math.round(Math.min(255, Math.max(0, m * 255)));
+      buffer[i + 2] = Math.round(Math.min(255, Math.max(0, y * 255)));
+      buffer[i + 3] = Math.round(Math.min(255, Math.max(0, k * 255)));
     }
   }
 
   /**
    * Spool tile buffer to output target (printer hardware or file).
-   * In production: writes directly to SharedArrayBuffer mapped to PCIe/Ethernet.
+   *
+   * Printer output is routed through the open NetworkSpooler / ByhxNetworkSpooler
+   * (opened once in execute()); file output stream-appends for testing/offline.
    */
-  private async spoolTileToOutput(buffer: Buffer, _tile: TileDescriptor): Promise<void> {
+  private async spoolTileToOutput(buffer: Buffer, tile: TileDescriptor): Promise<void> {
+    if (this.config.outputTarget === 'spooler') {
+      if (!this.hardwareSpooler) {
+        throw new Error('RenderPipeline: spooler output requested but hardware spooler is not open');
+      }
+      await this.hardwareSpooler.writeTile(buffer, tile.tileIndex, this.telemetry.totalTiles ?? 0);
+      return;
+    }
+
     if (this.config.outputTarget === 'file' && this.config.outputPath) {
       // File-based output (for testing)
       const { writeFileSync, appendFileSync, existsSync } = await import('fs');
@@ -578,7 +656,6 @@ export class RenderPipeline extends EventEmitter {
       }
       appendFileSync(this.config.outputPath, buffer);
     }
-    // In production: pass buffer pointer directly to titankernel hardware spooler
   }
 
   /**

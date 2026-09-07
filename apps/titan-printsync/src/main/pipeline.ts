@@ -7,7 +7,11 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs/promises';
+import fsSync from 'fs';
+import { createRequire } from 'module';
 import { createLogger } from '@titan/common';
+
+const _require = createRequire(import.meta.url);
 
 const log = createLogger('printsync:pipeline');
 
@@ -330,14 +334,31 @@ let nativeBridge: {
   releasePipelineBuffer: (buffer: Buffer) => void;
 } | null = null;
 
+function resolveNativeBridgePath(): string | null {
+  const candidates = [
+    path.resolve(__dirname, '../../../../engines/titan-engine-bridge/index.node'),
+    path.resolve(process.cwd(), 'engines/titan-engine-bridge/index.node'),
+    path.resolve(process.resourcesPath ?? '', 'engines/titan-engine-bridge/index.node'),
+    path.resolve(__dirname, '../engines/titan-engine-bridge/index.node'),
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (fsSync.existsSync(candidate)) return candidate;
+    } catch { /* ignore */ }
+  }
+  return null;
+}
+
 async function loadNativeBridge() {
   if (nativeBridge) return nativeBridge;
   try {
-    // Try loading the compiled N-API module from the engine bridge
-    const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-    nativeBridge = await import(bridgePath) as typeof nativeBridge;
-    console.log('[Pipeline] Native engine bridge loaded successfully');
-    return nativeBridge;
+    const bridgePath = resolveNativeBridgePath();
+    if (bridgePath) {
+      nativeBridge = _require(bridgePath) as typeof nativeBridge;
+      console.log('[Pipeline] Native engine bridge loaded successfully from', bridgePath);
+      return nativeBridge;
+    }
+    throw new Error('Native engine bridge binary index.node not found');
   } catch (err) {
     log.warn('Native bridge not available, using pure-JS fallback', { error: (err as Error).message });
     // Fallback: pure-JS implementations

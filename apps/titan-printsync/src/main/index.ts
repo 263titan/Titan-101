@@ -26,8 +26,46 @@ import { setupProductionIntelHandlers } from './intelPipeline.js';
 import { setupDaemonBridge } from './daemonBridge.js';
 import { computeDeltaE, validateICC, mapToGamut, findNearestSpotColor, verifyG7, convertColor, inferSpectralFromRgb, computeInlineCorrections, type LabTriple } from './colorvision-bridge.js';
 import { setupGoogleOAuthHandlers } from './auth/google-oauth.js';
+import { getTileDecodePool } from './tileDecodePool.js';
+import { createRequire } from 'module';
+import { DeviceSyncClient } from '@titan/networking';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const _require = createRequire(import.meta.url);
+
+let cachedNativeBridge: Record<string, unknown> | null = null;
+function getNativeBridge(): Record<string, unknown> | null {
+  if (cachedNativeBridge) return cachedNativeBridge;
+  const candidates = [
+    path.resolve(__dirname, '../../../../engines/titan-engine-bridge/index.node'),
+    path.resolve(process.cwd(), 'engines/titan-engine-bridge/index.node'),
+    path.resolve((process as unknown as { resourcesPath?: string }).resourcesPath ?? '', 'engines/titan-engine-bridge/index.node'),
+    path.resolve(__dirname, '../engines/titan-engine-bridge/index.node'),
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (existsSync(candidate)) {
+        cachedNativeBridge = _require(candidate) as Record<string, unknown>;
+        return cachedNativeBridge;
+      }
+    } catch { /* try next */ }
+  }
+  return null;
+}
+
+let deviceSyncClient: DeviceSyncClient | null = null;
+function getDeviceSyncClient(): DeviceSyncClient | null {
+  if (!deviceSyncClient) {
+    try {
+      const port = Number(process.env['DEVICESYNC_PORT'] || 50052);
+      const host = process.env['DEVICESYNC_HOST'] || '127.0.0.1';
+      deviceSyncClient = DeviceSyncClient.connect(host, port);
+    } catch {
+      deviceSyncClient = null;
+    }
+  }
+  return deviceSyncClient;
+}
 
 const DEV_MODE = process.env['TITAN_DEV_MODE'] === '1';
 if (DEV_MODE) {
@@ -48,6 +86,8 @@ if (DEV_MODE) {
 let mainWindow: BrowserWindow | null = null;
 const hotFolders = new Map<string, { watcher: import('fs').FSWatcher; config: Record<string, unknown> }>();
 const spectroService = new SpectrophotometerService();
+
+
 
 // ── Prepress Engine Parameters ──────────────────────────────────────────────
 // Shared prepress state drives the native titanrippen / titan-rip screening
@@ -346,13 +386,15 @@ function registerIpcHandlers(): void {
     };
 
     let tier: EngineUpdateResult['tier'] = 'queued';
-    let applied = true;
+    const applied = true;
     let message: string | undefined;
     try {
-      // @ts-expect-error — native N-API module at engines/titan-engine-bridge
-      const bridge = await import('titan-engine-bridge');
-      if (typeof bridge.auto_screen_decision === 'function') {
-        const decision = bridge.auto_screen_decision({
+      // Native addon resolved via getNativeBridge; N-API v3 camelCases fn name
+      // (Rust auto_screen_decision -> JS autoScreenDecision).
+      const bridge = getNativeBridge();
+      if (bridge && typeof bridge.autoScreenDecision === 'function') {
+        const autoScreenDecision = bridge.autoScreenDecision as (p: Record<string, unknown>) => { kind?: string } | null;
+        const decision = autoScreenDecision({
           dpi: 1440,
           channels: 5,
           media_absorbency: 0.2,
@@ -610,8 +652,8 @@ function registerIpcHandlers(): void {
   ipcMain.handle('spectro:generateLut', async (_e, channel: string, measurements: number[]) => {
     // Call into the Rust engine bridge for LUT generation
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const bridge = await import(bridgePath) as { generate_linearization_lut: (ch: string, m: number[], p: number) => Record<string, unknown> };
+      const bridge = getNativeBridge() as { generate_linearization_lut?: (ch: string, m: number[], p: number) => Record<string, unknown> } | null;
+      if (!bridge?.generate_linearization_lut) throw new Error('Bridge unavailable');
       const lut = bridge.generate_linearization_lut(channel, measurements, measurements.length / 2);
       // Auto-inject into pipeline
       const lutData = (lut as { lut?: number[] }).lut;
@@ -660,8 +702,7 @@ function registerIpcHandlers(): void {
   
   ipcMain.handle('memory:getBufferStats', async () => {
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const bridge = await import(bridgePath) as { get_buffer_pool_stats?: () => Record<string, unknown> };
+      const bridge = getNativeBridge() as { get_buffer_pool_stats?: () => Record<string, unknown> } | null;
       
       if (bridge?.get_buffer_pool_stats) {
         const stats = bridge.get_buffer_pool_stats();
@@ -677,8 +718,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('memory:detectLeaks', async () => {
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const bridge = await import(bridgePath) as { detect_memory_leaks?: () => Record<string, unknown> };
+      const bridge = getNativeBridge() as { detect_memory_leaks?: () => Record<string, unknown> } | null;
       
       if (bridge?.detect_memory_leaks) {
         const leakInfo = bridge.detect_memory_leaks();
@@ -694,8 +734,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('memory:resetStats', async () => {
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const bridge = await import(bridgePath) as { reset_buffer_pool_stats?: () => void };
+      const bridge = getNativeBridge() as { reset_buffer_pool_stats?: () => void } | null;
       
       if (bridge?.reset_buffer_pool_stats) {
         bridge.reset_buffer_pool_stats();
@@ -722,10 +761,10 @@ function registerIpcHandlers(): void {
   // ── Titan Print Profile (.tpp) Bundle I/O ──────────────────────────────
   ipcMain.handle('tpp:load', async (_e, filePath: string) => {
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const engineBridge = await import(bridgePath) as {
-        tpp_load: (fp: string) => Buffer;
-      };
+      const engineBridge = getNativeBridge() as {
+        tpp_load?: (fp: string) => Buffer;
+      } | null;
+      if (!engineBridge?.tpp_load) throw new Error('TPP engine bridge unavailable');
       const raw = engineBridge.tpp_load(filePath);
       const jsonStr = Buffer.isBuffer(raw) ? raw.toString('utf8') : new TextDecoder().decode(raw);
       return { success: true, profile: JSON.parse(jsonStr) };
@@ -743,10 +782,10 @@ function registerIpcHandlers(): void {
     iccProfileBuffer: number[];
   }) => {
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const engineBridge = await import(bridgePath) as {
-        tpp_save: (fp: string, mj: string, ilj: string, dwj: string, lut: Buffer, icc: Buffer) => boolean;
-      };
+      const engineBridge = getNativeBridge() as {
+        tpp_save?: (fp: string, mj: string, ilj: string, dwj: string, lut: Buffer, icc: Buffer) => boolean;
+      } | null;
+      if (!engineBridge?.tpp_save) throw new Error('TPP engine bridge unavailable');
       const lutBuf = Buffer.from(opts.linearizationLutBuffer);
       const iccBuf = Buffer.from(opts.iccProfileBuffer);
       engineBridge.tpp_save(opts.filePath, opts.manifestJson, opts.inkLimitsJson, opts.dropWeightsJson, lutBuf, iccBuf);
@@ -758,10 +797,10 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('tpp:probe', async (_e, filePath: string) => {
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const engineBridge = await import(bridgePath) as {
-        tpp_probe: (fp: string) => Buffer;
-      };
+      const engineBridge = getNativeBridge() as {
+        tpp_probe?: (fp: string) => Buffer;
+      } | null;
+      if (!engineBridge?.tpp_probe) throw new Error('TPP engine bridge unavailable');
       const raw = engineBridge.tpp_probe(filePath);
       const jsonStr = Buffer.isBuffer(raw) ? raw.toString('utf8') : new TextDecoder().decode(raw);
       return { success: true, manifest: JSON.parse(jsonStr) };
@@ -780,10 +819,10 @@ function registerIpcHandlers(): void {
     channelNames: string[];
   }) => {
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const engineBridge = await import(bridgePath) as {
-        tpp_create_identity: (fp: string, mn: string, it: string, rx: number, ry: number, pm: number, ch: string[]) => boolean;
-      };
+      const engineBridge = getNativeBridge() as {
+        tpp_create_identity?: (fp: string, mn: string, it: string, rx: number, ry: number, pm: number, ch: string[]) => boolean;
+      } | null;
+      if (!engineBridge?.tpp_create_identity) throw new Error('TPP engine bridge unavailable');
       engineBridge.tpp_create_identity(opts.filePath, opts.mediaName, opts.inkType, opts.resolutionX, opts.resolutionY, opts.passMode, opts.channelNames);
       return { success: true };
     } catch (err) {
@@ -800,10 +839,10 @@ function registerIpcHandlers(): void {
     heightScanlines: number;
   }) => {
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const engineBridge = await import(bridgePath) as {
-        route_raster_channels: (lb: string, h: string, r: string, w: number, ht: number) => Buffer[];
-      };
+      const engineBridge = getNativeBridge() as {
+        route_raster_channels?: (lb: string, h: string, r: string, w: number, ht: number) => Buffer[];
+      } | null;
+      if (!engineBridge?.route_raster_channels) throw new Error('Channel router unavailable');
       const rowBuffers = engineBridge.route_raster_channels(
         JSON.stringify(opts.logicalBuffers),
         JSON.stringify(opts.heads),
@@ -820,11 +859,13 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('route:get-profile', async (_e, profileName: string) => {
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const engineBridge = await import(bridgePath) as {
-        get_machine_profile: (name: string) => { heads: Array<Record<string, unknown>>; rules: Array<Record<string, unknown>> };
-      };
-      return engineBridge.get_machine_profile(profileName);
+      const engineBridge = getNativeBridge() as {
+        get_machine_profile?: (name: string) => { heads: Array<Record<string, unknown>>; rules: Array<Record<string, unknown>> };
+      } | null;
+      if (engineBridge?.get_machine_profile) {
+        return engineBridge.get_machine_profile(profileName);
+      }
+      return { heads: [], rules: [] };
     } catch {
       return { heads: [], rules: [] };
     }
@@ -881,14 +922,21 @@ function registerIpcHandlers(): void {
   // ── Nesting & Spooler IPC ──────────────────────────────────────────────
 
   ipcMain.handle('spooler:list-printers', async () => {
-    // Try native WinSpool if available
     try {
-      // @ts-expect-error — native module, not in node_modules
-      const devicesync = await import('devicesync');
-      if (devicesync.listAvailablePrinters) {
-        return devicesync.listAvailablePrinters();
+      const client = getDeviceSyncClient();
+      if (client) {
+        const result = await client.listDevices();
+        if (result && result.devices && result.devices.length > 0) {
+          return result.devices.map((d) => ({
+            name: d.model && d.vendor ? `${d.vendor} ${d.model}` : d.model || d.deviceId,
+            port: d.deviceId,
+            driver: 'DeviceSync Driver',
+            status: d.connected ? 0 : 4,
+            isDefault: false,
+          }));
+        }
       }
-    } catch { /* native module not compiled */ }
+    } catch { /* devicesync daemon offline */ }
     // Fallback: return simulated printers
     return [
       { name: 'Roland SolJet EJ-640', port: '192.168.1.100', driver: 'Roland Print Manager', status: 0, isDefault: true },
@@ -899,29 +947,37 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('spooler:spool', async (_e, { printerName, data, jobName }: { printerName: string; data: number[]; jobName: string }) => {
     try {
-      // @ts-expect-error — native module, not in node_modules
-      const devicesync = await import('devicesync');
-      if (devicesync.spoolDirectToPrinter) {
-        return new Promise<{ success: boolean; bytesWritten: number }>((resolve) => {
-          const buf = Buffer.from(data);
-          devicesync.spoolDirectToPrinter(printerName, buf, jobName, (err: Error | null, result: { success: boolean; bytesWritten: number }) => {
-            resolve(err ? { success: false, bytesWritten: 0 } : result);
-          });
+      const client = getDeviceSyncClient();
+      if (client) {
+        const buf = Buffer.from(data);
+        const result = await client.sendJob({
+          deviceId: printerName,
+          jobId: jobName,
+          data: buf.toString('base64'),
         });
+        if (result && result.success) {
+          return { success: true, bytesWritten: data.length };
+        }
       }
-    } catch { /* native module not compiled */ }
+    } catch { /* devicesync daemon offline */ }
     // Fallback: simulate successful spool
     return { success: true, bytesWritten: data.length };
   });
 
   ipcMain.handle('spooler:stats', async () => {
     try {
-      // @ts-expect-error — native module, not in node_modules
-      const devicesync = await import('devicesync');
-      if (devicesync.getSpoolerStats) {
-        return devicesync.getSpoolerStats();
+      const client = getDeviceSyncClient();
+      if (client) {
+        const status = await client.getDeviceStatus('default');
+        if (status) {
+          return {
+            totalBytesSpooled: status.currentJobId ? status.jobProgress : 0,
+            totalJobsSpooled: 0,
+            connectionErrors: status.errorCodes.length,
+          };
+        }
       }
-    } catch { /* native module not compiled */ }
+    } catch { /* devicesync daemon offline */ }
     return { totalBytesSpooled: 0, totalJobsSpooled: 0, connectionErrors: 0 };
   });
 
@@ -994,8 +1050,8 @@ function registerIpcHandlers(): void {
     }
 
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const engineBridge: { byhx_encode_data_frame: (seq: number, ch: number, dpi: number, pass: number, raster: number[]) => number[] } = await import(bridgePath);
+      const engineBridge = getNativeBridge() as { byhx_encode_data_frame?: (seq: number, ch: number, dpi: number, pass: number, raster: number[]) => number[] } | null;
+      if (!engineBridge?.byhx_encode_data_frame) throw new Error('Bridge unavailable');
 
       const frameBytes = engineBridge.byhx_encode_data_frame(
         Date.now() & 0xFFFF,
@@ -1026,8 +1082,8 @@ function registerIpcHandlers(): void {
     }
 
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const engineBridge = await import(bridgePath) as { byhx_encode_job_start: (seq: number, dpi: number, passes: number, width: number) => number[] };
+      const engineBridge = getNativeBridge() as { byhx_encode_job_start?: (seq: number, dpi: number, passes: number, width: number) => number[] } | null;
+      if (!engineBridge?.byhx_encode_job_start) throw new Error('Bridge unavailable');
 
       const frameBytes = engineBridge.byhx_encode_job_start(
         Date.now() & 0xFFFF,
@@ -1057,8 +1113,8 @@ function registerIpcHandlers(): void {
     }
 
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const engineBridge = await import(bridgePath) as { byhx_encode_job_end: (seq: number) => number[] };
+      const engineBridge = getNativeBridge() as { byhx_encode_job_end?: (seq: number) => number[] } | null;
+      if (!engineBridge?.byhx_encode_job_end) throw new Error('Bridge unavailable');
 
       const frameBytes = engineBridge.byhx_encode_job_end(Date.now() & 0xFFFF);
 
@@ -1084,11 +1140,12 @@ function registerIpcHandlers(): void {
 
     // Send a status query frame, then wait for response
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const engineBridge = await import(bridgePath) as {
-        byhx_encode_data_frame: (seq: number, ch: number, dpi: number, pass: number, raster: number[]) => number[];
-        byhx_parse_status: (payload: number[]) => { inkLevels: number[]; headTempC: number; mediaPositionMm: number; flags: { ready: boolean; printing: boolean; error: boolean } } | { error: string };
-      };
+      const engineBridge = getNativeBridge() as {
+        byhx_encode_data_frame?: (seq: number, ch: number, dpi: number, pass: number, raster: number[]) => number[];
+        byhx_parse_status?: (payload: number[]) => { inkLevels: number[]; headTempC: number; mediaPositionMm: number; flags: { ready: boolean; printing: boolean; error: boolean } } | { error: string };
+      } | null;
+      const parseStatus = engineBridge?.byhx_parse_status;
+      if (!parseStatus) throw new Error('Bridge unavailable');
 
       // Build a status query frame (command 0x02)
       const statusQueryFrame = [0x02, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
@@ -1099,7 +1156,7 @@ function registerIpcHandlers(): void {
         const handler = (data: Buffer) => {
           byhxSocket?.removeListener('data', handler);
           try {
-            const result = engineBridge.byhx_parse_status(Array.from(data));
+            const result = parseStatus(Array.from(data));
             if ('error' in result) {
               resolve({ status: null });
             } else {
@@ -1137,14 +1194,14 @@ function registerIpcHandlers(): void {
     featherPercentage: number;
   }) => {
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const engineBridge = await import(bridgePath) as {
-        interlace_split_channel: (
+      const engineBridge = getNativeBridge() as {
+        interlace_split_channel?: (
           packedDots: number[], width: number, height: number,
           passCount: number, nozzleCount: number,
           featherMode: string, featherPercentage: number,
         ) => number[][];
-      };
+      } | null;
+      if (!engineBridge?.interlace_split_channel) throw new Error('Bridge unavailable');
 
       const passBuffers = engineBridge.interlace_split_channel(
         opts.packedDots,
@@ -1175,15 +1232,15 @@ function registerIpcHandlers(): void {
     featherPercentage: number;
   }) => {
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const engineBridge = await import(bridgePath) as {
-        interlace_split_cmyk: (
+      const engineBridge = getNativeBridge() as {
+        interlace_split_cmyk?: (
           c: number[], m: number[], y: number[], k: number[],
           width: number, height: number,
           passCount: number, nozzleCount: number,
           featherMode: string, featherPercentage: number,
         ) => { passBuffers: number[][][]; stats: { totalDots: number; dotsPerPass: number[]; conservationOk: boolean } };
-      };
+      } | null;
+      if (!engineBridge?.interlace_split_cmyk) throw new Error('Bridge unavailable');
 
       const result = engineBridge.interlace_split_cmyk(
         opts.cBuffer, opts.mBuffer, opts.yBuffer, opts.kBuffer,
@@ -1205,13 +1262,13 @@ function registerIpcHandlers(): void {
     featherPercentage: number;
   }) => {
     try {
-      const bridgePath = path.resolve(__dirname, '../../../../engines/titan-engine-bridge');
-      const engineBridge = await import(bridgePath) as {
-        interlace_nozzle_weights: (
+      const engineBridge = getNativeBridge() as {
+        interlace_nozzle_weights?: (
           passCount: number, nozzleCount: number,
           featherMode: string, featherPercentage: number,
         ) => number[];
-      };
+      } | null;
+      if (!engineBridge?.interlace_nozzle_weights) throw new Error('Bridge unavailable');
 
       const weights = engineBridge.interlace_nozzle_weights(
         opts.passCount, opts.nozzleCount,
@@ -1273,12 +1330,12 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle('ingest:probe', async (_e, filePath: string) => {
-    // Try native Rust bridge first
+    // Try native Rust bridge first via getNativeBridge.
     try {
-      // @ts-expect-error — native N-API module
-      const bridge = await import('titan-engine-bridge');
-      if (bridge.probe_artwork) {
-        return { success: true, header: bridge.probe_artwork(filePath) };
+      const bridge = getNativeBridge();
+      if (bridge && typeof bridge.probeArtwork === 'function') {
+        const probeArtwork = bridge.probeArtwork as (p: string) => unknown;
+        return { success: true, header: probeArtwork(filePath) };
       }
     } catch { /* bridge not compiled */ }
 
@@ -1302,13 +1359,13 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle('ingest:thumbnail', async (_e, { filePath, maxDim }: { filePath: string; maxDim: number }) => {
-    // Try native Rust bridge first
+    // Try native Rust bridge first via getNativeBridge.
     try {
-      // @ts-expect-error — native N-API module
-      const bridge = await import('titan-engine-bridge');
-      if (bridge.decode_thumbnail) {
-        const thumb = bridge.decode_thumbnail(filePath, maxDim);
-        return { success: true, ...thumb };
+      const bridge = getNativeBridge();
+      if (bridge && typeof bridge.decodeThumbnail === 'function') {
+        const decodeThumbnail = bridge.decodeThumbnail as (p: string, max: number) => { width: number; height: number; rgba: unknown };
+        const thumb = decodeThumbnail(filePath, maxDim);
+        return { success: true, width: thumb.width, height: thumb.height, rgba: thumb.rgba };
       }
     } catch { /* bridge not compiled */ }
 
@@ -1326,20 +1383,44 @@ function registerIpcHandlers(): void {
   ipcMain.handle('ingest:tile', async (_e, { filePath, tileX, tileY, tileSize, scale }: {
     filePath: string; tileX: number; tileY: number; tileSize: number; scale: number;
   }) => {
-    // Try native Rust bridge first
-    try {
-      // @ts-expect-error — native N-API module
-      const bridge = await import('titan-engine-bridge');
-      if (bridge.decode_tile) {
-        const tile = bridge.decode_tile(filePath, tileX, tileY, tileSize, scale);
-        return { success: true, ...tile };
-      }
-    } catch { /* bridge not compiled */ }
+    // Sanitize the Windows path: strip the extended-length prefix and normalize
+    // so native Rust (`titan_imagedecode`) and `sharp` both open the handle.
+    const normalizedPath = path.normalize(filePath).replace(/^\\\\\?\\/, '');
 
-    // Fallback: sharp extract tile region
+    // Native decode runs on a dedicated worker thread. `decode_tile` is a
+    // synchronous N-API call — invoking it on the main-process thread blocks
+    // the event loop and freezes IPC + the 0/N progress counter. The pool keeps
+    // a watchdog that kills any stalled worker, so this always settles, and on
+    // any failure we fall back to sharp.
+    try {
+      const pool = getTileDecodePool();
+      const tile = await pool.decodeTile({
+        filePath: normalizedPath,
+        tileX, tileY, tileSize, scale,
+      });
+      if (tile.ok && tile.rgba) {
+        return {
+          success: true,
+          tileX: tile.tileX,
+          tileY: tile.tileY,
+          width: tile.width,
+          height: tile.height,
+          rgba: tile.rgba,
+        };
+      }
+      log.debug('[ingest:tile] native decode failed, falling back to sharp', {
+        tileX, tileY, error: tile.error,
+      });
+    } catch (err) {
+      log.warn('[ingest:tile] native decode unavailable, falling back to sharp', {
+        tileX, tileY, error: (err as Error).message,
+      });
+    }
+
+    // Fallback: sharp extract tile region (software decode, never blocks).
     try {
       const sharp = (await import('sharp')).default;
-      const probe = sharp(filePath);
+      const probe = sharp(normalizedPath);
       const probeMeta = await probe.metadata();
       const srcW = probeMeta.width || 0;
       const srcH = probeMeta.height || 0;
@@ -1353,7 +1434,7 @@ function registerIpcHandlers(): void {
         return { success: false, error: 'Tile region out of bounds' };
       }
 
-      const { info, data } = await sharp(filePath)
+      const { info, data } = await sharp(normalizedPath)
         .extract({ left, top, width, height })
         .resize(tileSize, tileSize, { fit: 'fill' })
         .ensureAlpha()

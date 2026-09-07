@@ -30,6 +30,6 @@ export default [
     rules: {},
   },
   {
-    ignores: ['**/dist/**', '**/out/**', '**/node_modules/**', '**/build/**', '**/coverage/**'],
+    ignores: ['**/dist/**', '**/out/**', '**/node_modules/**', '**/build/**', '**/coverage/**', '**/storybook-static/**'],
   },
 ];

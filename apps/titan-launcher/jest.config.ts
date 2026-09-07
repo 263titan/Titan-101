@@ -4,6 +4,6 @@ const config: Config = {
   preset: '../../jest.preset.cjs',
   testEnvironment: 'node',
   moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
-  testMatch: ['**/+(*.)+(spec|test).+(ts|tsx|js)'],
+  testMatch: ['<rootDir>/src/**/*.(spec|test).(ts|tsx|js)'],
 };
 export default config;

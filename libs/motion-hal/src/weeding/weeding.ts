@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { Point2 } from '../kinematics/blade-offset.js';
+export type { Point2 } from '../kinematics/blade-offset.js';
 
 export interface BoundsMm {
   minX: number;

@@ -7,7 +7,7 @@
   "targets": {
     "test": {
       "executor": "nx:run-commands",
-      "options": { "command": "jest --config jest.config.ts", "cwd": "tests/hardware" }
+      "options": { "command": "node run-if-lab.mjs", "cwd": "tests/hardware" }
     }
   }
 }

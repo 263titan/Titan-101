@@ -75,6 +75,14 @@ declare global {
         detectLeaks(): Promise<{ success: boolean; leakInfo?: { hasLeaks?: boolean }; unavailable?: boolean; error?: string }>;
         resetStats(): Promise<{ success: boolean }>;
       };
+      devicesync: {
+        startStream(): Promise<unknown>;
+        stopStream(): Promise<unknown>;
+        listDevices(): Promise<unknown>;
+        getCutterProfile(profileId: string): Promise<unknown>;
+        onStreamUpdate(cb: (device: unknown) => void): () => void;
+        onStreamError(cb: (error: { message: string; code?: number }) => void): () => void;
+      };
     };
   }
 }

@@ -53,9 +53,9 @@ export function startMacroEngine() {
   recorder.recordAction('SEND_TO_RIP', { queue: 'printer_01' });
   const savedMacro = recorder.stopRecording();
   
-  log.info('Saved Macro Data', savedMacro);
+  log.info('Saved Macro Data', savedMacro ?? {});
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (typeof require !== 'undefined' && require.main === module) {
   startMacroEngine();
 }

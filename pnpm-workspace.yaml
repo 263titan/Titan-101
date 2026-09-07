@@ -7,7 +7,6 @@ packages:
   - 'sdk/*'
   - 'tests/*'
 
-nodeLinker: hoisted
 strictPeerDependencies: false
 autoInstallPeers: true
 networkConcurrency: 4
@@ -54,19 +53,6 @@ allowedDeprecatedVersions:
 
 onlyBuiltDependencies:
   - "*"
-
-allowBuilds:
-  '@github/keytar': true
-  better-sqlite3: true
-  bufferutil: true
-  esbuild: true
-  nx: true
-  protobufjs: true
-  unrs-resolver: true
-  electron: true
-  cypress: true
-  '@swc/core': true
-  '@serialport/bindings-cpp': true
 
 peerDependencyRules:
   allowedVersions:

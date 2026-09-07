@@ -15,10 +15,10 @@ describe('ARMS mark generation', () => {
   it('places four marks symmetrically around the artwork bounds', () => {
     const spec = getArmsMarkSpec('generic-crosshair');
     const layout = generateArmsMarkLayout(BOUNDS, spec);
-    expect(layout.corners).toBeUndefined();
+    expect((layout as { corners?: unknown }).corners).toBeUndefined();
     expect(layout.marks.map((m) => m.corner)).toEqual(['tl', 'tr', 'br', 'bl']);
-    expect(layout.marks[0].centre).toEqual({ x: BOUNDS.x - spec.cornerMarginMm, y: BOUNDS.y - spec.cornerMarginMm });
-    expect(layout.marks[2].centre).toEqual({
+    expect(layout.marks[0]!.centre).toEqual({ x: BOUNDS.x - spec.cornerMarginMm, y: BOUNDS.y - spec.cornerMarginMm });
+    expect(layout.marks[2]!.centre).toEqual({
       x: BOUNDS.x + BOUNDS.width + spec.cornerMarginMm,
       y: BOUNDS.y + BOUNDS.height + spec.cornerMarginMm,
     });
@@ -27,26 +27,26 @@ describe('ARMS mark generation', () => {
 
   it('honours margin overrides and per-kind primitive shapes', () => {
     const lMarks = generateArmsMarkLayout(BOUNDS, getArmsMarkSpec('graphtec-arms'), { cornerMarginMm: 25 });
-    expect(lMarks.marks[1].centre.x).toBe(BOUNDS.x + BOUNDS.width + 25);
-    expect(lMarks.marks.every((m) => m.primitives.length === 2 && m.primitives[0].kind === 'segment')).toBe(true);
+    expect(lMarks.marks[1]!.centre.x).toBe(BOUNDS.x + BOUNDS.width + 25);
+    expect(lMarks.marks.every((m) => m.primitives.length === 2 && m.primitives[0]!.kind === 'segment')).toBe(true);
 
     const squares = generateArmsMarkLayout(BOUNDS, getArmsMarkSpec('summa-opos'));
-    expect(squares.marks.every((m) => m.primitives.length === 1 && m.primitives[0].kind === 'square')).toBe(true);
-    expect((squares.marks[0].primitives[0] as { filled: boolean }).filled).toBe(true);
+    expect(squares.marks.every((m) => m.primitives.length === 1 && m.primitives[0]!.kind === 'square')).toBe(true);
+    expect((squares.marks[0]!.primitives[0] as { filled: boolean }).filled).toBe(true);
 
     const generic = generateArmsMarkLayout(BOUNDS, getArmsMarkSpec('generic-crosshair'));
     // ring + 2 cross segments
-    expect(generic.marks[0].primitives.length).toBe(3);
+    expect(generic.marks[0]!.primitives.length).toBe(3);
   });
 
   it('emits the Silhouette Type-1 asymmetric trio (solid TL square + open TR/BL brackets)', () => {
     const layout = generateArmsMarkLayout(BOUNDS, getArmsMarkSpec('silhouette-auto'));
     expect(layout.marks.map((m) => m.corner)).toEqual(['tl', 'tr', 'bl']);
     const [tlPrims, trPrims] = layout.marks.map((m) => m.primitives);
-    expect(tlPrims.length).toBe(1);
-    expect(tlPrims[0].kind).toBe('square');
-    expect(trPrims.every((p) => p.kind === 'segment')).toBe(true);
-    expect(trPrims.length).toBe(2);
+    expect(tlPrims!.length).toBe(1);
+    expect(tlPrims![0]!.kind).toBe('square');
+    expect(trPrims!.every((p) => p.kind === 'segment')).toBe(true);
+    expect(trPrims!.length).toBe(2);
   });
 
   it('adds matrix intermediate marks only when requested and supported', () => {
@@ -94,7 +94,7 @@ describe('ARMS mark generation', () => {
     expect((hpgl.match(/PD/g) ?? []).length).toBeGreaterThan(0);
 
     const gpgl = armsLayoutToGpgl(layout);
-    expect(gpgl.split('\n')[0].startsWith('M')).toBe(true);
+    expect(gpgl.split('\n')[0]!.startsWith('M')).toBe(true);
   });
 
   it('produces closed SVG geometry including filled squares', () => {
