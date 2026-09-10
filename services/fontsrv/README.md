@@ -1,32 +1,49 @@
 # FontSrv
 
-> Font activation, scanning, and network font server.
+> gRPC font service — scanning, activation, and network font serving.
 
 ## Overview
 
-FontSrv is the backend that powers FontSync. It scans the local font library, activates fonts for use by Titan apps and the OS, detects duplicates and licensing issues via Font Authority, and serves fonts to remote workstations on the network.
+FontSrv backs FontSync. It scans local and custom font directories, indexes fonts (with duplicate detection), activates fonts for Titan usage, validates license state through Font Authority, and serves fonts to network workstations.
 
-## Key Features
+## Service Responsibility
 
-- **Font Library Scanning:** Index all fonts from system and custom directories
-- **Font Activation:** Temporarily activate fonts without permanent OS installation
-- **Duplicate Detection:** SHA-256 hashing to identify duplicate font files
-- **Network Font Server:** Serve fonts to other Titan workstations on the LAN
-- **Job Font Analysis:** Scan incoming job files and report required fonts
-- **Missing Font Resolution:** Suggest substitutes or trigger CloudSync font fetch
+- **Font scanning/indexing** — build the font library index.
+- **Font activation** — activate fonts for use without permanent OS install.
+- **Duplicate detection** — SHA-256-based file identity.
+- **License validation** — via `authorities/font-authority`.
+- **Network font server** — serve fonts over LAN.
 
-## Tech Stack
+## Transport Protocols & Interfaces
 
-| Layer | Technology |
-|---|---|
-| Runtime | Node.js 20 + TypeScript |
-| Font Rendering | HarfBuzz / FreeType (native bindings — Titan Font Engine) |
-| IPC | gRPC (port 50056) |
-| Authority | `font-authority` |
+- **Protocol:** gRPC (grpc-js). **Port:** 50056.
+- **Contract:** gRPC service definition is defined inline in `src/index.ts` (no dedicated `.proto`). RPCs: `ScanFonts`, `ActivateFont`, plus network `FontServer` methods (e.g. listing served hosts) and Font Authority calls.
+
+## Data Storage & State Management
+
+- Font index persisted locally (SQLite via `@titan/common`/database utilities as needed).
+
+## Environment Configuration
+
+| Variable | Purpose | Default |
+|---|---|---|
+| Port | gRPC listener | 50056 (`@titan/common`) |
+
+## Rendering Reality
+
+**Not implemented in this service:** HarfBuzz/FreeType native bindings (a "Titan Font Engine"). Fonts are scanned/activated/served as files; rendering happens client-side. See [`docs/TODOS.md`](../../docs/TODOS.md).
+
+## Health Check & Docker Deployments
+
+- Graceful shutdown + uncaught exception handlers.
 
 ## Development
 
 ```bash
-pnpm nx serve fontsrv
-pnpm nx test fontsrv
+pnpm --filter @titan/fontsrv start
+pnpm --filter @titan/fontsrv test
 ```
+
+## Dependency Boundaries
+
+- Manifests: `@grpc/grpc-js`, `@titan/common`. Consumer: `apps/titan-fontsync`.

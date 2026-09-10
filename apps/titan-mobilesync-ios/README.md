@@ -1,44 +1,39 @@
-# Titan MobileSync™ — iOS
+# Titan MobileSync — iOS
 
-> Monitor production, approve jobs, and get push alerts — from anywhere.
+> React Native iOS client for production monitoring.
 
 ## Overview
 
-The iOS companion app connects to Titan CloudSync to give production operators real-time visibility and control from their iPhone or iPad. Operators receive push notifications on job completion, can view printer and cutter status, and approve or reroute queued jobs remotely.
+The iOS client renders the shared MobileSync screens (Job Queue, Job Detail, Device Status, Production Reports) against Titan services via `@titan/networking`. All UI/logic lives in `@titan/mobilesync-shared`; this package is the iOS bootstrap.
 
-## Key Features
+## UI Screen & Feature Matrix
 
-- **Live Job Queue:** View and reorder the active print/cut queue
-- **Push Notifications:** Alerts for job completion, errors, and device warnings
-- **Device Status Dashboard:** Real-time ink levels, cutter status, error codes
-- **Job Approval:** Approve or reject held jobs with one tap
-- **Job Rerouting:** Redirect a queued job to a different device remotely
-- **Production Reports:** Daily/weekly output summaries and ink cost snapshots
-- **Multi-Site Support:** Switch between multiple production facilities
+| Screen / Feature | Status |
+|---|---|
+| Job Queue screen | Implemented (via `libs/mobilesync-shared`) |
+| Job Detail screen | Implemented (via `libs/mobilesync-shared`) |
+| Device Status screen | Implemented (via `libs/mobilesync-shared`) |
+| Production Report screen | Implemented (via `libs/mobilesync-shared`) |
+| Push notifications (APNs) | **Todo** — see `src/index.ts` marker and [`docs/TODOS.md`](../../docs/TODOS.md) |
+| Multi-site switching / remote job approval | Planned |
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Framework | React Native 0.74 |
+| Framework | React Native |
+| Navigation | React Navigation (bottom-tabs + stack) |
 | State | Zustand |
-| Navigation | React Navigation 6 |
-| Push Notifications | APNs via `@notifee/react-native` |
-| API | REST + WebSocket (live status) via `libs/networking` |
-| Shared UI | Adapted components from `libs/ui` |
+| API | `@titan/networking` (gRPC) via `TitanApiClient` |
+| Shared | `@titan/mobilesync-shared` |
 
-## Development
+## Local Development Scripts
 
 ```bash
-# iOS only (requires macOS + Xcode)
 pnpm --filter @titan/titan-mobilesync-ios start
-
-# Run on simulator
-pnpm nx run titan-mobilesync-ios:run-ios --simulator="iPhone 15 Pro"
+# Requires macOS + Xcode for simulator/device. See package.json/project.json for canonical targets.
 ```
 
-## Dependencies
+## Dependency Boundaries
 
-- `libs/networking` — CloudSync API client
-- `libs/common` — Shared types & utilities
-- `apps/titan-cloudsync` — Backend API (remote)
+- Depends on `@titan/mobilesync-shared`, `@titan/networking`, `@titan/common`, React Navigation, `zustand`.

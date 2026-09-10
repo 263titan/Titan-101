@@ -1,35 +1,45 @@
 # Titan Production Manager™
 
-> Enterprise workflow management — from order intake to shipping.
+> Production supervision API — job lifecycle, scheduling, and operations tracking.
 
 ## Overview
 
-Production Manager is Titan's enterprise operations hub. It tracks every job from order receipt through production, finishing, and shipping — managing materials, scheduling tasks, controlling costs, and delivering rich analytics. It connects with TitanFlow for rules-based routing and integrates color verification (G7/ColorCheck) for quality assurance.
+Production Manager is Titan's operations hub. It tracks jobs (order receipt through production), manages scheduling, and exposes a WebSocket-driven live view for supervisors. Analytics and certification integration come from the production-intel and colorvision services.
 
-## Key Features
+## Application Scope
 
-- **Job Lifecycle Tracking:** Order → Prepress → Print → Finishing → QC → Shipping
-- **Material & Inventory Management:** Substrate rolls, ink levels, consumables
-- **Scheduling:** Visual production calendar with device capacity planning
-- **Task Management:** Assign tasks to operators, track completion
-- **Cost Reporting:** Per-job material cost, ink cost (from PrintSync), and labor cost
-- **Quality Control:** G7 color verification integration, defect logging
-- **Analytics Dashboard:** Throughput, efficiency, waste, and revenue reports
-- **TitanFlow Integration:** Automate job routing based on rules and capacity
-- **Web-Based UI:** Accessible from any browser — no desktop install required for supervisors
+Implemented:
+- **Job lifecycle tracking** — order → prepress → print → finishing → QC → shipping states.
+- **Inventory & material tracking** — substrate rolls, ink levels, consumables.
+- **Scheduling** — device capacity planning surface.
+- **Task management** — operator task assignment and completion.
+- **Cost reporting foundations** — per-job material/ink/labor cost lines.
+- **Analytics dashboard** — throughput, waste, revenue views.
+- **Live updates** — WebSocket push to browsers.
+
+## UI Screen & Feature Matrix
+
+| Feature | Status |
+|---|---|
+| Express REST API | Implemented |
+| WebSocket live updates | Implemented |
+| Job lifecycle + scheduling + inventory | Implemented |
+| G7 color QC integration (via colorvision) | Implemented |
+| Rules-based routing (via titanflow) | Partial |
+| Desktop (Electron) shell | Planned |
+| PostgreSQL durable backend | Planned (state currently in-memory/seeded) |
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Desktop | Electron 30 (optional shell) |
-| Web UI | React 18 + TypeScript (served via CloudSync) |
-| Backend | Node.js (via `services/production-intel`) |
-| Database | PostgreSQL via `libs/database` |
-| Charts | Recharts / D3 |
-| Design System | `libs/ui` |
+| Runtime | Node.js + TypeScript |
+| Backend | Express 5 (REST) + `ws` (WebSocket) |
+| State | In-memory (seeded) — durable store pending |
+| Design System | `@titan/ui` (web views) |
+| Analytics/AI | `services/production-intel` |
 
-## Development
+## Local Development Scripts
 
 ```bash
 pnpm --filter @titan/titan-production-manager start
@@ -37,9 +47,7 @@ pnpm --filter @titan/titan-production-manager build
 pnpm --filter @titan/titan-production-manager test
 ```
 
-## Dependencies
+## Dependency Boundaries
 
-- `services/titanflow` — Workflow automation
-- `services/production-intel` — Analytics & AI
-- `services/colorvision` — Color QC
-- `libs/database`, `libs/ui`, `libs/common`, `libs/networking`
+- Manifests: `@titan/common`, `express`, `cors`, `ws`.
+- Integrates with `services/production-intel`, `services/colorvision`, `services/titanflow`.

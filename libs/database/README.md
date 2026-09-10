@@ -1,34 +1,37 @@
 # Titan Database Library (`libs/database`)
 
-> ORM, schema definitions, and migrations for Titan's local and cloud databases.
+> Drizzle ORM schema definitions and a local SQLite database factory for Titan.
 
 ## Overview
 
-`libs/database` provides shared database schema definitions, ORM model classes, and migration scripts used across all Titan services. It supports SQLite for local offline storage and PostgreSQL for cloud/enterprise deployments.
+`libs/database` provides Titan's typed database layer: Drizzle ORM schemas (users, jobs, devices) plus `createLocalDb()` / `applyMigrations()`, a SQLite-backed client used by desktop apps and services for offline/local persistence.
 
 ## Tech Stack
 
-- **ORM:** Drizzle ORM (TypeScript-first, lightweight)
-- **Local:** SQLite via `better-sqlite3`
-- **Cloud:** PostgreSQL via `postgres.js`
-- **Migrations:** Drizzle Kit
+- **ORM:** Drizzle ORM (TypeScript-first; `drizzle-orm/better-sqlite3`)
+- **Driver:** SQLite via `better-sqlite3`
+- **Migrations:** `applyMigrations()` executes idempotent DDL (CREATE TABLE IF NOT EXISTS) on an open SQLite connection. Drizzle Kit is **not** wired up.
 
 ## Schema Modules
 
 | Module | Tables |
 |---|---|
+| `users` | `users`, `sessions` |
 | `jobs` | `jobs`, `job_steps`, `job_assets` |
-| `devices` | `devices`, `device_profiles`, `device_telemetry` |
-| `colors` | `color_profiles`, `spot_colors`, `calibration_records` |
-| `fonts` | `fonts`, `font_activations`, `font_substitutions` |
-| `users` | `users`, `sessions`, `roles`, `permissions` |
-| `licenses` | `licenses`, `activations`, `usage_records` |
-| `inventory` | `substrates`, `ink_cartridges`, `consumables` |
+| `devices` | `devices`, `device_telemetry` |
+| (`applyMigrations` DDL) | `licenses`, `license_activations` |
+
+There is **no PostgreSQL** backend and no cloud DB in this package. `colors`, `fonts`, and `inventory` schemas do not exist here. See [`docs/TODOS.md`](../../docs/TODOS.md) for roadmap.
 
 ## Usage
 
 ```ts
-import { db, jobs, devices } from '@titan/database';
+import { createLocalDb, applyMigrations, jobs, eq } from '@titan/database';
+import Database from 'better-sqlite3';
+
+const sqlite = new Database('~/.titan/app.db');
+applyMigrations(sqlite);
+const db = createLocalDb('~/.titan/app.db');
 
 const pendingJobs = await db
   .select()
@@ -37,15 +40,11 @@ const pendingJobs = await db
   .limit(20);
 ```
 
-## Running Migrations
+`createLocalDb` enables `journal_mode = WAL`, `foreign_keys = ON`, and `synchronous = NORMAL`.
+
+## Development
 
 ```bash
-# Generate migrations from schema changes
-pnpm nx run libs-database:generate
-
-# Apply migrations (local SQLite)
-pnpm nx run libs-database:migrate:local
-
-# Apply migrations (PostgreSQL)
-DATABASE_URL=postgres://... pnpm nx run libs-database:migrate:cloud
+# Commands are defined in libs/database/package.json (build/test).
+pnpm run test -- --testPathPatterns=libs/database
 ```

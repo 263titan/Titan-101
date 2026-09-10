@@ -1,41 +1,47 @@
 # Titan FontSync™
 
-> Font library management, cloud sync, and network font activation.
+> Font library browser with cloud sync, network activation, and license validation.
 
 ## Overview
 
-FontSync is Titan's dedicated font management application. It maintains a curated font library with cloud sync, detects missing fonts in incoming jobs, repairs broken font references, and activates fonts network-wide for team environments.
+FontSync is Titan's font management application. It maintains a curated font library, syncs it across workstations, detects missing fonts in incoming jobs, and works with the FontSrv service for network-wide activation and Font Authority license validation.
 
-## Key Features
+## Application Scope
 
-- **Font Library Browser:** Preview, filter, tag, and organize fonts
-- **Cloud Sync:** Sync font libraries across workstations in the team
-- **Duplicate Detection:** Identify and resolve duplicate or conflicting font files
-- **Missing Font Repair:** Automatically match and substitute missing fonts in imported jobs
-- **Network Activation:** Activate fonts on remote workstations without manual file copying
-- **License Validation:** Integrates with Font Authority to flag unlicensed fonts
-- **Font Packaging:** Bundle required fonts with exported job files
+Implemented:
+- Font library browsing (React UI, Zustand state).
+- Cloud sync of the font library.
+- Missing-font detection/repair flows.
+- License validation integration with `services/fontsrv` + `authorities/font-authority`.
+- Network font serving backend (`services/fontsrv`).
+
+## UI Screen & Feature Matrix
+
+| Feature | Status |
+|---|---|
+| Font browser (preview/filter/tag) | Implemented |
+| Cloud sync | Implemented |
+| Missing font repair / substitution | Implemented (flow via fontsrv) |
+| Network activation | Implemented (via fontsrv) |
+| Font packaging with job export | Planned |
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Framework | Electron 30 |
-| UI | React 18 + TypeScript |
-| Font Rendering | HarfBuzz / FreeType (via Titan Font Engine) |
+| Framework | Electron + React + TypeScript |
 | State | Zustand |
-| Design System | `libs/ui` |
+| Design System | `@titan/ui` |
+| Backend | gRPC (`@titan/fontsrv`, `@titan/networking`) |
 
-## Development
+## Local Development Scripts
 
 ```bash
-pnpm --filter @titan/titan-fontsync start
+pnpm --filter @titan/titan-fontsync dev
 pnpm --filter @titan/titan-fontsync build
-pnpm run test -- --testPathPatterns=apps\titan-fontsync
+# See package.json for the canonical local commands.
 ```
 
-## Dependencies
+## Dependency Boundaries
 
-- `services/fontsrv` — Font scanning & activation backend
-- `authorities/font-authority` — License validation
-- `libs/ui`, `libs/common`, `libs/networking`
+- Depends on `@titan/ui`, `@titan/common`, `@titan/networking`, React, Zustand; backends: `services/fontsrv`, `authorities/font-authority`.

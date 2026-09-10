@@ -1,61 +1,70 @@
 # Titan CloudSync™
 
-> Cloud synchronization client, remote job submission gateway, and licensing backend.
+> Cloud synchronization client, remote job gateway, and storefront webhook receiver.
 
 ## Overview
 
-CloudSync is the background service that bridges local Titan installations with Titan's cloud infrastructure. It syncs jobs, device status, fonts, and licenses across workstations and provides web APIs for third-party integrations (ERP, e-commerce storefronts like Shopify and WooCommerce).
+CloudSync is the background service that bridges a local Titan installation with Titan's cloud infrastructure. It syncs jobs and device state, accepts remote job submissions, and receives storefront order events (Shopify, WooCommerce) via webhooks. Its cloud-adjacent licensing and team features are roadmap items.
 
-## Key Features
+## Application Scope
 
-- **Project & Job Sync:** Bi-directional sync of jobs, presets, and device configs
-- **Remote Job Submission:** Accept print/cut jobs from web portals or external APIs
-- **License Sync:** Floating license management across networked workstations
-- **Team Collaboration:** Share job queues and templates across team members
-- **Backup & Restore:** Automatic encrypted backups of critical job data
-- **Storefront Integration:** Webhook receivers for Shopify, WooCommerce order events
-- **ERP Connector:** REST/GraphQL API for ERP system integration
-- **Update Server Proxy:** Distributes update packages from the central updater service
+Implemented:
+- **Sync engine** (`src/sync`) — bi-directional job/device sync with a conflict resolver.
+- **REST API** (`src/api`) — jobs, devices, and webhook receivers.
+- **Auth** — token validation middleware (`jsonwebtoken`).
+- **Config** — environment & feature flags.
+- **Storefront webhooks** — Shopify and WooCommerce receivers.
+
+## UI Screen & Feature Matrix
+
+| Feature | Status |
+|---|---|
+| Job/device sync engine + conflict resolution | Implemented |
+| REST API (jobs, devices) | Implemented |
+| Shopify + WooCommerce webhooks | Implemented |
+| Remote job submission from portals | Implemented (REST) |
+| License sync / floating licenses | Planned |
+| Team collaboration & templates | Planned |
+| Backup & restore | Planned |
+| ERP connector | Planned |
+| GraphQL (Apollo) / BullMQ-queue / PostgreSQL backend | **Not implemented** — do not rely on these |
+
+## IPC & FFI Integrations
+
+- HTTP only (no gRPC, no native FFI).
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Runtime | Node.js 20 + TypeScript |
-| API | REST (Express) + GraphQL (Apollo) |
-| Queue | BullMQ (Redis-backed) |
-| Database | PostgreSQL (cloud) + SQLite (local cache) |
-| Auth | OAuth2 + JWT (via `libs/networking`) |
+| Runtime | Node.js + TypeScript (`tsx`) |
+| API | Express (REST) |
+| Auth | JSON Web Tokens (`jsonwebtoken`) |
+| Local cache/store | `@titan/database` (SQLite, Drizzle) |
+| Webhooks | Shopify / WooCommerce receivers |
 
 ## Directory Structure
 
 ```
 titan-cloudsync/
 ├── src/
-│   ├── api/            # REST & GraphQL route handlers
-│   ├── sync/           # Sync engine — conflict resolution, delta sync
-│   ├── webhooks/       # Storefront webhook handlers
-│   ├── queue/          # BullMQ job processors
-│   ├── auth/           # Token validation middleware
-│   └── config/         # Environment & feature flags
+│   ├── api/            # jobs, devices, webhook route handlers
+│   ├── auth/           # token validation middleware
+│   ├── config/         # environment & feature flags
+│   ├── sync/           # sync engine — conflict resolution, delta sync
+│   └── webhooks/       # Shopify, WooCommerce receivers
 ├── package.json
 └── project.json
 ```
 
-## Development
+## Local Development Scripts
 
 ```bash
-pnpm --filter @titan/titan-cloudsync start
-pnpm --filter @titan/titan-cloudsync build
-pnpm --filter @titan/titan-cloudsync test
-
-# Start with local PostgreSQL via Docker
-docker compose -f ../../scripts/dev/docker-compose.dev.yml up -d
+pnpm --filter @titan/titan-cloudsync start   # tsx src/index.ts
+pnpm --filter @titan/titan-cloudsync build   # tsc
+pnpm --filter @titan/titan-cloudsync test    # jest
 ```
 
-## Dependencies
+## Dependency Boundaries
 
-- `libs/database` — ORM & migrations
-- `libs/common` — Logging, utilities
-- `libs/networking` — Auth helpers
-- `services/synctrace` — Telemetry
+- Manifests: `@titan/common`, `@titan/database`, `@titan/networking`, `express`, `cors`, `jsonwebtoken`.

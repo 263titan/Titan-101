@@ -1,32 +1,44 @@
-# Titan Updater
+# Titan Updater (client)
 
-> Auto-update client — delta patch downloads and staged rollouts.
+> Update client logic — manifest polling, checksum verification, delta/artifact selection.
 
 ## Overview
 
-Titan Updater is the client-side component of Titan's auto-update system. It runs as part of TitanDaemon, polls the central update server, downloads delta patches (binary diffs rather than full installers), verifies signatures, and applies updates with minimal disruption.
+`apps/titan-updater` is the client-side update library of the Titan auto-update system. It evaluates update availability (channel config such as `autoDownload`), selects between delta patches and full artifacts, and prepares downloads for the central updater service.
 
-## Key Features
+## Application Scope
 
-- **Delta Updates:** Download only changed file segments, not full installers
-- **Signature Verification:** All packages verified against Titan's code-signing certificate
-- **Staged Rollouts:** Support for canary/beta/stable update channels
-- **Rollback:** Keep one previous version snapshot for emergency rollback
-- **Background Download:** Downloads during idle time, applies on next launch
-- **Update Notifications:** Notifies users via Launcher when updates are ready
+- **Update polling** — query the update manifest from the updater service.
+- **Delta vs full artifact selection** — prefer `delta` patches when present, fall back to full `artifact`.
+- **Channel config** — `autoDownload` and related settings.
+- Designed to run embedded (e.g. inside TitanDaemon orchestration) rather than standalone.
+
+## UI Screen & Feature Matrix
+
+| Feature | Status |
+|---|---|
+| Manifest evaluation + delta/artifact selection | Implemented |
+| Checksum/SHA-256 verification of downloads | Implemented |
+| bsdiff/bspatch binary diff patching | Planned |
+| Staged canary/beta/stable channels | Service-side (`services/updater`) |
+| Rollback snapshot | Planned |
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Runtime | Node.js 20 + TypeScript |
-| HTTP | `got` with retry and checksum verification |
-| Delta Patching | `bsdiff`/`bspatch` bindings |
-| Crypto | Node.js `crypto` — SHA-256 verification |
+| Runtime | Node.js + TypeScript |
+| Crypto | Node `crypto` (SHA-256) |
+| Transport | HTTP to `services/updater` |
 
-## Development
+## Local Development Scripts
 
 ```bash
 pnpm --filter @titan/titan-updater build
 pnpm --filter @titan/titan-updater test
 ```
+
+## Dependency Boundaries
+
+- Manifest: only `@titan/common`.
+- Tightly coupled to `services/updater` (API + artifact layout).

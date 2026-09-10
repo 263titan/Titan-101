@@ -4,7 +4,7 @@
 
 ## Overview
 
-TitanDaemon runs as a system service (Windows Service / Linux systemd unit) on every Titan workstation. It is the always-on guardian that monitors connected devices, starts Titan apps on login, manages software updates via `titan-updater`, and enforces scheduled maintenance (nightly backups, log rotation, calibration reminders).
+TitanDaemon is the always-on guardian that monitors connected devices, starts Titan apps on login, manages software updates via `titan-updater`, and enforces scheduled maintenance (nightly backups, log rotation, calibration reminders). It runs as a normal Node.js process (a native Windows service / systemd unit is a planned OS-integration goal).
 
 ## Key Features
 
@@ -50,11 +50,11 @@ docker compose -f services/titandaemon/docker-compose.yml up
 
 | Layer | Technology |
 |---|---|
-| Runtime | Node.js 22 + TypeScript (JS layer) + Rust (core monitor) |
-| OS Integration | `node-windows` / `node-linux` for service registration |
+| Runtime | Node.js 22 + TypeScript |
+| OS Integration | None (no `node-windows` / `node-linux`); run as a normal process or via `services/titandaemon/Dockerfile` |
 | IPC | Named pipe (Windows) / Unix socket (Linux/macOS) |
 | Scheduler | `node-cron` |
-| Kernel | Rust `titankernel` engine via N-API bridge (CPU fallback available) |
+| Kernel | TypeScript `kernel-bridge` with N-API `titankernel` bridge when the native module is present (CPU fallback available) |
 | Framework | In-process TypeScript document model, plugin API, script engine |
 
 ## Development
@@ -69,10 +69,4 @@ pnpm nx build titandaemon
 
 ## Installing as a System Service
 
-```bash
-# Windows (run as Administrator)
-pnpm nx run titandaemon:install-service
-
-# Linux (systemd)
-sudo pnpm nx run titandaemon:install-service
-```
+Planned — the repo does **not** currently ship `node-windows`/`node-linux` service-registration targets. Run via a process manager (`pm2`, Docker, Windows Task Scheduler / NSSM) until a native target is added. See [`docs/TODOS.md`](../../docs/TODOS.md).

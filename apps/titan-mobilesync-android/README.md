@@ -1,36 +1,39 @@
-# Titan MobileSync™ — Android
+# Titan MobileSync — Android
 
-> Monitor production, approve jobs, and get push alerts — from anywhere.
+> React Native Android client for production monitoring.
 
 ## Overview
 
-The Android companion app mirrors the iOS MobileSync feature set, connecting to Titan CloudSync for real-time production monitoring and remote job control.
+The Android client renders the shared MobileSync screens (Job Queue, Device Status, Production Reports) against Titan services via `@titan/networking`. All UI/logic lives in `@titan/mobilesync-shared`; this package is the Android bootstrap.
 
-## Key Features
+## UI Screen & Feature Matrix
 
-Same feature set as the iOS app — see [`titan-mobilesync-ios`](../titan-mobilesync-ios/README.md).
+| Screen / Feature | Status |
+|---|---|
+| Job Queue screen | Implemented (via `libs/mobilesync-shared`) |
+| Job Detail screen | Implemented (via `libs/mobilesync-shared`) |
+| Device Status screen | Implemented (via `libs/mobilesync-shared`) |
+| Production Report screen | Implemented (via `libs/mobilesync-shared`) |
+| Push notifications (FCM) | **Todo** — see `src/index.ts` marker and [`docs/TODOS.md`](../../docs/TODOS.md) |
+| Multi-site switching / remote job approval | Planned |
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Framework | React Native 0.74 |
+| Framework | React Native |
+| Navigation | React Navigation (bottom-tabs + stack) |
 | State | Zustand |
-| Navigation | React Navigation 6 |
-| Push Notifications | FCM via `@notifee/react-native` |
-| API | REST + WebSocket via `libs/networking` |
+| API | `@titan/networking` (gRPC) via `TitanApiClient` |
+| Shared | `@titan/mobilesync-shared` |
 
-## Development
+## Local Development Scripts
 
 ```bash
-# Android (requires Android Studio + emulator or device)
 pnpm --filter @titan/titan-mobilesync-android start
-
-# Run on emulator
-pnpm nx run titan-mobilesync-android:run-android
+# From a monorepo root Metro config; see package.json/project.json for canonical targets.
 ```
 
-## Dependencies
+## Dependency Boundaries
 
-- `libs/networking`, `libs/common`
-- `apps/titan-cloudsync` — Backend API (remote)
+- Depends on `@titan/mobilesync-shared`, `@titan/networking`, `@titan/common`, React Navigation, `zustand`.

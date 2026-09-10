@@ -48,11 +48,20 @@ Legend: `[x]` done · `[ ]` open · `[~]` in progress.
 
 ## Documentation Accuracy Backlog
 
-The 100% health gate covers **coverage** and link integrity. A manual **accuracy** audit of remaining pre-existing READMEs is in progress — old READMEs may contain aspirational claims not yet matching source:
+The 100% health gate covers **coverage** and link integrity. Accuracy is maintained per the rule below. The manual accuracy audit of pre-existing READMEs is **complete** for all known stale claims:
 
-- [ ] `apps/titan-cloudsync/README.md` — verify against manifest/source (REST + sync engine; claimed Postgres/BullMQ/GraphQL not in deps).
-- [ ] `services/devicesync/README.md` — verify claimed Rust core loop / `.ttd` WASM driver plugins against TypeScript gRPC reality.
-- [ ] Remaining pre-existing app/service READMEs — spot-check claims against manifests.
+- [x] `apps/titan-cloudsync/README.md` — rewritten (REST + sync engine reality; removed Postgres/BullMQ/GraphQL).
+- [x] `services/devicesync/README.md` — rewritten (TypeScript gRPC server; `.ttd` WASM driver plugins are planned, not current).
+- [x] `services/production-intel` — rewritten (TypeScript models/ERP connectors; removed Python/PyTorch/ClickHouse).
+- [x] `services/synctrace` — rewritten (SQLite + ws + zstd.ts; removed ClickHouse/OpenTelemetry).
+- [x] `services/colorvision` / `services/fontsrv` / `services/plotvision` — rewritten (removed LCMS2/HarfBuzz/FreeType/OpenCV/UVC claims; gRPC service definitions are inline in `src`).
+- [x] `services/updater` — rewritten (Express REST reality; S3/CDN/bsdiff/signing marked planned).
+- [x] `libs/database` — rewritten (SQLite + Drizzle only; PostgreSQL removed).
+- [x] `libs/networking` — rewritten (removed GraphQL; gRPC/REST/WS/JWT reality).
+- [x] `engines/plotvision-engine` — corrected (no OpenCV dependency; pure Rust bool-ops/tracing reality).
+- [x] `services/titandaemon` — corrected (removed `node-windows`/`node-linux` + install-service target; marked planned).
+- [x] `apps/titan-launcher/README.md` — repaired (file was corrupt/merged with daemon content; rewritten as Electron app doc).
+- [x] `apps/titan-updater`, `apps/titan-mobilesync-android/ios`, `apps/titan-fontsync`, `apps/titan-plotsync`, `apps/titan-printsync`, `apps/titan-production-manager` — rewritten to code reality.
 
 Rule: a document that contradicts source code is a documentation bug — fix the document.
 
@@ -66,3 +75,4 @@ Rule: a document that contradicts source code is a documentation bug — fix the
 - [x] ADR 001–003 confirmed spec-compliant (Status/Context/Decision/Rationale/Consequences all present).
 - [x] TitanFlow hybrid step executor (gRPC truepath/devicesync + in-process fallbacks) — implemented, 23 tests, green.
 - [x] titanboolean Clipper2 rewrite — implemented, ~21 tests, clippy clean.
+- [x] Accuracy audit of all remaining pre-existing READMEs — stale tech claims scrubbed across services/devicesync, production-intel, synctrace, colorvision, fontsrv, plotvision, updater, titandaemon, libs/database, libs/networking, engines/plotvision-engine, apps/titan-launcher (corrupt file repaired). `pnpm run docs:health` = 100% (63/63).

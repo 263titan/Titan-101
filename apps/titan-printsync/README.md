@@ -4,64 +4,51 @@
 
 ## Overview
 
-PrintSync is Titan's professional RIP (Raster Image Processor) application — the production hub for wide-format and specialty printing. It decodes PDF/PDF-X files, applies ICC color management, and drives printers with advanced automation: hot folders, print-on-the-fly, printer pooling, tiling, nesting, and ink cost analytics.
+PrintSync is Titan's RIP (Raster Image Processor) application — the production hub for wide-format printing. It decodes PDF files, applies ICC color management and spot-color channels, rasterizes through the C++ `titanrippen` engine with adaptive halftone screening (`titan-rip`), and drives printers with hot folders, tiling/nesting, printer pooling, and ink-cost analytics.
 
-## Key Features
+## Application Scope
 
-- **TitanRIP Engine™:** PDF/PDF-X/APPE decode, transparency flattening, halftone screening
-- **Color Management:** ICC/DeviceLink profiles, spot color libraries, white & varnish channels
-- **Print Queue:** Drag-and-drop job management, priority queuing, parallel output
-- **Hot Folders:** Watch folders for automated job ingestion
-- **Tiling & Nesting:** Multi-panel tiling with bleed/overlap, and auto-nesting for job batches
-- **Printer Pooling:** Route jobs to multiple printers for load balancing
-- **Ink Cost Estimation:** Real-time ink coverage analysis and cost-per-job reporting
-- **ColorCheck:** Baseline color verification tests (ISO/G7 compliance)
-- **Substrate Presets:** Per-media color profiles and print settings
-- **Production Manager Link:** Push completed jobs to Production Manager for tracking
+Implemented:
+- **RIP pipeline** — PDF decode → ICC transform → `titan-rip` adaptive screening (CLASSIC / ADVANCED / TITAN AUTO-SCREEN™), exposed through the N-API bridge (`PrepressScreeningPanel`).
+- **Color management** — ICC/DeviceLink profiles, spot color libraries, white & varnish channels.
+- **Print queue** — drag-and-drop job management, priorities, parallel output.
+- **Hot folders** — automated job ingestion.
+- **Tiling & nesting** — multi-panel tiling with bleed/overlap and job-batch nesting.
+- **Ink cost estimation** — per-job coverage and cost reporting.
+- **ColorCheck** — baseline color verification (ISO/G7 compliance) via `services/colorvision`.
+- **Substrate presets** and **Production Manager handoff**.
+
+## UI Screen & Feature Matrix
+
+| Area | Status |
+|---|---|
+| Job queue + preview | Implemented |
+| Color/ICC panel + ColorCheck | Implemented |
+| Hot folder configuration | Implemented |
+| Screening panel (native engine wiring) | Implemented |
+| Ink cost panel | Implemented |
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Framework | Electron 30 |
-| UI | React 18 + TypeScript |
-| RIP Core | `titanrippen` (C++, loaded via N-API) |
-| Color Engine | `titancolor` (Rust, via N-API) |
+| Framework | Electron + React + TypeScript |
+| RIP Core | `titanrippen` (C++) + `titan-rip` (Rust) via N-API bridge |
+| Color Engine | `titancolor` (Rust) + `services/colorvision` |
 | State | Zustand |
-| Design System | `libs/ui` |
+| Design System | `@titan/ui` |
 
-## Directory Structure
+Note: the RIP is Titan's own C++/Rust pipeline — Adobe APPE is not used.
 
-```
-titan-printsync/
-├── src/
-│   ├── main/
-│   ├── renderer/
-│   │   ├── queue/        # Job queue UI, drag-and-drop
-│   │   ├── preview/      # Job soft-proof preview
-│   │   ├── color/        # Profile picker, colorcheck panel
-│   │   ├── hotfolders/   # Hot folder configuration UI
-│   │   └── cost/         # Ink cost estimation panel
-│   ├── preload/
-│   └── shared/
-├── assets/
-├── package.json
-└── project.json
-```
-
-## Development
+## Local Development Scripts
 
 ```bash
 pnpm --filter @titan/titan-printsync dev
 pnpm --filter @titan/titan-printsync build
-pnpm run test -- --testPathPatterns=apps\titan-printsync
+pnpm run test -- --testPathPatterns=apps/titan-printsync
 ```
 
-## Dependencies
+## Dependency Boundaries
 
-- `engines/titanrippen` — Core RIP engine
-- `engines/titancolor` — Color math & ICC processing
-- `services/devicesync` — Printer communication
-- `services/colorvision` — Profile management & calibration
-- `services/titanflow` — Workflow automation
-- `libs/ui`, `libs/common`, `libs/networking`
+- Manifests: `@titan/common`, `@titan/networking`, `@titan/ui`, React, Zustand.
+- Engines via `titan-engine-bridge`; services via gRPC (`devicesync`, `colorvision`, `titanflow`).

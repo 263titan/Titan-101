@@ -1,37 +1,47 @@
 # Production Intelligence™ Service
 
-> Analytics, ML-driven optimization, and production reporting.
+> Analytics, ML-style optimization, and production reporting.
 
 ## Overview
 
-Production Intelligence aggregates telemetry from all Titan services to deliver actionable insights: nesting efficiency scores, predictive maintenance alerts, ink usage forecasts, throughput bottleneck detection, and AI-driven layout recommendations.
+Production Intelligence aggregates telemetry to deliver actionable production insight: throughput analytics, ink usage forecasts, nesting-efficiency scores, predictive-maintenance alerts, and layout recommendations. ERP integration is provided through a set of mock ERP connectors.
 
-## Key Features
+## Service Responsibility
 
-- **Throughput Analytics:** Jobs per hour, m² output, and efficiency trends over time
-- **Ink Cost Analytics:** Per-job and per-substrate ink consumption reporting
-- **Waste Analysis:** Nesting efficiency tracking and waste-reduction recommendations
-- **Predictive Maintenance:** ML model predicts cutter blade and printer head replacement
-- **Bottleneck Detection:** Identify queue or device bottlenecks limiting output
-- **Layout Optimization Hints:** Suggest better nesting arrangements for common job types
-- **Custom Reports:** Configurable report builder for Production Manager dashboards
+- **Predictive maintenance** (`predictive-model.ts`) — Weibull degradation, exponential smoothing, confidence intervals for blade/head replacement.
+- **Nesting efficiency scoring** (`nesting-engine.ts`) — 2D bottom-left-first bin packing, convex hull, rotation optimization.
+- **Ink estimation** (`InkEstimator.ts`).
+- **Analytics & ERP API** (`erp-api.ts`) — 3 mock ERP connectors (SAP, Oracle, QuickBooks-style).
+- Note: analytics currently run against **seeded synthetic data**.
 
-## Tech Stack
+## Transport Protocols & Interfaces
 
-| Layer | Technology |
-|---|---|
-| Runtime | Node.js 20 + TypeScript (API) + Python 3.12 (ML models) |
-| ML Framework | PyTorch (served via ONNX Runtime for production) |
-| Data Store | ClickHouse (time-series analytics) |
-| IPC | gRPC (port 50057) + REST for Production Manager |
+- **Protocol:** gRPC (port 50057) + REST for Production Manager (Express).
+- **Contract:** [`proto/`](../../proto) service definitions; generated clients via `pnpm run codegen:proto`.
+
+## Data Storage & State Management
+
+- In-memory/seeded sample data for analytics demonstrations. A durable time-series store is not yet wired.
+
+## Environment Configuration
+
+- Service ports/defaults via `@titan/common`.
+
+## ML Model Reality
+
+The models are **TypeScript** (deterministic PRNG-seeded where applicable) — there is **no Python/PyTorch training pipeline and no ClickHouse store** in this service today. Those are roadmap targets. See [`docs/TODOS.md`](../../docs/TODOS.md).
+
+## Health Check & Docker Deployments
+
+- Graceful shutdown + uncaught exception handlers; runs standalone.
 
 ## Development
 
 ```bash
-See this package.json for supported local commands.
-pnpm run test -- --testPathPatterns=services\production-intel
-
-# Train or retrain ML models (requires Python environment)
-cd src/ml && pip install -r requirements.txt
-python train.py --model maintenance-predictor
+pnpm run test -- --testPathPatterns=services/production-intel
+# See package.json for the canonical local commands.
 ```
+
+## Dependency Boundaries
+
+- Source imports gRPC and `@titan/common`; no additional runtime deps are declared in `package.json`.

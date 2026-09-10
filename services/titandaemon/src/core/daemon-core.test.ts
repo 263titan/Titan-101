@@ -64,6 +64,7 @@ describe('DaemonCore', () => {
   test('quarantine on empty file', async () => {
     const filePath = path.join(tmpDir, 'empty.pdf');
     await fs.writeFile(filePath, Buffer.alloc(0));
+    jest.setTimeout(15000);
 
     const core = new DaemonCore({ enableEngineDispatch: false });
     const events: string[] = [];

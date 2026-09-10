@@ -1,48 +1,54 @@
 # DeviceSync™
 
-> Hardware abstraction layer — unified API for all printers and cutters.
+> Hardware abstraction layer — unified gRPC API for supported printers and cutters.
 
 ## Overview
 
-DeviceSync abstracts hundreds of printer and cutter models behind a single, consistent API. Whether the device is a Roland vinyl cutter connected via USB, a Mimaki wide-format printer on Ethernet, or an HP Latex on Wi-Fi — PlotSync, PrintSync, and TitanFlow all see the same interface. DeviceSync manages driver loading, protocol translation, job streaming, and real-time device telemetry.
+DeviceSync is the type-safe TypeScript gRPC service (port **50052**) that abstracts supported printer/cutter models behind a consistent API. It maintains a device registry, resolves cutter/printer capability profiles via `@titan/motion-hal`, streams device telemetry, and accepts chunked job delivery for spooling.
 
-## Key Features
+## Service Responsibility
 
-- **Universal Device API:** Same gRPC interface for all supported devices
-- **Driver Registry:** Plug-in driver architecture — add new devices without recompiling core
-- **Protocol Support:** USB, Ethernet, Wi-Fi, HPGL/2, GPGL, ESC/P, JDF/JMF
-- **Live Telemetry:** Ink levels, head temp, job progress, error codes streamed in real time
-- **Job Streaming:** Efficient chunk-by-chunk job data streaming to devices
-- **Driver Authority Integration:** All drivers cryptographically verified before loading
-- **Supported Brands:** Roland, Mimaki, Graphtec, HP, Epson, Canon, Mutoh, Summa, and more
+- **Device registry / driver resolution** — `driver-registry` (10 drivers) plus motion-hal CUTTER/PRINTER profiles (brand catalog, capability profiles, USB pinning).
+- **Protocol translation** — HPGL/2, GPGL, RML1, DMPL command sets via `libs/motion-hal` spooler.
+- **Telemetry** — real-time device status streaming.
+- **Job streaming** — chunked job data delivery to devices.
+- **Driver trust** — load/verify driver packages (`LoadDriver`) with `authorities/driver-authority` integrity checks.
 
-## Tech Stack
+## Transport Protocols & Interfaces
 
-| Layer | Technology |
-|---|---|
-| Runtime | Rust (core device loop) + Node.js TypeScript (gRPC server) |
-| IPC | gRPC server (port 50052) |
-| USB | `libusb` (Rust bindings) |
-| Driver Format | `.ttd` (Titan Trusted Driver) — signed WASM plugins |
+- **Protocol:** gRPC (grpc-js). **Port:** 50052.
+- **Contract:** [`proto/devicesync.proto`](../../proto/devicesync.proto). RPCs:
+  - `StreamConnectedDevices` (server stream), `GetDeviceStatus`, `WatchDevice` (server stream), `ListDevices`
+  - `GetCutterProfile`, `SendJob`, `CancelJob`, `LoadDriver`, `StreamRasterTiles`
 
-## gRPC API
+## Data Storage & State Management
 
-Key RPCs:
-- `ListDevices` — Enumerate all connected devices
-- `GetDeviceStatus` — Get current device state and telemetry
-- `WatchDevice` — Server-streaming real-time telemetry
-- `SendJob` — Stream a job to a device
-- `CancelJob` — Cancel an in-progress job
-- `LoadDriver` — Dynamically load a verified driver plugin
+- Device/status persistence via `better-sqlite3` (device table). Telemetry is streamed/transient.
+
+## Environment Configuration
+
+| Variable | Purpose | Default |
+|---|---|---|
+| Port | DeviceSync gRPC listener | 50052 (`@titan/common`) |
+
+## Driver Model — Current vs Planned
+
+- **Current:** drivers are TypeScript profiles + motion-hal command encoders; `LoadDriver` verifies a driver package manifest/signature via Driver Authority.
+- **Planned:** `.ttd` signed **WASM** driver plugins loaded at runtime and a Rust core device loop with `libusb`. These are roadmap targets — do not assume the Rust/WASM runtime exists today. See [`docs/TODOS.md`](../../docs/TODOS.md).
+
+## Health Check & Docker Deployments
+
+- Graceful shutdown hooks and uncaughtException/unhandledRejection handlers; standalone or alongside titandaemon.
 
 ## Development
 
 ```bash
-pnpm nx serve devicesync
-pnpm nx test devicesync
-pnpm nx build devicesync
+pnpm --filter @titan/devicesync start
+pnpm --filter @titan/devicesync test
+pnpm --filter @titan/devicesync build
 ```
 
-## Adding a New Device Driver
+## Dependency Boundaries
 
-See [`docs/guides/adding-device-driver.md`](../../docs/guides/adding-device-driver.md).
+- Manifests: `@grpc/grpc-js`, `@titan/common`, `@titan/motion-hal`, `@titan/networking`, `better-sqlite3`.
+- Consumers: PlotSync, PrintSync, TitanFlow, titandaemon.

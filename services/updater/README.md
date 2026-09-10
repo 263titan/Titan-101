@@ -1,34 +1,44 @@
-# Titan Update Server
+# Update Server
 
-> Central update distribution server — code-signed releases and delta patch hosting.
+> Central release/update distribution server.
 
 ## Overview
 
-The Updater service is the cloud-side counterpart to `apps/titan-updater`. It manages release channels (stable, beta, canary), generates delta patches between versions, signs release artifacts, and serves them to client workstations. It supports staged rollouts to control blast radius of new releases.
+`services/updater` is the backend that serves update manifests and artifacts to Titan update clients. It is the HTTP service counterpart to `apps/titan-updater` and exposes REST API endpoints.
 
-## Key Features
+## Service Responsibility
 
-- **Release Channel Management:** Stable, Beta, Canary channels with subscriber controls
-- **Delta Patch Generation:** Compute binary diffs between versions using `bsdiff`
-- **Code Signing:** Sign all release artifacts via Cert Authority
-- **Staged Rollouts:** Target % of installations per rollout stage
-- **Rollback Publication:** Publish rollback packages if a release is retracted
-- **Download CDN Integration:** Push artifacts to CDN edge for fast global distribution
-- **Update Manifest API:** REST API consumed by `apps/titan-updater`
+- **Serves update manifests** and **artifacts** over REST.
+- **Channels** — beta/stable/canary channel awareness.
+- **Staged rollout** — supports staged rollout/percentage rollout.
 
-## Tech Stack
+## Transport Protocols & Interfaces
 
-| Layer | Technology |
-|---|---|
-| Runtime | Node.js 20 + TypeScript |
-| Storage | S3-compatible object storage |
-| CDN | CloudFront / Cloudflare |
-| Signing | `cert-authority` integration |
-| API | REST (Express) |
+- **Protocol:** REST/HTTP **(Express)**. Consumed by `apps/titan-updater` (own update client).
+- **Port:** from `@titan/common` (UPDATER) service ports.
+
+## Data Storage & State Management
+
+- Manifest/artifact storage in-memory/filesystem; no DB.
+
+## Environment Configuration
+
+| Variable | Purpose | Default |
+|---|---|---|
+| Port | REST listener | from `@titan/common` |
+
+## Health Check & Docker Deployments
+
+- Graceful shutdown + uncaught-exception handlers.
 
 ## Development
 
 ```bash
-pnpm --filter @titan/updater start
-pnpm --filter @titan/updater test
+pnpm --filter @titan/update-server start
+pnpm --filter @titan/update-server test
+# See package.json for the canonical local commands.
 ```
+
+## Status
+
+Implemented: REST manifest/served update feed. Direction/orientation of future work (automated update/diffing, signing via Cert Authority, delta binary diffing) is roadmap — details under [`docs/TODOS.md`](../../docs/TODOS.md). Not currently hosted on S3/CDN; no bsdiff-based deltas yet.
