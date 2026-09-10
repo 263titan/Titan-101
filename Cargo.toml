@@ -22,6 +22,7 @@ rust-version = "1.96"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
+clipper2-rust = "1.1"
 rayon = "1.10"
 nalgebra = "0.35"
 proptest = "1"

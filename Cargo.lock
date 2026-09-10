@@ -337,6 +337,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
 
 [[package]]
+name = "clipper2-rust"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0fd663fe209e7030c956e3be4c051dcc20cdb73da794f31466762cff12ca11bf"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
 name = "colorvision-server"
 version = "0.1.0"
 dependencies = [
@@ -2389,6 +2398,7 @@ dependencies = [
 name = "titanboolean"
 version = "0.1.0"
 dependencies = [
+ "clipper2-rust",
  "criterion",
  "proptest",
  "serde",

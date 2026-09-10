@@ -8,6 +8,7 @@ import { PipelineRegistry } from './pipelines/pipeline-registry.js';
 import { RuleEngine } from './rules/rule-engine.js';
 import { PipelineWorker } from './worker/pipeline-worker.js';
 import { FluidCostSyncServer } from './sync/fluid-cost-sync-server.js';
+import { createStepExecutor } from './worker/step-executor.js';
 
 const log = createLogger('titanflow');
 const PORT = SERVICE_PORTS.TITANFLOW;
@@ -39,8 +40,10 @@ async function main(): Promise<void> {
   const ruleEngine = new RuleEngine();
   const server = new grpc.Server();
 
-  const noopExecutor = async () => ({ success: false, error: 'No step executor registered' });
-  const worker = new PipelineWorker(queue, registry, noopExecutor);
+  const stepExecutor = createStepExecutor({
+    host: process.env['TRUEPATH_HOST'] ?? process.env['DEVICESYNC_HOST'] ?? 'localhost',
+  });
+  const worker = new PipelineWorker(queue, registry, stepExecutor);
   const fluidCostSync = new FluidCostSyncServer();
 
   server.addService(tf.TitanFlowService, {
