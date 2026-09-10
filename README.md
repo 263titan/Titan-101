@@ -90,6 +90,7 @@ See [Testing guide](docs/guides/testing.md) for the exact commands and limitatio
 ## Documentation
 
 - [Architecture](docs/architecture/README.md)
+- [Full repository audit (2026-09)](docs/architecture/full-repo-audit-2026-09.md)
 - [API and SDK references](docs/api/README.md)
 - [Contributor guide](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)

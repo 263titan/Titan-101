@@ -11,3 +11,4 @@ This directory contains architectural documentation for the Titan Production Sui
 | [`data-flow.md`](data-flow.md) | End-to-end data flow: design file to device output |
 | [`security.md`](security.md) | Security architecture and trust model |
 | [`engines.md`](engines.md) | High-performance engine integration strategy |
+| [`full-repo-audit-2026-09.md`](full-repo-audit-2026-09.md) | Baseline audit: architecture, engines, apps, services, docs accuracy, tech debt |
