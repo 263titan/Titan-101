@@ -196,20 +196,20 @@ fn polygon_to_paths(polygon: &Polygon) -> clipper2_rust::PathsD {
     if polygon.len() < 3 {
         return Vec::new();
     }
-    vec![polygon
-        .vertices
-        .iter()
-        .map(|p| clipper2_rust::Point::new(p.x, p.y))
-        .collect()]
+    vec![
+        polygon
+            .vertices
+            .iter()
+            .map(|p| clipper2_rust::Point::new(p.x, p.y))
+            .collect(),
+    ]
 }
 
 fn paths_to_polygons(paths: clipper2_rust::PathsD) -> Vec<Polygon> {
     paths
         .into_iter()
         .filter(|path| path.len() >= 3)
-        .map(|path| {
-            Polygon::new(path.into_iter().map(|p| Point::new(p.x, p.y)).collect())
-        })
+        .map(|path| Polygon::new(path.into_iter().map(|p| Point::new(p.x, p.y)).collect()))
         .collect()
 }
 
@@ -221,18 +221,14 @@ fn clip_clipper(subject: &Polygon, clip: &Polygon, op: BooleanOp) -> Vec<Polygon
     let clips = polygon_to_paths(clip);
     let fill = clipper2_rust::FillRule::NonZero;
     let result = match op {
-        BooleanOp::Union => {
-            clipper2_rust::union_d(&subjects, &clips, fill, BOOLEAN_PRECISION)
-        }
+        BooleanOp::Union => clipper2_rust::union_d(&subjects, &clips, fill, BOOLEAN_PRECISION),
         BooleanOp::Subtract => {
             clipper2_rust::difference_d(&subjects, &clips, fill, BOOLEAN_PRECISION)
         }
         BooleanOp::Intersect => {
             clipper2_rust::intersect_d(&subjects, &clips, fill, BOOLEAN_PRECISION)
         }
-        BooleanOp::Xor => {
-            clipper2_rust::xor_d(&subjects, &clips, fill, BOOLEAN_PRECISION)
-        }
+        BooleanOp::Xor => clipper2_rust::xor_d(&subjects, &clips, fill, BOOLEAN_PRECISION),
     };
     paths_to_polygons(result)
 }
@@ -418,7 +414,10 @@ mod tests {
         // Outer boundary plus one hole loop.
         assert_eq!(result.len(), 2);
         let total: f64 = result.iter().map(Polygon::area).sum();
-        assert!((total - 12.0).abs() < 1e-3, "hole area should leave 12, got {total}");
+        assert!(
+            (total - 12.0).abs() < 1e-3,
+            "hole area should leave 12, got {total}"
+        );
         assert!((result[0].area() - 16.0).abs() < 1e-3);
         assert!((result[1].area() + 4.0).abs() < 1e-3);
     }
@@ -482,7 +481,12 @@ mod tests {
     fn degenerate_subject_yields_nothing() {
         let degenerate = Polygon::new(vec![pt(0.0, 0.0), pt(1.0, 1.0)]);
         let clip = rect_polygon(0.0, 0.0, 2.0, 2.0);
-        for op in [BooleanOp::Union, BooleanOp::Subtract, BooleanOp::Intersect, BooleanOp::Xor] {
+        for op in [
+            BooleanOp::Union,
+            BooleanOp::Subtract,
+            BooleanOp::Intersect,
+            BooleanOp::Xor,
+        ] {
             assert!(boolean_op(&degenerate, &clip, op).is_empty());
         }
     }

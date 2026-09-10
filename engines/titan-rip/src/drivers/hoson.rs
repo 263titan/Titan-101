@@ -85,8 +85,9 @@ impl MachineDriver for HosonTcpDriver {
             (endpoint.to_string(), 9100)
         };
 
-        let stream = std::net::TcpStream::connect((host.as_str(), port))
-            .map_err(|e| DriverError::ConnectionFailed(format!("Failed to connect to {host}:{port}: {e}")))?;
+        let stream = std::net::TcpStream::connect((host.as_str(), port)).map_err(|e| {
+            DriverError::ConnectionFailed(format!("Failed to connect to {host}:{port}: {e}"))
+        })?;
         let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
         let _ = stream.set_write_timeout(Some(std::time::Duration::from_secs(5)));
 
@@ -118,8 +119,12 @@ impl MachineDriver for HosonTcpDriver {
         let frame = self.encode_frame(FrameCommand::JobStart, &[]);
         if let Some(ref mut stream) = self.stream {
             use std::io::Write;
-            stream.write_all(&frame).map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
-            stream.flush().map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+            stream
+                .write_all(&frame)
+                .map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+            stream
+                .flush()
+                .map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
         }
         self.job_active = true;
         let _ = header;
@@ -138,8 +143,12 @@ impl MachineDriver for HosonTcpDriver {
         let frame = self.encode_frame(FrameCommand::Data, band_data);
         if let Some(ref mut stream) = self.stream {
             use std::io::Write;
-            stream.write_all(&frame).map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
-            stream.flush().map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+            stream
+                .write_all(&frame)
+                .map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+            stream
+                .flush()
+                .map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
         }
         let _ = pass_index;
         Ok(())
@@ -152,8 +161,12 @@ impl MachineDriver for HosonTcpDriver {
         let frame = self.encode_frame(FrameCommand::JobEnd, &[]);
         if let Some(ref mut stream) = self.stream {
             use std::io::Write;
-            stream.write_all(&frame).map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
-            stream.flush().map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+            stream
+                .write_all(&frame)
+                .map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
+            stream
+                .flush()
+                .map_err(|e| DriverError::ConnectionFailed(e.to_string()))?;
         }
         self.job_active = false;
         Ok(())
@@ -216,7 +229,10 @@ mod tests {
         use std::io::Read;
         let mut buf = [0u8; 128];
         let bytes_read = server_stream.read(&mut buf).unwrap();
-        assert!(bytes_read > 0, "Server must have received TCP streamed frames");
+        assert!(
+            bytes_read > 0,
+            "Server must have received TCP streamed frames"
+        );
 
         driver.disconnect().unwrap();
         assert!(!driver.is_connected());
