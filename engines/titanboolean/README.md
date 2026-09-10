@@ -1,27 +1,46 @@
 # TitanBoolean Engine
 
-> Boolean path operations — union, subtraction, intersection, XOR (Rust).
+> Boolean path operations — Union, Subtract, Intersect, XOR (Rust, Clipper2-backed).
 
 ## Overview
 
-TitanBoolean implements Sutherland-Hodgman and Greiner-Hormann polygon clipping algorithms, extended to handle bezier curves through adaptive subdivision. It powers PlotSync's Combine/Subtract/Intersect tools and the geometry authority's contour integrity checks.
+TitanBoolean performs polygon boolean clearance via the **Clipper2** engine (integer-grid Clipper2 `PathsD`, `f64`→integer at 4 decimal places, fill rule `NonZero`). It powers PlotSync's Combine/Subtract/Intersect tools and the geometry authority's contour integrity checks.
 
 ## Operations
 
-- **Union:** Merge overlapping paths into a single outline
-- **Subtract:** Remove one shape from another
-- **Intersect:** Keep only the overlapping area
-- **XOR (Exclude):** Keep non-overlapping areas only
-- **Divide:** Split all paths at their intersections
+- **Union** — merge subject and clip into their combined outline (`clipper2` `union_d`).
+- **Subtract** — remove the clip from the subject (`difference_d`).
+- **Intersect** — keep only the overlap (`intersect_d`).
+- **XOR (Exclude)** — keep non-overlapping area only (`xor_d`).
+
+Note: there is no "Divide" operation. (Sutherland-Hodgman / Greiner-Hormann implementations were removed in the Clipper2 rewrite.)
+
+## Public API Surface
+
+- `Point` (`new`, `zero`, `distance_to`, `cross`, `dot`, `lerp`, `normalise`, `magnitude`).
+- `Polygon` (`new`, `area`, `ensure_ccw`, `ensure_cw`, `edges`, `contains_point`, `bbox`, `len`, `is_empty`).
+- `BooleanOp::{Union, Subtract, Intersect, Xor}`.
+- `boolean_op(subject: &Polygon, clip: &Polygon, op: BooleanOp) -> Vec<Polygon>` (empty for degenerate inputs; disjoint results returned as separate polygons).
+- `minkowski_sum(a, b)` (convex polygons, both CCW) — used by the offset engine.
+- `circle_polygon(center, radius, segments)`, `rect_polygon(x, y, w, h)` — test/sample generators.
 
 ## Tech Stack
 
-- **Language:** Rust 1.97+
-- **Depends on:** `titangeometry`
+- **Language:** Rust (edition 2024, workspace `rust-version`).
+- **Depends on:** `clipper2-rust` (Clipper2 port), `serde`.
 
 ## Building
 
 ```bash
-pnpm nx build titanboolean
-pnpm nx test titanboolean
+cargo build -p titanboolean
+cargo test -p titanboolean          # ~21 tests incl. boolean + geometry regressions
+cargo clippy -p titanboolean --all-targets -- -D warnings
+
+# Nx-wired equivalents:
+pnpm nx run titanboolean:build
+pnpm nx run titanboolean:test
 ```
+
+## Status
+
+Implemented and verified (Clipper2 rewrite committed; S-H/G-H code deleted).

@@ -1,105 +1,204 @@
 # Titan Production Suite
 
-Titan is a pnpm workspace for large-format print, cutting, color, production, and device-management software. The repository contains Electron and React applications, Node.js services, TypeScript libraries, Rust/C++ engines, SDKs, protocol definitions, and integration tests.
+> The Next-Gen All-in-One Production Platform — large-format print, contour cutting, color management, workflow automation, and device fleet control for print & cut production floors.
 
-> **Repository status:** the source tree and workspace manifests are the authoritative description of Titan. The software Jest suite currently passes 19 suites / 324 tests. Hardware tests are deliberately opt-in. Strict TypeScript validation still reports known application-level diagnostics, primarily in PrintSync; see [Development status](docs/development-status.md).
+## System Purpose & Vision
 
-## What is in this repository
+Titan is a unified, on-premise-first production platform covering the full large-format production lifecycle:
 
-| Area | Contents |
+- **Authoring** — 2D vector/viny-cut design (PlotSync), grand-format tiled print workflows (PrintSync).
+- **Prepress & color** — ICC/DeviceLink profiles, G7/Fogra calibration, spot colors, adaptive halftoning, ink optimization.
+- **Production automation** — job routing rules and pipeline orchestration (TitanFlow), device fleet management (DeviceSync), telemetry (Synctrace), production analytics (Production Intel).
+- **Trust & licensing** — certificate authority (Cert-Srv), import/driver/font/geometry/appearance validation authorities.
+- **Desktop & mobile** — Electron desktop apps, Expo/React Native mobile monitoring, React web portals.
+
+**Non-goals**
+
+- Not a general-purpose CAD suite; geometry domain is limited to print/cut artwork and contour paths.
+- Not a public cloud SaaS; the cloud layer exists to synchronize jobs/licenses and expose storefront integrations.
+- Not a general device OS; hardware control is scoped to supported plotters, printers, and cameras.
+
+## Monorepo Directory Map
+
+| Directory | Role |
 |---|---|
-| `apps/` | Electron, React Native, and Node.js product applications such as PrintSync, PlotSync, Launcher, CloudSync, and MobileSync |
-| `services/` | TypeScript services for device sync, workflows, update delivery, telemetry, color, production intelligence, and daemon IPC |
-| `authorities/` | Policy and validation authorities for appearance, certificates, drivers, fonts, geometry, and imports |
-| `libs/` | Shared common, database, networking, framework, UI, and certification libraries |
-| `engines/` | Rust and C++ computational engines and engine bindings |
-| `sdk/` | JavaScript/TypeScript and C++ SDKs |
-| `proto/` | Protobuf contracts used by service integrations |
-| `tests/` | Integration, end-to-end, and hardware-lab tests |
-| `docs/` | Architecture decisions, API references, guides, and operational documentation |
+| [`apps/`](apps) | Product applications: Electron desktop apps (launcher, PlotSync, PrintSync, FontSync, Installer, Updater), REST backends (CloudSync, Production Manager, WebPortal, Updater), React/React Native mobile and web shells. |
+| [`services/`](services) | Node.js gRPC/REST daemons: cert-srv, colorvision, devicesync, erp-bridge, fontsrv, macro-engine, plotvision, production-intel, synctrace, titandaemon, titanflow, truepath, updater. |
+| [`engines/`](engines) | Native computation cores: Rust engine crates (geometry, boolean, offset, color, truepath, plotvision, RIP, kernel, nesting, simulation, telemetry, AI, image decode, engine N-API bridge) and the C++ rasterizer (titanrippen). |
+| [`libs/`](libs) | Shared TypeScript libraries: common, database, networking, UI design system, framework, certification, mobilesync-shared, motion-hal. |
+| [`authorities/`](authorities) | Policy & validation authorities: appearance, driver, font, geometry, import. |
+| [`sdk/`](sdk) | Public developer SDKs: C++ device SDK header and JS/TS SDK package. |
+| [`proto/`](proto) | Protobuf contracts (`*.proto`) for service integrations; generated clients live in `libs/networking/src/grpc/generated`. |
+| [`tests/`](tests) | Integration, e2e, and hardware-lab test suites. |
+| [`scripts/`](scripts) | Repository tooling: build/dev/release phases, docs health check, typecheck. |
+| [`tools/`](tools) | Vendored tooling: `protoc` distribution and mobile post-install scripts. |
+| [`docs/`](docs) | Architecture, API, ADRs, guides, and the TODO ledger. |
 
-## Toolchain
+Each component directory owns a `README.md` following the repository documentation standard; the [documentation health check](#ci--cd--quality-gates) enforces that every component is documented.
 
-Use the versions pinned or resolved by the workspace, rather than copying version numbers from this page:
+## Subsystem Status Matrix
+
+Status legend: **Implemented** = functioning source in-tree (tested where noted), **Partial** = scaffold with a working early core, **Planned** = no implementation yet.
+
+### Applications (`apps/`)
+
+| Package | Status | Technical scope |
+|---|---|---|
+| [`apps/shared`](apps/shared/README.md) | Implemented | Shared app-shell code: `app-template.js`, `grpc-client.ts` |
+| [`apps/titan-admin`](apps/titan-admin/README.md) | Implemented | Electron admin console (React) |
+| [`apps/titan-cloudsync`](apps/titan-cloudsync/README.md) | Implemented | REST (Express) cloud sync, Shopify/WooCommerce webhooks, conflict-resolution sync engine |
+| [`apps/titan-fontsync`](apps/titan-fontsync/README.md) | Implemented | Electron font browser + cloud sync (React) |
+| [`apps/titan-installer`](apps/titan-installer/README.md) | Implemented | Electron 8-step installer wizard |
+| [`apps/titan-launcher`](apps/titan-launcher/README.md) | Implemented | Electron launcher shell, login/SSO (OAuth2 PKCE) |
+| [`apps/titan-mobile-sync`](apps/titan-mobile-sync/README.md) | Implemented | Expo AR camera/scan prototype (React Native) |
+| [`apps/titan-mobilesync`](apps/titan-mobilesync/README.md) | Implemented | React web shell (mobile job monitoring) |
+| [`apps/titan-mobilesync-android`](apps/titan-mobilesync-android/README.md) | Implemented | React Native Android client (push: FCM pending) |
+| [`apps/titan-mobilesync-ios`](apps/titan-mobilesync-ios/README.md) | Implemented | React Native iOS client (push: APNs pending) |
+| [`apps/titan-plotsync`](apps/titan-plotsync/README.md) | Implemented | Flagship Electron vinyl/cutting editor: canvas, 17+ tool families, cut dispatch, engine bridge |
+| [`apps/titan-printsync`](apps/titan-printsync/README.md) | Implemented | Flagship Electron print pipeline: streaming PDF, RIP, spot channels, spectral color, device spool |
+| [`apps/titan-production-manager`](apps/titan-production-manager/README.md) | Implemented | Express + WebSocket production supervisor |
+| [`apps/titan-updater`](apps/titan-updater/README.md) | Implemented | Auto-update scheduler (delta patches, staged rollouts) |
+| [`apps/titan-web`](apps/titan-web/README.md) | Implemented | React renderer shell |
+| [`apps/titan-webportal`](apps/titan-webportal/README.md) | Implemented | Express portal (mock-data dashboard/reports) |
+| [`apps/titan-workflow`](apps/titan-workflow/README.md) | Implemented | React workflow shell |
+
+### Services (`services/`)
+
+| Package | Status | Protocol & port |
+|---|---|---|
+| [`services/cert-srv`](services/cert-srv/README.md) | Implemented | gRPC license authority (ECDSA P-256 JWT), :50061 |
+| [`services/colorvision`](services/colorvision/README.md) | Implemented | gRPC color management (G7 calibration), :50055 |
+| [`services/devicesync`](services/devicesync/README.md) | Implemented | gRPC device fleet HAL, :50052 |
+| [`services/erp-bridge`](services/erp-bridge/README.md) | Planned | ERP supply-chain integration scaffold (simulated telemetry) |
+| [`services/fontsrv`](services/fontsrv/README.md) | Implemented | gRPC font scanning/activation server, :50056 |
+| [`services/macro-engine`](services/macro-engine/README.md) | Partial | In-process macro recording prototype |
+| [`services/plotvision`](services/plotvision/README.md) | Implemented | gRPC camera vision (mark detection, homography), :50054 |
+| [`services/production-intel`](services/production-intel/README.md) | Implemented | gRPC analytics + ERP API, :50057 |
+| [`services/synctrace`](services/synctrace/README.md) | Implemented | gRPC telemetry/log sink, :50070 |
+| [`services/titandaemon`](services/titandaemon/README.md) | Implemented | gRPC daemon (9-step startup, 11 subsystems), :50071 |
+| [`services/titanflow`](services/titanflow/README.md) | Implemented | gRPC workflow pipeline & queue engine, :50051 |
+| [`services/truepath`](services/truepath/README.md) | Implemented | gRPC cut-path optimization (HPGL/2, GPGL), :50053 |
+| [`services/updater`](services/updater/README.md) | Implemented | gRPC/Express staged update delivery |
+
+### Engines (`engines/`)
+
+| Crate | Status | Technical scope |
+|---|---|---|
+| [`engines/ai-engine`](engines/ai-engine/README.md) | Implemented | On-device ONNX Runtime inference (cut-path, intent, material classification) |
+| [`engines/colorvision-server`](engines/colorvision-server/README.md) | Implemented | Rust gRPC color-vision service implementation |
+| [`engines/motion-hal`](engines/motion-hal/README.md) | Implemented | Rust geometry for cutter motion (paths, segments, arcs) |
+| [`engines/nest-engine`](engines/nest-engine/README.md) | Implemented | True-shape nesting (No-Fit Polygon; GPU acceleration future) |
+| [`engines/plotvision-engine`](engines/plotvision-engine/README.md) | Implemented | Mark detection + contour tracing (Rust) |
+| [`engines/simulation-core`](engines/simulation-core/README.md) | Implemented | L1 digital-twin execution simulator |
+| [`engines/telemetry-engine`](engines/telemetry-engine/README.md) | Implemented | Machine metrics/uptime aggregation |
+| [`engines/titan-engine-bridge`](engines/titan-engine-bridge/README.md) | Implemented | N-API bridge exposing Rust engines to Node.js |
+| [`engines/titan-imagedecode`](engines/titan-imagedecode/README.md) | Implemented | Memory-mapped lazy image decode (grand-format) |
+| [`engines/titan-rip`](engines/titan-rip/README.md) | Implemented | Adaptive halftoning + RIP raster pipeline |
+| [`engines/titanboolean`](engines/titanboolean/README.md) | Implemented | Boolean path ops (clipper2-backed) |
+| [`engines/titancolor`](engines/titancolor/README.md) | Implemented | ICC transforms, Delta-E, gamut mapping |
+| [`engines/titangeometry`](engines/titangeometry/README.md) | Implemented | 2D vector geometry primitives |
+| [`engines/titankernel`](engines/titankernel/README.md) | Partial | GPU/zere-copy core: compute kernel CPU path + WGSL stub (wgpu pipeline pending) |
+| [`engines/titanoffset`](engines/titanoffset/README.md) | Implemented | Path offsetting |
+| [`engines/titanrippen`](engines/titanrippen/README.md) | Implemented | C++ PDF→raster pipeline (halftone, compositing) |
+| [`engines/truepath-engine`](engines/truepath-engine/README.md) | Implemented | Cut-path optimization suite |
+
+### Libraries (`libs/`)
+
+| Package | Status | Technical scope |
+|---|---|---|
+| [`libs/certification`](libs/certification/README.md) | Implemented | Print/Cut/Device certification programs |
+| [`libs/common`](libs/common/README.md) | Implemented | Logging, identifiers, ports, shared types |
+| [`libs/database`](libs/database/README.md) | Implemented | Storage layer (SQLite) |
+| [`libs/framework`](libs/framework/README.md) | Implemented | Graphics engine, document model, plugin/script engines |
+| [`libs/mobilesync-shared`](libs/mobilesync-shared/README.md) | Implemented | Mobile screens, store, API client (push provider TODO) |
+| [`libs/motion-hal`](libs/motion-hal/README.md) | Implemented | Cutter/print math, spooler, calibration, PDF export |
+| [`libs/networking`](libs/networking/README.md) | Implemented | gRPC channel factory, service clients, auth |
+| [`libs/ui`](libs/ui/README.md) | Implemented | Design-system tokens + component library |
+
+### Authorities (`authorities/`)
+
+| Package | Status | Technical scope |
+|---|---|---|
+| [`authorities/appearance-authority`](authorities/appearance-authority/README.md) | Implemented | ICC profile validation |
+| [`authorities/driver-authority`](authorities/driver-authority/README.md) | Implemented | Driver signing + vendor trust |
+| [`authorities/font-authority`](authorities/font-authority/README.md) | Implemented | Font license validation |
+| [`authorities/geometry-authority`](authorities/geometry-authority/README.md) | Implemented | Path integrity checks |
+| [`authorities/import-authority`](authorities/import-authority/README.md) | Implemented | Import/PDF security validation |
+
+### SDKs and tooling
+
+| Package | Status | Technical scope |
+|---|---|---|
+| [`sdk/`](sdk/README.md) | Implemented | Public SDKs — [C++ device SDK](sdk/cpp/README.md), [JS/TS SDK](sdk/js/README.md); specs in `docs/api/sdk-cpp.md`, `docs/api/sdk-js.md` |
+| [`tools/protoc/`](tools/protoc/README.md) | Implemented | Vendored protoc toolchain |
+| [`tools/scripts/`](tools/scripts/README.md) | Implemented | Mobile post-install scripts |
+| [`proto/`](proto) | Implemented | Protobuf contracts: `cert_srv`, `colorvision`, `devicesync`, `titanflow`, `truepath` |
+
+The authoritative inventory of implemented features per component is the linked README of each component plus the TODO ledger in [`docs/TODOS.md`](docs/TODOS.md). A document that contradicts source code is a documentation bug — fix the document.
+
+## Prerequisites & Quick Start
+
+Toolchain requirements (see also [Governance](#governance--tooling-source-of-truth)):
+
+- Node.js **24+**, pnpm **9+** (CI uses pnpm 11)
+- Rust **stable** (workspace `rust-version` 1.96+, edition 2024), Cargo
+- C++17 toolchain for `engines/titanrippen` (CI-configured only; not required for the Node workspace)
 
 ```bash
+# 1. Install JS workspace dependencies
 corepack enable
 pnpm install --frozen-lockfile
-```
 
-The workspace currently uses pnpm, TypeScript, Jest, ESLint, Electron/electron-vite, Rust, and Cargo. Check actual resolved direct dependencies with:
+# 2. Build native Rust engine cores + N-API bridge (optional for full feature set)
+cargo build --workspace
+pnpm run build:engines
 
-```bash
-pnpm outdated --recursive --format json
-pnpm peers check
-```
-
-`pnpm outdated` is clean after the dependency refresh. Some current packages declare peer ranges that have not yet caught up with TypeScript 7, Vite 8, and Storybook 10; these are upstream metadata constraints, not a reason to downgrade the workspace. Details are recorded in [Development status](docs/development-status.md).
-
-## Common commands
-
-Run commands from the repository root.
-
-```bash
-# Build every workspace package that declares a build script
+# 3. Build every workspace package that declares a build script
 pnpm run build
 
-# Run the complete software Jest suite (hardware tests excluded)
-pnpm run test
-
-# Run the cross-service integration suite only
-pnpm run test:integration
-
-# Run hardware tests on a configured lab machine only
-$env:TITAN_LAB = 'true'; pnpm run test:hardware
-
-# Lint the repository
-pnpm run lint
-
-# Run strict project TypeScript validation
-pnpm run typecheck
-
-# Test Rust workspace members
-cargo test --workspace
+# 4. Run an individual product (example)
+pnpm --filter @titan/launcher dev
+pnpm --filter @titan/synctrace start   # + svc peers, or `pnpm run start:all`
 ```
 
-On macOS/Linux, set the hardware flag as `TITAN_LAB=true pnpm run test:hardware`.
+## Governance & Tooling Source of Truth
 
-### Run one workspace package
+The workspace manifests and source code are the authoritative description of Titan. Version numbers live in the lockfile/manifests (Node v24+, pnpm, TypeScript pinned ~5.8.3) — do not copy version numbers from this file.
 
-Use its manifest name and an available package script:
+- **Package manager:** pnpm workspaces (see root `package.json` scripts for the canonical command set).
+- **Build orchestration:** Nx (`nx.json`, project-level `project.json`). Use `pnpm nx graph` to inspect the dependency graph; do not bypass Nx project wiring with ad-hoc scripts.
+- **TypeScript:** workspace-pinned (currently ~5.8.3) with `tsconfig.base.json` path aliases (`@titan/*`) as the import contract.
+- **Rust/C++:** Cargo workspace (`engines/Cargo.toml`) + CMake for `titanrippen`; the N-API bridge is `titan-engine-bridge`.
+- **Contracts:** `proto/*.proto` are the source of truth; generated clients in `libs/networking/src/grpc/generated` are produced by `pnpm run codegen:proto`.
+- **Documentation:** docs are the source of truth for implemented features and TODOs; the [docs health check](#ci--cd--quality-gates) enforces coverage.
+
+## CI/CD & Quality Gates
+
+Every change must pass these before commit:
 
 ```bash
-pnpm --filter @titan/titan-printsync dev
-pnpm --filter @titan/launcher dev
-pnpm --filter @titan/updater start
-pnpm --filter @titan/titan-cloudsync test
+pnpm run lint                      # ESLint across the workspace
+pnpm run typecheck                 # strict project TypeScript validation
+pnpm run test                      # software Jest suite (hardware excluded)
+pnpm run docs:health               # documentation coverage must be 100%
 ```
 
-Not every workspace package has a `start`, `build`, or `test` script. Inspect its local `package.json` before invoking a package-specific command.
+Native engines additionally require:
 
-## Testing boundaries
+```bash
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+```
 
-- `pnpm run test` runs the configured software Jest projects, including `tests/integration`.
-- `pnpm run test:hardware` is blocked unless `TITAN_LAB=true` is set. It must only run against the dedicated hardware lab.
-- E2E tooling is located in `tests/e2e`; it requires a provisioned app stack and any required local binaries.
-- Rust engines are validated separately with Cargo.
-
-See [Testing guide](docs/guides/testing.md) for the exact commands and limitations.
+Automation (see [`.github/workflows/`](.github/workflows/README.md)) runs CI, desktop/mobile release, hardware-lab, performance-gates, security, and Storybook builds. The pre-commit hook runs `nx affected` lint + test for the changed projects. Do not bypass a quality gate; if a gate reports a pre-existing known issue, record it in [`docs/TODOS.md`](docs/TODOS.md) rather than silencing it.
 
 ## Documentation
 
-- [Architecture](docs/architecture/README.md)
-- [Full repository audit (2026-09)](docs/architecture/full-repo-audit-2026-09.md)
-- [API and SDK references](docs/api/README.md)
-- [Contributor guide](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
-- [Development status and known constraints](docs/development-status.md)
+- [Architecture index](docs/architecture/README.md) — including the [full repository audit (2026-09)](docs/architecture/full-repo-audit-2026-09.md)
+- [API & SDK references](docs/api/README.md)
+- [TODO ledger](docs/TODOS.md) — source of truth for outstanding work
 - [Architecture decisions](docs/adr/)
-
-## Contributing
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes. In particular, do not document an unverified command or feature as available: package manifests, project configuration, and source code take precedence.
+- [Contributor guide](CONTRIBUTING.md), [Security policy](SECURITY.md), [Development status](docs/development-status.md)
 
 ## License
 

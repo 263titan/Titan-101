@@ -18,6 +18,7 @@
     "lint:ci": "pnpm run lint",
     "typecheck": "node scripts/typecheck.mjs",
     "typecheck:ci": "pnpm run typecheck",
+    "docs:health": "node scripts/check-docs.mjs",
     "graph": "nx graph",
     "start:all": "concurrently \"pnpm --filter @titan/synctrace start\" \"pnpm --filter @titan/cert-srv start\" \"pnpm --filter @titan/titandaemon start\"",
     "test:integration": "pnpm --filter tests-integration test",
