@@ -77,7 +77,7 @@ jobs:
       - id: affected
         run: |
           AFFECTED=$(pnpm nx show projects --affected --base=${{ github.event.pull_request.base.sha || github.event.before }} 2>/dev/null || echo "")
-          TS_PROJS=$(echo "$AFFECTED" | grep -v -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor)' | tr '\n' ',' | sed 's/,$//' || true)
+          TS_PROJS=$(echo "$AFFECTED" | grep -v -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor|titanrippen)' | tr '\n' ',' | sed 's/,$//' || true)
           RUST_PROJS=$(echo "$AFFECTED" | grep -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor)' | tr '\n' ',' | sed 's/,$//' || true)
           echo "ts=$TS_PROJS" >> $GITHUB_OUTPUT
           echo "rust=$RUST_PROJS" >> $GITHUB_OUTPUT
