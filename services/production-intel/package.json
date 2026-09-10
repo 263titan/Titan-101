@@ -2,5 +2,9 @@
   "name": "@titan/production-intel",
   "version": "0.1.0",
   "private": true,
-  "main": "./src/index.ts"
+  "main": "./src/index.ts",
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.4",
+    "express": "^5.2.1"
+  }
 }
