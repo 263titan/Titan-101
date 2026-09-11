@@ -8,6 +8,7 @@ packages:
   - 'tests/*'
 
 strictPeerDependencies: false
+shamefullyHoist: false
 autoInstallPeers: true
 networkConcurrency: 4
 fetchTimeout: 120000

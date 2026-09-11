@@ -9,7 +9,10 @@ build/
 out/
 *.tsbuildinfo
 .nx/cache
-storybook-static/
+.nx/workspace-data
+.storybook-static/
+**/storybook-static/
+.turbo/
 
 # electron-vite dev-server temp config caches (e.g. electron.vite.config.<pid>.mjs)
 electron.vite.config.*.mjs
@@ -17,6 +20,7 @@ electron.vite.config.*.mjs
 # Rust
 target/
 *.node
+*.pdb
 
 # C++
 *.o
@@ -32,6 +36,8 @@ cmake-build-*/
 *.log
 npm-debug.log*
 pnpm-debug.log*
+pnpm-install.log
+pnpm-install-err.log
 
 # Editor
 .vscode/*
@@ -49,20 +55,9 @@ cypress/videos/
 cypress/screenshots/
 
 # Dev logs
-*.log
 plotsync-dev.log
 plotsync-dev2.log
 launcher-dev.log
-pnpm-install.log
-pnpm-install-err.log
-
-# Nx
-.nx/cache
-.nx/workspace-data
-
-# Temporary
-tmp/
-dep-graph.json
 
 # Certificates (dev only — production keys never committed)
 *.pem
@@ -71,10 +66,8 @@ dep-graph.json
 !docs/**/*.pem.example
 
 # Expo
-node_modules/
 .expo/
 .yarn/
-dist/
 npm-debug.*
 *.jks
 *.p8
@@ -85,3 +78,10 @@ npm-debug.*
 web-build/
 cache/
 
+# Temporary
+tmp/
+dep-graph.json
+
+# Generated
+*.generated.ts
+**/__generated__/**

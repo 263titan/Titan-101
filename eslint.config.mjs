@@ -19,6 +19,9 @@ export default [
       '@typescript-eslint/explicit-module-boundary-types': 'off',
       '@typescript-eslint/no-require-imports': 'off',
       'no-console': ['warn', { allow: ['warn', 'error'] }],
+      '@nx/enforce-module-boundaries': ['error', {
+        allow: ['^@titan/.*', '^@nx/.*'],
+      }],
     },
   },
   {

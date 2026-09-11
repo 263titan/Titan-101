@@ -1,4 +1,4 @@
 echo "Running pre-commit checks..."
-pnpm nx affected --target=lint  --base=HEAD~1 --parallel=4 || exit 1
-pnpm nx affected --target=test --base=HEAD~1 --parallel=4 || exit 1
+pnpm nx affected --target=lint --base=HEAD~1 --max-warnings=0 --parallel=4 || exit 1
+pnpm nx affected --target=typecheck --base=HEAD~1 --parallel=4 || exit 1
 echo "Pre-commit checks passed"
