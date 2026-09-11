@@ -22,6 +22,7 @@ All workflows run on every push. They MUST all pass:
 - `pnpm-workspace.yaml` is the canonical config file for all pnpm settings
 - `pnpm-lock.yaml` is in pnpm v11 format (`lockfileVersion: '9.0'`)
 - `allowBuilds` map in `pnpm-workspace.yaml` must include all packages with postinstall scripts
+- `onlyBuiltDependencies` section is deprecated and must be removed from `pnpm-workspace.yaml` — pnpm v11 uses `allowBuilds` only
 - `shamefullyHoist: false` enforces strict virtual store isolation
 
 ### Adding New Dependencies
@@ -66,8 +67,8 @@ All workflows run on every push. They MUST all pass:
 - Never commit compiled native binaries, generated Rust artifacts, trans-piled JS outputs, or platform logs
 
 ### Clean Repository Housekeeping
-- `pnpm clean`: `pnpm -r --if-present exec rimraf dist .turbo build && cargo clean`
-- `pnpm fresh`: `pnpm clean && rimraf node_modules pnpm-lock.yaml && pnpm install`
+- `pnpm clean`: `pnpm -r --if-present exec rimraf dist .turbo build || true; cargo clean || true`
+- `pnpm fresh`: `pnpm clean || true; rimraf node_modules pnpm-lock.yaml || true; pnpm install`
 - Deprecated code paths must be pruned immediately; never leave commented-out code in master
 
 ### Documentation as Source of Truth

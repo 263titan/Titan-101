@@ -56,21 +56,10 @@ overrides:
 allowedDeprecatedVersions:
   boolean: "*"
 
-# ── Build script approval ─────────────────────────────────────────────────────
-# pnpm 9 reads onlyBuiltDependencies; pnpm 11+ removed it in favour of allowBuilds.
+# ── Build script approval (pnpm 11+) ──────────────────────────────────────
+# pnpm 11 removed onlyBuiltDependencies in favour of allowBuilds.
 # Listed packages ship postinstall/install scripts required to run (native addons,
-# esbuild binaries, cypress, nx, protobufjs). Keep both lists in sync.
-onlyBuiltDependencies:
-  - "@github/keytar"
-  - "@serialport/bindings-cpp"
-  - better-sqlite3
-  - bufferutil
-  - cypress
-  - esbuild
-  - nx
-  - protobufjs
-  - unrs-resolver
-
+# esbuild binaries, cypress, nx, protobufjs).
 allowBuilds:
   "@github/keytar": true
   "@serialport/bindings-cpp": true
