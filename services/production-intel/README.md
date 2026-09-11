@@ -2,6 +2,19 @@
 
 > Analytics, ML-style optimization, and production reporting.
 
+## ⚙️ Tech Stack
+
+| Tool | Version |
+|------|---------|
+| Node.js | 22.14.0 |
+| pnpm | 11.25.0 |
+| TypeScript | ~5.8.3 |
+| Express | ^5.2.x |
+| gRPC | ^1.14.x |
+| Nx | 23.1.1 |
+| ESLint | ^10.x |
+| Jest | ^30.x |
+
 ## Overview
 
 Production Intelligence aggregates telemetry to deliver actionable production insight: throughput analytics, ink usage forecasts, nesting-efficiency scores, predictive-maintenance alerts, and layout recommendations. ERP integration is provided through a set of mock ERP connectors.

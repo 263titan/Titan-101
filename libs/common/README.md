@@ -2,6 +2,17 @@
 
 > Shared utilities, type definitions, logging interfaces, and helpers.
 
+## ⚙️ Tech Stack
+
+| Tool | Version |
+|------|---------|
+| Node.js | 22.14.0 |
+| pnpm | 11.25.0 |
+| TypeScript | ~5.8.3 |
+| Nx | 23.1.1 |
+| ESLint | ^10.x |
+| Jest | ^30.x |
+
 ## Overview
 
 `libs/common` is the lowest-level shared library in the Titan monorepo. It has no dependencies on other `libs/` packages and provides the building blocks every other package can import safely.

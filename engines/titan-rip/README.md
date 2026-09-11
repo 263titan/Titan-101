@@ -2,6 +2,14 @@
 
 > Adaptive halftoning and RIP raster pipeline engine.
 
+## ⚙️ Tech Stack
+
+| Tool | Version |
+|------|---------|
+| Rust | 1.96 / 1.97 |
+| Cargo | workspace |
+| Nx | 23.1.1 |
+
 ## Overview
 
 `engines/titan-rip` is the rasterization "brain" of the Titan Production Suite. It converts continuous-tone CMYK data into binary dot masks while actively routing around hardware defects (dead/deflected nozzles), sitting between the color-management module and the final spooler.

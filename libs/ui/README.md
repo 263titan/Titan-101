@@ -2,6 +2,18 @@
 
 > Shared React component library and design tokens for all Titan desktop and web applications.
 
+## ⚙️ Tech Stack
+
+| Tool | Version |
+|------|---------|
+| Node.js | 22.14.0 |
+| pnpm | 11.25.0 |
+| TypeScript | ~5.8.3 |
+| React | ^19.x |
+| Vite | ^6.x |
+| Storybook | ^8.6.x |
+| Nx | 23.1.1 |
+
 ## Overview
 
 The Titan Design System (`libs/ui`) is the single source of truth for Titan's visual language. Every Titan app — Launcher, PlotSync, PrintSync, FontSync, Production Manager — imports components, tokens, and icons from this library to guarantee a consistent, professional look and feel.

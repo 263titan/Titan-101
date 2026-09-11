@@ -2,6 +2,15 @@
 
 > Core raster imaging processor — PDF decode, halftoning, transparency, and device rendering (C++).
 
+## ⚙️ Tech Stack
+
+| Tool | Version |
+|------|---------|
+| C++ | 17 |
+| CMake | workspace |
+| Rust | 1.96 (N-API bridge) |
+| Nx | 23.1.1 |
+
 ## Overview
 
 TitanRIP Engine is the core PDF-to-raster pipeline. It handles all aspects of converting print-ready files into device-specific raster data: PDF/PDF-X parsing, transparency group flattening, ICC color transform application, halftone screening, and multi-channel separation for CMYK + spot inks.

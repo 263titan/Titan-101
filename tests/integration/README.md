@@ -2,6 +2,16 @@
 
 This project verifies the cross-package flows implemented in `phase1-smoke.test.ts`. It runs in-process with Jest; it does not currently provision Docker containers or testcontainers.
 
+## ⚙️ Tech Stack
+
+| Tool | Version |
+|------|---------|
+| Node.js | 22.14.0 |
+| pnpm | 11.25.0 |
+| TypeScript | ~5.8.3 |
+| Jest | ^30.x |
+| Nx | 23.1.1 |
+
 ## Covered flows
 
 - `libs/common` utilities and structured logging

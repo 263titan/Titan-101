@@ -2,6 +2,20 @@
 
 > Professional vector design studio and contour-cut production tool.
 
+## ⚙️ Tech Stack
+
+| Tool | Version |
+|------|---------|
+| Node.js | 22.14.0 |
+| pnpm | 11.25.0 |
+| TypeScript | ~5.8.3 |
+| React | ^19.x |
+| Electron | ^33.x |
+| Zustand | ^5.x |
+| Nx | 23.1.1 |
+| ESLint | ^10.x |
+| Jest | ^30.x |
+
 ## Overview
 
 PlotSync is Titan's flagship vinyl/cutting editor. It provides a vector design environment (drawing tools, layers, node editing, boolean path ops), auto-nesting and layout hints, registration marks for print-then-cut, and output to cutters through the motion-hal spooler and native engine bridge (titanboolean/titanoffset/truepath). Camera alignment is provided by the PlotVision service.

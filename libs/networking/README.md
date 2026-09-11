@@ -2,6 +2,18 @@
 
 > Typed gRPC clients, REST/HTTP + WebSocket helpers, and JWT auth utilities for Titan.
 
+## ⚙️ Tech Stack
+
+| Tool | Version |
+|------|---------|
+| Node.js | 22.14.0 |
+| pnpm | 11.25.0 |
+| TypeScript | ~5.8.3 |
+| gRPC | ^1.14.x |
+| Nx | 23.1.1 |
+| ESLint | ^10.x |
+| Jest | ^30.x |
+
 ## Overview
 
 `libs/networking` centralizes network plumbing for Titan apps/services: generated gRPC clients for the service set, REST/FormData helpers, a WebSocket client, and JWT auth helpers. It is a plain TypeScript package with no runtime Node-only coupling beyond the documented deps.

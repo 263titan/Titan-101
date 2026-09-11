@@ -2,6 +2,16 @@
 
 > Shared non-package modules used by the Titan desktop application shells.
 
+## ⚙️ Tech Stack
+
+| Tool | Version |
+|------|---------|
+| Node.js | 22.14.0 |
+| pnpm | 11.25.0 |
+| TypeScript | ~5.8.3 |
+| ESLint | ^10.x |
+| Jest | ^30.x |
+
 ## Overview
 
 `apps/shared` is a dependency-free folder (no `package.json`, no Nx project) of reusable app-shell pieces that sibling apps import directly:

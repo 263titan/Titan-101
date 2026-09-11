@@ -2,6 +2,16 @@
 
 > **Version 0.1.0** — Typed client bindings for all Titan Production Suite gRPC services.
 
+## ⚙️ Tech Stack
+
+| Tool | Version |
+|------|---------|
+| Node.js | 22.14.0 |
+| pnpm | 11.25.0 |
+| TypeScript | ~5.8.3 |
+| gRPC | ^1.14.x |
+| Nx | 23.1.1 |
+
 ## Installation
 
 **npm:**
