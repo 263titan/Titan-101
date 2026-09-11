@@ -2,13 +2,13 @@
 
 > Adaptive halftoning and RIP raster pipeline engine.
 
-## ⚙️ Tech Stack
+### Languages & Build
 
-| Tool | Version |
-|------|---------|
-| Rust | 1.96 / 1.97 |
-| Cargo | workspace |
-| Nx | 23.1.1 |
+<a href="https://www.rust-lang.org">![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a>
 
 ## Overview
 

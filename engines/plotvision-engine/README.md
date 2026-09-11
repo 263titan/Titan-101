@@ -18,10 +18,13 @@ PlotVision Engine processes camera frames to detect registration marks and print
 - **Closed-Loop / Kalman** (`closed_loop.rs`) — iterative refinement of mark position estimates.
 - **ML Mark Detector** — deep-learning enhancement for low-contrast marks (roadmap; not on-device today).
 
-## Tech Stack
+### Languages & Build
 
-- **Language:** Rust (workspace-managed edition) with `nalgebra` for linear algebra.
-- **No OpenCV dependency** — all vision primitives are pure Rust in this crate.
+<a href="https://www.rust-lang.org">![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a>
 
 ## Building
 

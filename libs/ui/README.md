@@ -2,17 +2,17 @@
 
 > Shared React component library and design tokens for all Titan desktop and web applications.
 
-## ⚙️ Tech Stack
+### Core Languages & Runtime
 
-| Tool | Version |
-|------|---------|
-| Node.js | 22.14.0 |
-| pnpm | 11.25.0 |
-| TypeScript | ~5.8.3 |
-| React | ^19.x |
-| Vite | ^6.x |
-| Storybook | ^8.6.x |
-| Nx | 23.1.1 |
+<a href="https://nodejs.org">![Node.js](https://img.shields.io/badge/Node.js-5FA04E?style=for-the-badge&logo=node.js&logoColor=white)</a> <a href="https://pnpm.io">![pnpm](https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white)</a> <a href="https://www.typescriptlang.org">![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)</a>
+
+### Frameworks & Desktop
+
+<a href="https://react.dev">![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)</a> <a href="https://vitejs.dev">![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)</a> <a href="https://electronjs.org">![Electron](https://img.shields.io/badge/Electron-47848F?style=for-the-badge&logo=electron&logoColor=white)</a> <a href="https://storybook.js.org">![Storybook](https://img.shields.io/badge/Storybook-FF4785?style=for-the-badge&logo=storybook&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a>
 
 ## Overview
 

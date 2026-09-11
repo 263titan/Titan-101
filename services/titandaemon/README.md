@@ -46,16 +46,17 @@ docker build -f services/titandaemon/Dockerfile -t titan-daemon .
 docker compose -f services/titandaemon/docker-compose.yml up
 ```
 
-## Tech Stack
+### Core Languages & Runtime
 
-| Layer | Technology |
-|---|---|
-| Runtime | Node.js 22 + TypeScript |
-| OS Integration | None (no `node-windows` / `node-linux`); run as a normal process or via `services/titandaemon/Dockerfile` |
-| IPC | Named pipe (Windows) / Unix socket (Linux/macOS) |
-| Scheduler | `node-cron` |
-| Kernel | TypeScript `kernel-bridge` with N-API `titankernel` bridge when the native module is present (CPU fallback available) |
-| Framework | In-process TypeScript document model, plugin API, script engine |
+<a href="https://nodejs.org">![Node.js](https://img.shields.io/badge/Node.js-5FA04E?style=for-the-badge&logo=node.js&logoColor=white)</a> <a href="https://pnpm.io">![pnpm](https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white)</a> <a href="https://www.typescriptlang.org">![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)</a>
+
+### Protocols
+
+<a href="https://gRPC.io">![gRPC](https://img.shields.io/badge/gRPC-244C5A?style=for-the-badge&logo=grpc&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a>
 
 ## Development
 

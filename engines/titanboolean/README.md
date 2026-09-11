@@ -24,10 +24,13 @@ Note: there is no "Divide" operation. (Sutherland-Hodgman / Greiner-Hormann impl
 - `minkowski_sum(a, b)` (convex polygons, both CCW) — used by the offset engine.
 - `circle_polygon(center, radius, segments)`, `rect_polygon(x, y, w, h)` — test/sample generators.
 
-## Tech Stack
+### Languages & Build
 
-- **Language:** Rust (edition 2024, workspace `rust-version`).
-- **Depends on:** `clipper2-rust` (Clipper2 port), `serde`.
+<a href="https://www.rust-lang.org">![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a>
 
 ## Building
 

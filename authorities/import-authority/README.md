@@ -15,10 +15,13 @@ Import Authority is the security gateway for every file that enters Titan. Befor
 - **File Format Whitelist:** Only accept explicitly supported formats and versions
 - **Size Limits:** Enforce per-format maximum file size limits
 
-## Tech Stack
+### Core Languages & Runtime
 
-- **Language:** Rust (core scanner) + Node.js TypeScript (gRPC service wrapper)
-- **IPC:** gRPC (port 50060)
+<a href="https://nodejs.org">![Node.js](https://img.shields.io/badge/Node.js-5FA04E?style=for-the-badge&logo=node.js&logoColor=white)</a> <a href="https://pnpm.io">![pnpm](https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white)</a> <a href="https://www.typescriptlang.org">![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a>
 
 ## Development
 

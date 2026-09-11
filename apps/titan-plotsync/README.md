@@ -2,19 +2,21 @@
 
 > Professional vector design studio and contour-cut production tool.
 
-## ⚙️ Tech Stack
+### Core Languages & Runtime
 
-| Tool | Version |
-|------|---------|
-| Node.js | 22.14.0 |
-| pnpm | 11.25.0 |
-| TypeScript | ~5.8.3 |
-| React | ^19.x |
-| Electron | ^33.x |
-| Zustand | ^5.x |
-| Nx | 23.1.1 |
-| ESLint | ^10.x |
-| Jest | ^30.x |
+<a href="https://nodejs.org">![Node.js](https://img.shields.io/badge/Node.js-5FA04E?style=for-the-badge&logo=node.js&logoColor=white)</a> <a href="https://pnpm.io">![pnpm](https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white)</a> <a href="https://www.typescriptlang.org">![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)</a> <a href="https://www.rust-lang.org">![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)</a>
+
+### Frameworks & Desktop
+
+<a href="https://electronjs.org">![Electron](https://img.shields.io/badge/Electron-47848F?style=for-the-badge&logo=electron&logoColor=white)</a> <a href="https://react.dev">![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)</a> <a href="https://zustand.com">![Zustand](https://img.shields.io/badge/Zustand-E84B6C?style=for-the-badge&logo=zustand&logoColor=white)</a>
+
+### Design System & Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a> <a href="https://eslint.org">![ESLint](https://img.shields.io/badge/ESLint-4B32C3?style=for-the-badge&logo=eslint&logoColor=white)</a> <a href="https://jestjs.io">![Jest](https://img.shields.io/badge/Jest-C21325?style=for-the-badge&logo=jest&logoColor=white)</a>
+
+### Hardware
+
+<a href="https://github.com/noble/zigbee-serialport">![serialport](https://img.shields.io/badge/serialport-A84E2E?style=for-the-badge&logo=serialport&logoColor=white)</a>
 
 ## Overview
 

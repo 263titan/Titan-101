@@ -16,11 +16,13 @@ TitanColor is Titan's dedicated color science library. It handles ICC profile pa
 - Spot color nearest-match search against Pantone, HKS, and custom libraries
 - G7 NPDC curve computation
 
-## Tech Stack
+### Languages & Build
 
-- **Language:** Rust 1.97+
-- **Spectral data:** 400–700 nm @ 10 nm intervals
-- **Depends on:** None (fully self-contained)
+<a href="https://www.rust-lang.org">![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a>
 
 ## Building
 

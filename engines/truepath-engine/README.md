@@ -16,10 +16,13 @@ TruePath Engine is the algorithmic core behind Titan's contour cutting quality. 
 6. **Perforations** — Convert solid lines to dashed sequences per material settings
 7. **Export Serialisation** — Serialize to HPGL/2, GPGL, or Titan's binary cut format
 
-## Tech Stack
+### Languages & Build
 
-- **Language:** Rust 1.97+
-- **Depends on:** `titangeometry`, `titanoffset`
+<a href="https://www.rust-lang.org">![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a>
 
 ## Building
 

@@ -16,13 +16,17 @@ TruePath is the service wrapper around the `truepath-engine` (Rust). It receives
 - **Weeding Guides:** Auto-generate weeding frame lines
 - **Multi-Pass:** Generate pass sequences for thick or laminated materials
 
-## Tech Stack
+### Core Languages & Runtime
 
-| Layer | Technology |
-|---|---|
-| Core Algorithm | `engines/truepath-engine` (Rust) |
-| Service Wrapper | Node.js + TypeScript |
-| IPC | gRPC (port 50053) |
+<a href="https://nodejs.org">![Node.js](https://img.shields.io/badge/Node.js-5FA04E?style=for-the-badge&logo=node.js&logoColor=white)</a> <a href="https://pnpm.io">![pnpm](https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white)</a> <a href="https://www.typescriptlang.org">![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)</a>
+
+### Protocols
+
+<a href="https://gRPC.io">![gRPC](https://img.shields.io/badge/gRPC-244C5A?style=for-the-badge&logo=grpc&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a>
 
 ## Development
 

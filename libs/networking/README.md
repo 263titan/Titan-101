@@ -2,17 +2,17 @@
 
 > Typed gRPC clients, REST/HTTP + WebSocket helpers, and JWT auth utilities for Titan.
 
-## ⚙️ Tech Stack
+### Core Languages & Runtime
 
-| Tool | Version |
-|------|---------|
-| Node.js | 22.14.0 |
-| pnpm | 11.25.0 |
-| TypeScript | ~5.8.3 |
-| gRPC | ^1.14.x |
-| Nx | 23.1.1 |
-| ESLint | ^10.x |
-| Jest | ^30.x |
+<a href="https://nodejs.org">![Node.js](https://img.shields.io/badge/Node.js-5FA04E?style=for-the-badge&logo=node.js&logoColor=white)</a> <a href="https://pnpm.io">![pnpm](https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white)</a> <a href="https://www.typescriptlang.org">![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)</a>
+
+### Protocols
+
+<a href="https://gRPC.io">![gRPC](https://img.shields.io/badge/gRPC-244C5A?style=for-the-badge&logo=grpc&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a> <a href="https://eslint.org">![ESLint](https://img.shields.io/badge/ESLint-4B32C3?style=for-the-badge&logo=eslint&logoColor=white)</a> <a href="https://jestjs.io">![Jest](https://img.shields.io/badge/Jest-C21325?style=for-the-badge&logo=jest&logoColor=white)</a>
 
 ## Overview
 

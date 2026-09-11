@@ -2,15 +2,17 @@
 
 This project verifies the cross-package flows implemented in `phase1-smoke.test.ts`. It runs in-process with Jest; it does not currently provision Docker containers or testcontainers.
 
-## ⚙️ Tech Stack
+### Core Languages & Runtime
 
-| Tool | Version |
-|------|---------|
-| Node.js | 22.14.0 |
-| pnpm | 11.25.0 |
-| TypeScript | ~5.8.3 |
-| Jest | ^30.x |
-| Nx | 23.1.1 |
+<a href="https://nodejs.org">![Node.js](https://img.shields.io/badge/Node.js-5FA04E?style=for-the-badge&logo=node.js&logoColor=white)</a> <a href="https://pnpm.io">![pnpm](https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white)</a> <a href="https://www.typescriptlang.org">![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)</a>
+
+### Testing
+
+<a href="https://jestjs.io">![Jest](https://img.shields.io/badge/Jest-C21325?style=for-the-badge&logo=jest&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a>
 
 ## Covered flows
 

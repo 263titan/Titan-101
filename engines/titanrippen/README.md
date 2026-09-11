@@ -2,14 +2,13 @@
 
 > Core raster imaging processor — PDF decode, halftoning, transparency, and device rendering (C++).
 
-## ⚙️ Tech Stack
+### Languages & Build
 
-| Tool | Version |
-|------|---------|
-| C++ | 17 |
-| CMake | workspace |
-| Rust | 1.96 (N-API bridge) |
-| Nx | 23.1.1 |
+<a href="https://isocpp.org">![C++](https://img.shields.io/badge/C%2B%2B-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)</a> <a href="https://cmake.org">![CMake](https://img.shields.io/badge/CMake-DA3402?style=for-the-badge&logo=cmake&logoColor=white)</a> <a href="https://www.rust-lang.org">![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a>
 
 ## Overview
 

@@ -6,11 +6,17 @@
 
 `libs/database` provides Titan's typed database layer: Drizzle ORM schemas (users, jobs, devices) plus `createLocalDb()` / `applyMigrations()`, a SQLite-backed client used by desktop apps and services for offline/local persistence.
 
-## Tech Stack
+### Core Languages & Runtime
 
-- **ORM:** Drizzle ORM (TypeScript-first; `drizzle-orm/better-sqlite3`)
-- **Driver:** SQLite via `better-sqlite3`
-- **Migrations:** `applyMigrations()` executes idempotent DDL (CREATE TABLE IF NOT EXISTS) on an open SQLite connection. Drizzle Kit is **not** wired up.
+<a href="https://nodejs.org">![Node.js](https://img.shields.io/badge/Node.js-5FA04E?style=for-the-badge&logo=node.js&logoColor=white)</a> <a href="https://pnpm.io">![pnpm](https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white)</a> <a href="https://www.typescriptlang.org">![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)</a>
+
+### Infrastructure
+
+<a href="https://www.sqlite.org">![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a>
 
 ## Schema Modules
 

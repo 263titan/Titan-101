@@ -17,15 +17,17 @@ The iOS client renders the shared MobileSync screens (Job Queue, Job Detail, Dev
 | Push notifications (APNs) | **Todo** — see `src/index.ts` marker and [`docs/TODOS.md`](../../docs/TODOS.md) |
 | Multi-site switching / remote job approval | Planned |
 
-## Tech Stack
+### Core Languages & Runtime
 
-| Layer | Technology |
-|---|---|
-| Framework | React Native |
-| Navigation | React Navigation (bottom-tabs + stack) |
-| State | Zustand |
-| API | `@titan/networking` (gRPC) via `TitanApiClient` |
-| Shared | `@titan/mobilesync-shared` |
+<a href="https://nodejs.org">![Node.js](https://img.shields.io/badge/Node.js-5FA04E?style=for-the-badge&logo=node.js&logoColor=white)</a> <a href="https://pnpm.io">![pnpm](https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white)</a> <a href="https://www.typescriptlang.org">![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)</a>
+
+### Frameworks
+
+<a href="https://reactnative.dev">![React Native](https://img.shields.io/badge/React_Native-61DAFB?style=for-the-badge&logo=react-native&logoColor=white)</a>
+
+### Tools
+
+<a href="https://nx.dev">![Nx](https://img.shields.io/badge/Nx-ACB6C2?style=for-the-badge&logo=nx&logoColor=white)</a>
 
 ## Local Development Scripts
 
