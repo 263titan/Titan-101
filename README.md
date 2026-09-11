@@ -1,8 +1,8 @@
 # Titan Production Suite
 
-> The Next-Gen All-in-One Production Platform ó large-format print, contour cutting, color management, workflow automation, and device fleet control for print & cut production floors.
+> The Next-Gen All-in-One Production Platform ‚Äî large-format print, contour cutting, color management, workflow automation, and device fleet control for print & cut production floors.
 
-## ?? Tech Stack
+## ‚öôÔ∏è Tech Stack
 
 | Tool | Version |
 |------|---------|
@@ -19,11 +19,11 @@
 
 Titan is a unified, on-premise-first production platform covering the full large-format production lifecycle:
 
-- **Authoring** ó 2D vector/viny-cut design (PlotSync), grand-format tiled print workflows (PrintSync).
-- **Prepress & color** ó ICC/DeviceLink profiles, G7/Fogra calibration, spot colors, adaptive halftoning, ink optimization.
-- **Production automation** ó job routing rules and pipeline orchestration (TitanFlow), device fleet management (DeviceSync), telemetry (Synctrace), production analytics (Production Intel).
-- **Trust & licensing** ó certificate authority (Cert-Srv), import/driver/font/geometry/appearance validation authorities.
-- **Desktop & mobile** ó Electron desktop apps, Expo/React Native mobile monitoring, React web portals.
+- **Authoring** ‚Äî 2D vector/viny-cut design (PlotSync), grand-format tiled print workflows (PrintSync).
+- **Prepress & color** ‚Äî ICC/DeviceLink profiles, G7/Fogra calibration, spot colors, adaptive halftoning, ink optimization.
+- **Production automation** ‚Äî job routing rules and pipeline orchestration (TitanFlow), device fleet management (DeviceSync), telemetry (Synctrace), production analytics (Production Intel).
+- **Trust & licensing** ‚Äî certificate authority (Cert-Srv), import/driver/font/geometry/appearance validation authorities.
+- **Desktop & mobile** ‚Äî Electron desktop apps, Expo/React Native mobile monitoring, React web portals.
 
 **Non-goals**
 
@@ -112,7 +112,7 @@ Status legend: **Implemented** = functioning source in-tree (tested where noted)
 | [`engines/titangeometry`](engines/titangeometry/README.md) | Implemented | 2D vector geometry primitives |
 | [`engines/titankernel`](engines/titankernel/README.md) | Partial | GPU/zere-copy core: compute kernel CPU path + WGSL stub (wgpu pipeline pending) |
 | [`engines/titanoffset`](engines/titanoffset/README.md) | Implemented | Path offsetting |
-| [`engines/titanrippen`](engines/titanrippen/README.md) | Implemented | C++ PDF?raster pipeline (halftone, compositing) |
+| [`engines/titanrippen`](engines/titanrippen/README.md) | Implemented | C++ PDF‚Üíraster pipeline (halftone, compositing) |
 | [`engines/truepath-engine`](engines/truepath-engine/README.md) | Implemented | Cut-path optimization suite |
 
 ### Libraries (`libs/`)
@@ -142,12 +142,12 @@ Status legend: **Implemented** = functioning source in-tree (tested where noted)
 
 | Package | Status | Technical scope |
 |---|---|---|
-| [`sdk/`](sdk/README.md) | Implemented | Public SDKs ó [C++ device SDK](sdk/cpp/README.md), [JS/TS SDK](sdk/js/README.md); specs in `docs/api/sdk-cpp.md`, `docs/api/sdk-js.md` |
+| [`sdk/`](sdk/README.md) | Implemented | Public SDKs ‚Äî [C++ device SDK](sdk/cpp/README.md), [JS/TS SDK](sdk/js/README.md); specs in `docs/api/sdk-cpp.md`, `docs/api/sdk-js.md` |
 | [`tools/protoc/`](tools/protoc/README.md) | Implemented | Vendored protoc toolchain |
 | [`tools/scripts/`](tools/scripts/README.md) | Implemented | Mobile post-install scripts |
 | [`proto/`](proto) | Implemented | Protobuf contracts: `cert_srv`, `colorvision`, `devicesync`, `titanflow`, `truepath` |
 
-The authoritative inventory of implemented features per component is the linked README of each component plus the TODO ledger in [`docs/TODOS.md`](docs/TODOS.md). A document that contradicts source code is a documentation bug ó fix the document.
+The authoritative inventory of implemented features per component is the linked README of each component plus the TODO ledger in [`docs/TODOS.md`](docs/TODOS.md). A document that contradicts source code is a documentation bug ‚Äî fix the document.
 
 ## Prerequisites & Quick Start
 
@@ -176,7 +176,7 @@ pnpm --filter @titan/synctrace start   # + svc peers, or `pnpm run start:all`
 
 ## Governance & Tooling Source of Truth
 
-The workspace manifests and source code are the authoritative description of Titan. Version numbers live in the lockfile/manifests (Node v24+, pnpm, TypeScript pinned ~5.8.3) ó do not copy version numbers from this file.
+The workspace manifests and source code are the authoritative description of Titan. Version numbers live in the lockfile/manifests (Node v24+, pnpm, TypeScript pinned ~5.8.3) ‚Äî do not copy version numbers from this file.
 
 - **Package manager:** pnpm workspaces (see root `package.json` scripts for the canonical command set).
 - **Build orchestration:** Nx (`nx.json`, project-level `project.json`). Use `pnpm nx graph` to inspect the dependency graph; do not bypass Nx project wiring with ad-hoc scripts.
@@ -203,13 +203,13 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-Automation (see [`.github/workflows/`](.github/workflows/README.md)) runs CI, desktop/mobile release, hardware-lab, performance-gates, security, and Storybook builds. The pre-commit hook runs `nx affected` lint + typecheck for the changed projects. Do not bypass a quality gate; if a gate reports a pre-existing known issue, record it in [`docs/TODOS.md`](docs/TODOS.md) rather than silencing it.
+Automation (see [`.github/workflows/`](.github/workflows/README.md)) runs CI, desktop/mobile release, hardware-lab, performance-gates, security, and Storybook builds. The pre-commit hook runs `pnpm nx affected --target=lint --base=HEAD~1 --max-warnings=0` and `pnpm nx affected --target=typecheck --base=HEAD~1` for the changed projects. Do not bypass a quality gate; if a gate reports a pre-existing known issue, record it in [`docs/TODOS.md`](docs/TODOS.md) rather than silencing it.
 
 ## Documentation
 
-- [Architecture index](docs/architecture/README.md) ó including the [full repository audit (2026-09)](docs/architecture/full-repo-audit-2026-09.md)
+- [Architecture index](docs/architecture/README.md) ‚Äî including the [full repository audit (2026-09)](docs/architecture/full-repo-audit-2026-09.md)
 - [API & SDK references](docs/api/README.md)
-- [TODO ledger](docs/TODOS.md) ó source of truth for outstanding work
+- [TODO ledger](docs/TODOS.md) ‚Äî source of truth for outstanding work
 - [Architecture decisions](docs/adr/)
 - [Contributor guide](CONTRIBUTING.md), [Security policy](SECURITY.md), [Development status](docs/development-status.md)
 
