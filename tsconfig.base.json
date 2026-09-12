@@ -36,8 +36,6 @@
       "@titan/framework/*": ["./libs/framework/src/*"],
       "@titan/motion-hal": ["./libs/motion-hal/src/index.ts"],
       "@titan/motion-hal/*": ["./libs/motion-hal/src/*"],
-      "@titan/device-profiles": ["./services/device-profiles/src/index.ts"],
-      "@titan/device-profiles/*": ["./services/device-profiles/src/*"],
       "@titan/mobilesync-shared": ["./libs/mobilesync-shared/src/index.ts"],
       "@titan/mobilesync-shared/*": ["./libs/mobilesync-shared/src/*"]
     }
