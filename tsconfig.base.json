@@ -38,8 +38,6 @@
       "@titan/motion-hal/*": ["./libs/motion-hal/src/*"],
       "@titan/device-profiles": ["./services/device-profiles/src/index.ts"],
       "@titan/device-profiles/*": ["./services/device-profiles/src/*"],
-      "@titan/engine-bridge": ["./engines/titan-engine-bridge/src/index.ts"],
-      "@titan/engine-bridge/*": ["./engines/titan-engine-bridge/src/*"],
       "@titan/mobilesync-shared": ["./libs/mobilesync-shared/src/index.ts"],
       "@titan/mobilesync-shared/*": ["./libs/mobilesync-shared/src/*"]
     }
