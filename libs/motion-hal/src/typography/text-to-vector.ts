@@ -7,7 +7,7 @@
  * PDF emitter performs its own y-flip.
  */
 
-import opentype from 'opentype.js';
+import * as opentype from 'opentype.js';
 import type { VectorPdfAnchor, VectorPdfCurve } from '../export/vector-pdf.js';
 
 export type TextAlign = 'left' | 'center' | 'right';

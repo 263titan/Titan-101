@@ -16,6 +16,7 @@
   "dependencies": {
       "@titan/common": "workspace:*",
       "@titan/networking": "workspace:*",
+    "@titan/device-profiles": "workspace:*",
     "@titan/motion-hal": "workspace:*",
     "@titan/ui": "workspace:*",
     "react": "^19.2.8",

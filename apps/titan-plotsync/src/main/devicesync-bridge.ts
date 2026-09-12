@@ -6,8 +6,73 @@ import {
   type DeviceStatusResponse,
   type CutterProfileResponse,
 } from '@titan/networking';
+import { getProfile, registerProfile, type ExtendedProfile } from '@titan/device-profiles';
+import { getAllExtendedProfiles } from '@titan/motion-hal';
 
 const log = createLogger('plotsync:devicesync');
+
+let profilesSeeded = false;
+/** Seed the shared device-profiles registry from the motion-hal catalog once. */
+function seedDeviceProfiles(): void {
+  if (profilesSeeded) return;
+  profilesSeeded = true;
+  try {
+    for (const p of getAllExtendedProfiles()) {
+      const profile: ExtendedProfile = {
+        profileId: p.profileId,
+        brand: p.brand,
+        models: [...p.models],
+        protocol: p.protocol,
+        defaultBaudRate: p.defaultBaudRate,
+        maxBedWidthMm: p.maxBedWidthMm,
+        maxBedLengthMm: p.maxBedLengthMm,
+        capabilities: {
+          protocols: [...p.capabilities.protocols],
+          supportsArms: p.capabilities.supportsArms,
+          supportsCut: true,
+          supportsPrint: false,
+          cutModes: [...p.capabilities.cutModes],
+          maxSpeedMms: p.capabilities.maxSpeedMms,
+          maxPressureGrams: p.capabilities.maxPressureGrams,
+          maxToolPositions: p.capabilities.maxToolPositions,
+        },
+      };
+      registerProfile(profile);
+    }
+  } catch (err) {
+    log.warn('Device profile seeding failed', { error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/** Offline fallback: build a cutter profile from the local registry. */
+function toFallbackCutterProfile(model: string): CutterProfileResponse | null {
+  const profile = getProfile(model);
+  if (!profile) return null;
+  return {
+    profileId: profile.profileId,
+    brand: profile.brand,
+    model: profile.models[0] ?? model,
+    protocol: profile.protocol,
+    stepResolutionPerMm: 0,
+    maxBedWidthMm: profile.maxBedWidthMm,
+    maxBedLengthMm: profile.maxBedLengthMm,
+    supportsArms: profile.capabilities.supportsArms,
+    defaultBladeOffsetMm: 0,
+    defaultOvercutMm: 0,
+    registrationDefaults: undefined,
+    capabilities: {
+      protocols: [...profile.capabilities.protocols],
+      cutModes: [...profile.capabilities.cutModes],
+      supportsArms: profile.capabilities.supportsArms,
+      supportsOvercut: false,
+      supportsWeedingLines: false,
+      maxSpeedMms: profile.capabilities.maxSpeedMms,
+      maxPressureGrams: profile.capabilities.maxPressureGrams,
+      maxToolPositions: profile.capabilities.maxToolPositions,
+    },
+    supportedMedia: [],
+  };
+}
 
 export interface DeviceSnapshot {
   deviceId: string;
@@ -110,6 +175,7 @@ function stopDeviceStream(): void {
 }
 
 export function registerDevicesyncBridge(): void {
+  seedDeviceProfiles();
   ipcMain.handle('devicesync:start-stream', (event) => {
     state.senders.add(event.sender);
     event.sender.once('destroyed', () => state.senders.delete(event.sender));
@@ -132,10 +198,12 @@ export function registerDevicesyncBridge(): void {
   ipcMain.handle('devicesync:get-cutter-profile', async (_event, profileId: string) => {
     try {
       const profile: CutterProfileResponse | null = await getClient().getCutterProfile(profileId);
-      return { ok: true, profile };
+      if (profile) return { ok: true, profile };
     } catch (error) {
-      log.error('GetCutterProfile failed', error instanceof Error ? error : undefined);
-      return { ok: false, error: error instanceof Error ? error.message : 'Failed' };
+      log.error('GetCutterProfile failed, trying local registry', error instanceof Error ? error : undefined);
     }
+    const fallback = toFallbackCutterProfile(profileId);
+    if (fallback) return { ok: true, profile: fallback, source: 'local-registry' };
+    return { ok: false, error: `Profile '${profileId}' not found` };
   });
 }

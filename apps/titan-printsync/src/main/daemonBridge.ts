@@ -7,9 +7,11 @@
 import { ipcMain, BrowserWindow } from 'electron';
 import {
   DeviceSyncClient,
+  DaemonLifecycleClient,
   type DeviceStatusResponse,
   type DeviceStreamRequest,
 } from '@titan/networking';
+import { getProfile, isSupported } from '@titan/device-profiles';
 
 export interface DaemonBridgeConfig {
   windowRef: BrowserWindow;
@@ -18,6 +20,7 @@ export interface DaemonBridgeConfig {
   onGetStats?: () => DaemonStats;
   onGetActiveJobs?: () => DaemonJobInfo[];
   devicesyncClient?: DeviceSyncClient;
+  titandaemonClient?: DaemonLifecycleClient;
 }
 
 export interface DaemonStats {
@@ -44,7 +47,7 @@ export function setupDaemonBridge(config: DaemonBridgeConfig): void {
   if (setupDone) return;
   setupDone = true;
 
-  const { windowRef, devicesyncClient } = config;
+  const { windowRef, devicesyncClient, titandaemonClient } = config;
   const safeSend = (channel: string, data: unknown) => {
     if (!windowRef.isDestroyed()) {
       windowRef.webContents.send(channel, data);
@@ -93,13 +96,40 @@ export function setupDaemonBridge(config: DaemonBridgeConfig): void {
     };
   });
 
+  // ── TitanDaemon Lifecycle ─────────────────────────────────────────
+
+  ipcMain.handle('daemon:daemon-ping', async () => {
+    if (!titandaemonClient) return { pong: false, error: 'TitanDaemon not connected' };
+    try {
+      const res = await titandaemonClient.ping();
+      return { pong: res.pong, timestamp: res.timestamp };
+    } catch (err) {
+      return { pong: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle('daemon:daemon-status', async () => {
+    if (!titandaemonClient) return { status: null, error: 'TitanDaemon not connected' };
+    try {
+      const status = await titandaemonClient.getSystemStats();
+      safeSend('daemon:daemon-status', { status });
+      return { status };
+    } catch (err) {
+      return { status: null, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
   // ── DeviceSync Integration ──────────────────────────────────────
 
   ipcMain.handle('daemon:list-devices', async () => {
     if (!devicesyncClient) return { devices: [] };
     try {
       const result = await devicesyncClient.listDevices();
-      const devices = result.devices ?? [];
+      const devices = (result.devices ?? []).map((d) => ({
+        ...d,
+        profileId: getProfile(d.model)?.profileId ?? null,
+        supported: isSupported(d.model),
+      }));
       safeSend('daemon:device-list', { devices });
       return { devices };
     } catch (err) {

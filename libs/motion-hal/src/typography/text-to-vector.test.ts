@@ -5,12 +5,13 @@ import {
   glyphCommandsToCurves,
 } from './text-to-vector.js';
 import type { VectorPdfCurve } from '../export/vector-pdf.js';
+import type * as opentype from 'opentype.js';
 
 /** Minimal glyph/font doubles — no font binaries needed for layout math. */
-function fakeGlyph(advanceWidth: number): any {
-  return { advanceWidth };
+function fakeGlyph(advanceWidth: number): opentype.Glyph {
+  return { advanceWidth } as opentype.Glyph;
 }
-function fakeFont(kern: number = 0): any {
+function fakeFont(kern = 0): Pick<opentype.Font, 'getKerningValue'> {
   return { getKerningValue: () => kern };
 }
 

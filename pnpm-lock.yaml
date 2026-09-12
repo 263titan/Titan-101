@@ -589,6 +589,9 @@ importers:
       '@titan/common':
         specifier: workspace:*
         version: link:../../libs/common
+      '@titan/device-profiles':
+        specifier: workspace:*
+        version: link:../../services/device-profiles
       '@titan/motion-hal':
         specifier: workspace:*
         version: link:../../libs/motion-hal

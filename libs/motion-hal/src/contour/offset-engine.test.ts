@@ -7,15 +7,6 @@ const square = [
   { x: 0, y: 10 },
 ];
 
-function bbox(pts: Array<{ x: number; y: number }>) {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const p of pts) {
-    minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
-    maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
-  }
-  return { minX, minY, maxX, maxY };
-}
-
 describe('offsetPolylineMm', () => {
   it('expands a closed square outward with sharp miter corners', () => {
     const r = offsetPolylineMm(square, { distanceMm: 2, closed: true, joinType: 'miter' });

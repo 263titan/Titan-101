@@ -5,7 +5,7 @@
 // Millimetre space (y-down).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { BoundsMm, ItemBounds } from '../weeding/weeding.js';
+import type { ItemBounds } from '../weeding/weeding.js';
 
 export type TileDirection = 'vertical-seams' | 'horizontal-seams';
 
@@ -52,7 +52,6 @@ export function computeTilePlan(
   const direction = options.direction ?? 'vertical-seams';
   const overlapMm = Math.max(0, options.overlapMm ?? 10);
   const acrossSeam = direction === 'vertical-seams' ? job.widthMm : job.heightMm;
-  const alongSeam = direction === 'vertical-seams' ? job.heightMm : job.widthMm;
 
   const panels = Math.max(1, Math.ceil((acrossSeam - overlapMm) / (panelMaxSizeMm - overlapMm)));
   // Never produce more panels than raw division requires.

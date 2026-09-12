@@ -55,6 +55,22 @@ export function listModels(): string[] {
   return Array.from(profileCache.keys());
 }
 
+/** Bulk-register profiles (e.g. seeding from the motion-hal catalog at startup). */
+export function seedProfiles(profiles: ExtendedProfile[]): number {
+  let count = 0;
+  for (const profile of profiles) {
+    if (!profile) continue;
+    registerProfile(profile);
+    count += 1;
+  }
+  return count;
+}
+
+/** Clear the registry (primarily for tests). */
+export function clearProfiles(): void {
+  profileCache.clear();
+}
+
 /** Get hardware capabilities summary for a device model. */
 export function getCapabilities(model: string): Record<string, unknown> | undefined {
   const profile = profileCache.get(model);

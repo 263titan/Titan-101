@@ -28,7 +28,9 @@ import { computeDeltaE, validateICC, mapToGamut, findNearestSpotColor, verifyG7,
 import { setupGoogleOAuthHandlers } from './auth/google-oauth.js';
 import { getTileDecodePool } from './tileDecodePool.js';
 import { createRequire } from 'module';
-import { DeviceSyncClient } from '@titan/networking';
+import { DeviceSyncClient, DaemonLifecycleClient } from '@titan/networking';
+import { registerProfile } from '@titan/device-profiles';
+import { getAllExtendedProfiles } from '@titan/motion-hal';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const _require = createRequire(import.meta.url);
@@ -54,6 +56,48 @@ function getNativeBridge(): Record<string, unknown> | null {
 }
 
 let deviceSyncClient: DeviceSyncClient | null = null;
+let titandaemonClient: DaemonLifecycleClient | null = null;
+function getTitanDaemonClient(): DaemonLifecycleClient {
+  if (!titandaemonClient) {
+    const port = Number(process.env['TITANDAEMON_PORT'] || 50071);
+    const host = process.env['TITANDAEMON_HOST'] || '127.0.0.1';
+    titandaemonClient = DaemonLifecycleClient.connect(host, port);
+  }
+  return titandaemonClient;
+}
+let deviceProfilesSeeded = false;
+/** Seed the shared device-profiles registry from the motion-hal catalog once. */
+function seedDeviceProfiles(): void {
+  if (deviceProfilesSeeded) return;
+  deviceProfilesSeeded = true;
+  try {
+    for (const p of getAllExtendedProfiles()) {
+      registerProfile({
+        profileId: p.profileId,
+        brand: p.brand,
+        models: [...p.models],
+        protocol: p.protocol,
+        defaultBaudRate: p.defaultBaudRate,
+        maxBedWidthMm: p.maxBedWidthMm,
+        maxBedLengthMm: p.maxBedLengthMm,
+        capabilities: {
+          protocols: [...p.capabilities.protocols],
+          supportsArms: p.capabilities.supportsArms,
+          supportsCut: true,
+          supportsPrint: false,
+          cutModes: [...p.capabilities.cutModes],
+          maxSpeedMms: p.capabilities.maxSpeedMms,
+          maxPressureGrams: p.capabilities.maxPressureGrams,
+          maxToolPositions: p.capabilities.maxToolPositions,
+        },
+      });
+    }
+    log.info('Device profiles seeded from motion-hal catalog');
+  } catch (err) {
+    log.warn('Device profile seeding failed', { error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
 function getDeviceSyncClient(): DeviceSyncClient | null {
   if (!deviceSyncClient) {
     try {
@@ -1463,9 +1507,11 @@ function registerIpcHandlers(): void {
   setupProductionIntelHandlers();
 
   // ── TitanDaemon Bridge (Orchestrator Monitoring) ─────────────────────
+  seedDeviceProfiles();
   setupDaemonBridge({
     windowRef: mainWindow!,
     devicesyncClient: getDeviceSyncClient() ?? undefined,
+    titandaemonClient: getTitanDaemonClient(),
     onSubmitFile: async (_filePath) => {
       return { id: `local-${Date.now()}` };
     },
