@@ -1,12 +1,1 @@
-{
-  "name": "devicesync",
-  "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "services/devicesync/src",
-  "projectType": "application",
-  "tags": ["scope:service", "type:node"],
-  "targets": {
-    "build": { "executor": "@nx/js:tsc", "options": { "outputPath": "dist/services/devicesync", "main": "services/devicesync/src/index.ts", "tsConfig": "services/devicesync/tsconfig.json" } },
-    "test": { "executor": "@nx/jest:jest", "options": { "jestConfig": "services/devicesync/jest.config.ts" } },
-    "lint": { "executor": "@nx/eslint:lint" }
-  }
-}
+{"name":"devicesync","$schema":"../../node_modules/nx/schemas/project-schema.json","sourceRoot":"services/devicesync/src","projectType":"application","tags":["scope:service","type:node"],"targets":{"build":{"executor":"@nx/js:tsc","options":{"outputPath":"dist/services/devicesync","main":"services/devicesync/src/index.ts","tsConfig":"services/devicesync/tsconfig.json","rootDir":".."}},"test":{"executor":"@nx/jest:jest","options":{"jestConfig":"services/devicesync/jest.config.ts"}},"lint":{"executor":"@nx/eslint:lint"}}}

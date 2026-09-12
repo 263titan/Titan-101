@@ -2,7 +2,6 @@
   "compileOnSave": false,
   "files": ["global.d.ts"],
   "compilerOptions": {
-    "rootDir": ".",
     "sourceMap": true,
     "declaration": true,
     "declarationMap": true,
