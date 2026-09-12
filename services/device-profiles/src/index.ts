@@ -27,8 +27,8 @@ export interface ExtendedProfile {
   };
 }
 
-export interface PrinterProfile extends ExtendedProfile {}
-export interface CutterProfile extends ExtendedProfile {}
+export type PrinterProfile = ExtendedProfile;
+export type CutterProfile = ExtendedProfile;
 
 /** Registry of all known device profiles indexed by model name. */
 const profileCache = new Map<string, ExtendedProfile>();
