@@ -15,7 +15,7 @@
     "test": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "npx vitest run --passWithNoTests",
+        "command": "npx jest --config jest.config.ts --passWithNoTests",
         "cwd": "apps/titan-printsync"
       }
     },

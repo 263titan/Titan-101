@@ -6,6 +6,7 @@ const config: Config = {
   testEnvironment: 'node',
   moduleNameMapper: {
     '^(\\.{1,2}/.*)\\.js$': '$1',
+    '^@titan/motion-hal(.*)$': '<rootDir>/../../libs/motion-hal/src$1',
   },
   testMatch: ['<rootDir>/src/**/*.test.ts'],
   coverageDirectory: '../../coverage/apps/titan-printsync',
