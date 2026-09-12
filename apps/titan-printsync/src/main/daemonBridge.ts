@@ -5,6 +5,11 @@
 // Integrates @titan/devicesync for hardware device discovery and management.
 // ─────────────────────────────────────────────────────────────────────────────
 import { ipcMain, BrowserWindow } from 'electron';
+import {
+  DeviceSyncClient,
+  type DeviceStatusResponse,
+  type DeviceStreamRequest,
+} from '@titan/networking';
 
 export interface DaemonBridgeConfig {
   windowRef: BrowserWindow;
@@ -31,15 +36,6 @@ export interface DaemonJobInfo {
   stage: string;
   vectorsCount: number;
   fileSizeBytes: number;
-}
-
-export interface DeviceSyncClient {
-  listDevices: () => Promise<Array<{ deviceId: string; vendor: string; model: string; type: string; connected: boolean }>>;
-  getDeviceStatus: (deviceId: string) => Promise<Record<string, unknown>>;
-  watchDevice: (deviceId: string) => Promise<void>;
-  sendJob: (deviceId: string, jobId: string, data: Uint8Array) => Promise<{ success: boolean; jobId: string }>;
-  cancelJob: (jobId: string) => Promise<{ success: boolean }>;
-  streamConnectedDevices: () => Promise<void>;
 }
 
 let setupDone = false;
@@ -102,7 +98,8 @@ export function setupDaemonBridge(config: DaemonBridgeConfig): void {
   ipcMain.handle('daemon:list-devices', async () => {
     if (!devicesyncClient) return { devices: [] };
     try {
-      const devices = await devicesyncClient.listDevices();
+      const result = await devicesyncClient.listDevices();
+      const devices = result.devices ?? [];
       safeSend('daemon:device-list', { devices });
       return { devices };
     } catch (err) {
@@ -114,6 +111,7 @@ export function setupDaemonBridge(config: DaemonBridgeConfig): void {
     if (!devicesyncClient) return { status: {} };
     try {
       const status = await devicesyncClient.getDeviceStatus(deviceId);
+      if (!status) return { status: {}, error: `Device '${deviceId}' not found` };
       safeSend('daemon:device-status', { deviceId, status });
       return { status };
     } catch (err) {
@@ -124,7 +122,11 @@ export function setupDaemonBridge(config: DaemonBridgeConfig): void {
   ipcMain.handle('daemon:send-job-to-device', async (_event, deviceId: string, jobId: string, data: Uint8Array) => {
     if (!devicesyncClient) return { success: false, error: 'DeviceSync not connected' };
     try {
-      const result = await devicesyncClient.sendJob(deviceId, jobId, data);
+      const result = await devicesyncClient.sendJob({
+        deviceId,
+        jobId,
+        data: Buffer.from(data).toString('base64'),
+      });
       safeSend('daemon:device-job', { deviceId, jobId, status: 'SENT' });
       return result;
     } catch (err) {
@@ -146,8 +148,26 @@ export function setupDaemonBridge(config: DaemonBridgeConfig): void {
   ipcMain.handle('daemon:discover-devices', async () => {
     if (!devicesyncClient) return { devices: [] };
     try {
-      await devicesyncClient.streamConnectedDevices();
-      return { success: true };
+      const devices: DeviceStatusResponse[] = [];
+      const request: DeviceStreamRequest = { includeOffline: false, pollIntervalMs: 1000 };
+      await new Promise<void>((resolve) => {
+        let cancel: (() => void) | undefined;
+        const timer = setTimeout(() => { cancel?.(); resolve(); }, 2000);
+        const done = () => { clearTimeout(timer); cancel?.(); resolve(); };
+        try {
+          cancel = devicesyncClient.streamConnectedDevices(request, {
+            onDevice: (device) => {
+              devices.push(device);
+              safeSend('daemon:device-status', { deviceId: device.deviceId, status: device });
+            },
+            onError: done,
+            onEnd: done,
+          });
+        } catch {
+          done();
+        }
+      });
+      return { devices };
     } catch (err) {
       return { devices: [], error: err instanceof Error ? err.message : String(err) };
     }

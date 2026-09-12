@@ -1465,6 +1465,7 @@ function registerIpcHandlers(): void {
   // ── TitanDaemon Bridge (Orchestrator Monitoring) ─────────────────────
   setupDaemonBridge({
     windowRef: mainWindow!,
+    devicesyncClient: getDeviceSyncClient() ?? undefined,
     onSubmitFile: async (_filePath) => {
       return { id: `local-${Date.now()}` };
     },

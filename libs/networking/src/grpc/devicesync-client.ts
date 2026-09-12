@@ -16,6 +16,8 @@ import {
   type ListDevicesResponse,
   type SendJobRequest,
   type SendJobResponse,
+  type CancelJobRequest,
+  type CancelJobResponse,
 } from './generated/devicesync.js';
 
 const SERVICE_NAME = 'devicesync';
@@ -171,6 +173,13 @@ export class DeviceSyncClient {
     const rpc = adaptUnary(this.raw.sendJob.bind(this.raw));
     return callRpc(rpc, request, { deadlineMs: deadlineMs ?? this.defaultDeadlineMs, serviceName: SERVICE_NAME, retries: 1 });
   }
+
+  /** Cancel a running job on a connected device. */
+  async cancelJob(jobId: string, deadlineMs?: number): Promise<CancelJobResponse> {
+    const rpc = adaptUnary(this.raw.cancelJob.bind(this.raw));
+    const request: CancelJobRequest = { jobId };
+    return callRpc(rpc, request, { deadlineMs: deadlineMs ?? this.defaultDeadlineMs, serviceName: SERVICE_NAME, retries: 1 });
+  }
 }
 
 // Re-export generated types so consumers don't need a separate import
@@ -188,8 +197,8 @@ export {
   type CutterCapabilities,
   type RasterTileRequest,
   type RasterTileResponse,
-  type ListDevicesRequest,
-  type ListDevicesResponse,
   type SendJobRequest,
   type SendJobResponse,
+  type CancelJobRequest,
+  type CancelJobResponse,
 } from './generated/devicesync.js';

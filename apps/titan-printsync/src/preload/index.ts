@@ -276,6 +276,15 @@ export interface PrintSyncBridgeApi {
     getStats: () => Promise<{ activeJobs: number; queuedJobs: number; totalProcessed: number; totalFailed: number; allocatedMemoryBytes: number; maxMemoryBytes: number; memoryUtilizationPercent: number }>;
     onTelemetryUpdate: (cb: (data: { status: string; payload: Record<string, unknown> }) => void) => () => void;
     onStageUpdate: (cb: (data: { jobId: string; stage: string; file: string }) => void) => () => void;
+    listDevices: () => Promise<{ devices: Array<Record<string, unknown>>; error?: string }>;
+    getDeviceStatus: (deviceId: string) => Promise<{ status: Record<string, unknown>; error?: string }>;
+    sendJobToDevice: (deviceId: string, jobId: string, data: Uint8Array) => Promise<{ success: boolean; jobId?: string; error?: string }>;
+    cancelDeviceJob: (deviceId: string, jobId: string) => Promise<{ success: boolean }>;
+    discoverDevices: () => Promise<{ devices: Array<Record<string, unknown>>; error?: string }>;
+    onDeviceList: (cb: (data: { devices: Array<Record<string, unknown>> }) => void) => () => void;
+    onDeviceStatus: (cb: (data: { deviceId: string; status: Record<string, unknown> }) => void) => () => void;
+    onDeviceJob: (cb: (data: { deviceId: string; jobId: string; status: string }) => void) => () => void;
+    onDeviceCancel: (cb: (data: { deviceId: string; jobId: string }) => void) => () => void;
   };
 }
 
@@ -429,6 +438,33 @@ const api: PrintSyncBridgeApi = {
       const listener = (_e: Electron.IpcRendererEvent, data: { jobId: string; stage: string; file: string }) => cb(data);
       ipcRenderer.on('daemon:stage-update', listener);
       return () => { ipcRenderer.removeListener('daemon:stage-update', listener); };
+    },
+    listDevices: () => ipcRenderer.invoke('daemon:list-devices'),
+    getDeviceStatus: (deviceId: string) => ipcRenderer.invoke('daemon:get-device-status', deviceId),
+    sendJobToDevice: (deviceId: string, jobId: string, data: Uint8Array) =>
+      ipcRenderer.invoke('daemon:send-job-to-device', deviceId, jobId, data),
+    cancelDeviceJob: (deviceId: string, jobId: string) =>
+      ipcRenderer.invoke('daemon:cancel-device-job', deviceId, jobId),
+    discoverDevices: () => ipcRenderer.invoke('daemon:discover-devices'),
+    onDeviceList: (cb: (data: { devices: Array<Record<string, unknown>> }) => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, data: { devices: Array<Record<string, unknown>> }) => cb(data);
+      ipcRenderer.on('daemon:device-list', listener);
+      return () => { ipcRenderer.removeListener('daemon:device-list', listener); };
+    },
+    onDeviceStatus: (cb: (data: { deviceId: string; status: Record<string, unknown> }) => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, data: { deviceId: string; status: Record<string, unknown> }) => cb(data);
+      ipcRenderer.on('daemon:device-status', listener);
+      return () => { ipcRenderer.removeListener('daemon:device-status', listener); };
+    },
+    onDeviceJob: (cb: (data: { deviceId: string; jobId: string; status: string }) => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, data: { deviceId: string; jobId: string; status: string }) => cb(data);
+      ipcRenderer.on('daemon:device-job', listener);
+      return () => { ipcRenderer.removeListener('daemon:device-job', listener); };
+    },
+    onDeviceCancel: (cb: (data: { deviceId: string; jobId: string }) => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, data: { deviceId: string; jobId: string }) => cb(data);
+      ipcRenderer.on('daemon:device-cancel', listener);
+      return () => { ipcRenderer.removeListener('daemon:device-cancel', listener); };
     },
   },
 };
