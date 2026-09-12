@@ -197,6 +197,8 @@ export {
   type CutterCapabilities,
   type RasterTileRequest,
   type RasterTileResponse,
+  type ListDevicesRequest,
+  type ListDevicesResponse,
   type SendJobRequest,
   type SendJobResponse,
   type CancelJobRequest,
