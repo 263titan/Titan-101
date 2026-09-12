@@ -1,10 +1,10 @@
-import express, { type Request, type Response } from 'express';
+import express, { type Request, type Response, type Router } from 'express';
 import { createLogger, generateId, now } from '@titan/common';
 import type { Job, JobStatus, JobType, JobPriority, PaginatedResponse } from '@titan/common';
 import { authMiddleware, type AuthRequest } from '../auth/middleware.js';
 
 const log = createLogger('cloudsync:jobs');
-const router = express.Router();
+const router: Router = express.Router();
 
 const jobs = new Map<string, Job>();
 

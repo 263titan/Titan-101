@@ -34,7 +34,6 @@ function consoleSink(entry) {
         console.warn(line);
     }
     else {
-        // eslint-disable-next-line no-console
         console.log(line);
     }
 }

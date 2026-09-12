@@ -1,10 +1,10 @@
-import express, { type Request, type Response } from 'express';
+import express, { type Request, type Response, type Router } from 'express';
 import { createLogger } from '@titan/common';
 import type { Device } from '@titan/common';
 import { authMiddleware } from '../auth/middleware.js';
 
 const log = createLogger('cloudsync:devices');
-const router = express.Router();
+const router: Router = express.Router();
 
 const devices = new Map<string, Device>();
 

@@ -138,7 +138,7 @@ export function setupDaemonBridge(config: DaemonBridgeConfig): void {
       const result = await devicesyncClient.cancelJob(jobId);
       safeSend('daemon:device-cancel', { deviceId, jobId });
       return result;
-    } catch (err) {
+    } catch {
       return { success: false };
     }
   });

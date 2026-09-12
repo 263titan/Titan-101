@@ -1,9 +1,9 @@
-import express, { type Request, type Response } from 'express';
+import express, { type Request, type Response, type Router } from 'express';
 import { createLogger, generateId } from '@titan/common';
 import { authMiddleware } from '../auth/middleware.js';
 
 const log = createLogger('cloudsync:webhooks');
-const router = express.Router();
+const router: Router = express.Router();
 
 export interface Webhook {
   id: string;
