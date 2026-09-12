@@ -238,6 +238,7 @@ interface NativeBridge {
   mapToGamut(l: number, a: number, b: number, intent: string): [number, number, number];
   nearestSpotColor(l: number, a: number, b: number, library: string): SpotColor;
   parseIccHeader(data: number[]): IccProfile | { error: string };
+  inferSpectralFromRgb(pixels: number[], substrateReflectance?: number, inkDensityTarget?: number, illuminant?: string): unknown;
   verifyG7Neutrality(npdc: [number, number][]): [boolean, number];
 
   // Batch
@@ -344,6 +345,8 @@ export const color = {
   nearestSpotColor: (l: number, a: number, b: number, library: 'pantone' | 'hks' = 'pantone') =>
     loadNative().nearestSpotColor(l, a, b, library),
   parseIccHeader: (data: number[]) => loadNative().parseIccHeader(data),
+  inferSpectralFromRgb: (pixels: number[], substrateReflectance?: number, inkDensityTarget?: number, illuminant?: string) =>
+    loadNative().inferSpectralFromRgb(pixels, substrateReflectance, inkDensityTarget, illuminant),
   verifyG7: (npdc: [number, number][]) => loadNative().verifyG7Neutrality(npdc),
 };
 

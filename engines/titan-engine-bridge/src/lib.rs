@@ -678,6 +678,30 @@ pub fn parse_icc_header(data: Vec<u8>) -> serde_json::Value {
     }
 }
 
+/// Infer a 36-channel spectral reflectance curve (380-730nm) from raw RGB888
+/// camera pixels using the titancolor physics-informed reconstruction.
+#[napi]
+pub fn infer_spectral_from_rgb(
+    pixels: Vec<u8>,
+    substrate_reflectance: Option<f64>,
+    ink_density_target: Option<f64>,
+    illuminant: Option<String>,
+) -> serde_json::Value {
+    let substrate = titancolor::SubstrateProperties {
+        reflectance: substrate_reflectance.unwrap_or(0.92),
+        ..titancolor::default_substrate()
+    };
+    let ink_profiles = titancolor::default_ink_profiles();
+    let result = titancolor::infer_spectral_from_rgb(
+        &pixels,
+        &substrate,
+        &ink_profiles,
+        ink_density_target.unwrap_or(1.0),
+        illuminant.as_deref().unwrap_or("D65"),
+    );
+    serde_json::to_value(&result).unwrap_or_else(|e| serde_json::json!({ "error": format!("{e}") }))
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // Nesting Engine Bindings
 // ═══════════════════════════════════════════════════════════════════════════════

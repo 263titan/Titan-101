@@ -7,6 +7,7 @@
 import { ColorVisionClient, DeltaEFormula, GamutIntent, SpotLibrary } from '@titan/networking';
 import { SERVICE_PORTS, deltaE2000 } from '@titan/common';
 import { createLogger } from '@titan/common';
+import { getNativeBridge } from './pipeline.js';
 
 const log = createLogger('colorvision-bridge');
 
@@ -139,6 +140,51 @@ export async function inferSpectralFromRgb(
   confidence: number;
   lab: LabTriple | null;
 }> {
+  // Prefer the native titancolor engine when the loaded bridge exports it
+  // (newer index.node builds); otherwise fall back to the gRPC service.
+  try {
+    const bridge = await getNativeBridge() as unknown as {
+      inferSpectralFromRgb?: (
+        pixels: Buffer,
+        substrateReflectance?: number,
+        inkDensityTarget?: number,
+        illuminant?: string,
+      ) => {
+        delta_e_predicted: number;
+        is_g7_compliant: boolean;
+        spectral_reflectance: number[];
+        reconstructed_lab: { l: number; a: number; b: number } | null;
+        metamerism_index: number;
+        confidence: number;
+        error?: string;
+      };
+    } | null;
+    const native = bridge?.inferSpectralFromRgb;
+    if (typeof native === 'function') {
+      const res = native.call(
+        bridge,
+        Buffer.from(rgbPixels),
+        substrateReflectance,
+        inkDensityTarget,
+        illuminant,
+      );
+      if (res && !res.error && Array.isArray(res.spectral_reflectance)) {
+        log.debug('Spectral inference served by native titancolor engine');
+        return {
+          spectralReflectance: res.spectral_reflectance,
+          deltaE: res.delta_e_predicted,
+          isG7Compliant: res.is_g7_compliant,
+          metamerismIndex: res.metamerism_index,
+          confidence: res.confidence,
+          lab: res.reconstructed_lab ? toLabTriple(res.reconstructed_lab) : null,
+        };
+      }
+    }
+  } catch (err) {
+    log.debug('Native spectral inference unavailable, using gRPC service', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
   const cv = getClient();
   const res = await cv.inferSpectralFromRgb({
     rgbPixels,

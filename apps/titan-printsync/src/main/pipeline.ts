@@ -332,7 +332,29 @@ let nativeBridge: {
   };
   allocatePipelineBuffer: (size: number) => Buffer;
   releasePipelineBuffer: (buffer: Buffer) => void;
+  /** 36-channel spectral inference via titancolor (native bridge only). */
+  inferSpectralFromRgb: (
+    pixels: Buffer,
+    substrateReflectance?: number,
+    inkDensityTarget?: number,
+    illuminant?: string,
+  ) => SpectralInferenceResult;
 } | null = null;
+
+/** 36-channel spectral reflectance result (380–730nm), mirrored from the
+ *  native titancolor engine response. */
+export interface SpectralInferenceResult {
+  delta_e_predicted: number;
+  is_g7_compliant: boolean;
+  spectral_reflectance: number[];
+  reconstructed_lab: { l: number; a: number; b: number };
+  metamerism_index: number;
+  substrate_scattering: number;
+  ink_density: number;
+  confidence: number;
+  active_bands: number;
+  error?: string;
+}
 
 function resolveNativeBridgePath(): string | null {
   const candidates = [
@@ -488,9 +510,17 @@ async function loadNativeBridge() {
       }),
       allocatePipelineBuffer: (size: number) => Buffer.alloc(size),
       releasePipelineBuffer: () => {},
+      inferSpectralFromRgb: () => {
+        throw new Error('native titancolor spectral inference unavailable');
+      },
     };
     return nativeBridge;
   }
+}
+
+/** Shared lazy accessor for the native engine bridge (or its JS fallback). */
+export async function getNativeBridge() {
+  return loadNativeBridge();
 }
 
 // ── Pipeline Stages ────────────────────────────────────────────────────────
