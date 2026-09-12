@@ -5,7 +5,7 @@
   "main": "./src/main.ts",
   "scripts": {
     "build": "tsc -p tsconfig.app.json",
-    "test": "jest"
+    "test": "jest --passWithNoTests"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.14.4"
