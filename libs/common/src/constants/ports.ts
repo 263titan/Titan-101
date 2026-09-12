@@ -10,6 +10,9 @@ export const SERVICE_PORTS = {
   PRODUCTION_INTEL: 50057,
   CERT_SRV: 50061,
   SYNCTRACE: 50070,
+  // NOTE: titandaemon telemetry defaults to 50071, which currently collides
+  // with the synctrace WebSocket port (tracked separately).
+  TITANDAEMON: 50071,
 } as const;
 
 export type ServiceName = keyof typeof SERVICE_PORTS;

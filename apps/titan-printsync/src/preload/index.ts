@@ -285,6 +285,8 @@ export interface PrintSyncBridgeApi {
     onDeviceStatus: (cb: (data: { deviceId: string; status: Record<string, unknown> }) => void) => () => void;
     onDeviceJob: (cb: (data: { deviceId: string; jobId: string; status: string }) => void) => () => void;
     onDeviceCancel: (cb: (data: { deviceId: string; jobId: string }) => void) => () => void;
+    daemonPing: () => Promise<{ pong: boolean; timestamp?: string; error?: string }>;
+    getDaemonStatus: () => Promise<{ status: Record<string, unknown> | null; error?: string }>;
   };
 }
 
@@ -466,6 +468,8 @@ const api: PrintSyncBridgeApi = {
       ipcRenderer.on('daemon:device-cancel', listener);
       return () => { ipcRenderer.removeListener('daemon:device-cancel', listener); };
     },
+    daemonPing: () => ipcRenderer.invoke('daemon:daemon-ping'),
+    getDaemonStatus: () => ipcRenderer.invoke('daemon:daemon-status'),
   },
 };
 
