@@ -10,10 +10,14 @@
   },
   "dependencies": {
     "@titan/common": "workspace:*",
+    "@titan/device-profiles": "workspace:*",
+    "@titan/framework": "workspace:*",
+    "@titan/motion-hal": "workspace:*",
     "@titan/networking": "workspace:*",
     "@titan/ui": "workspace:*",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "serialport": "^12.6.0",
     "zustand": "^5.0.14"
   },
   "devDependencies": {

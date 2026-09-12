@@ -1,0 +1,1 @@
+{"extends": "../../tsconfig.base.json", "compilerOptions": { "rootDir": "src", "outDir": "../../dist/services/device-profiles" }, "include": ["src/**/*.ts"], "exclude": ["node_modules","dist"]}

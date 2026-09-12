@@ -1,0 +1,1 @@
+{"name": "@titan/device-profiles", "version": "0.1.0", "private": true, "main": "./src/index.ts", "types": "./src/index.ts", "scripts": {"build": "tsc", "test": "jest", "dev": "tsx src/index.ts"}, "dependencies": {"@titan/common": "workspace:*", "@titan/motion-hal": "workspace:*"}, "devDependencies": {"typescript": "~5.8.3", "@types/jest": "^30.0.0", "jest": "^30.4.2"}}
