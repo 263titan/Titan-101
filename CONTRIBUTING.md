@@ -43,14 +43,13 @@ Husky is configured in the repository, but contributors should run the documente
 
 | Branch | Purpose |
 |---|---|
-| `main` | Production-ready. **No direct pushes.** |
-| `develop` | Integration branch. All PRs target here. |
+| `main` | Production-ready trunk. Keep it deployable. |
 | `feature/<ticket>-<slug>` | New features, e.g. `feature/TIT-142-plotsync-nesting` |
 | `fix/<ticket>-<slug>` | Bug fixes, e.g. `fix/TIT-201-colorsync-icc-crash` |
 | `release/<version>` | Release prep, e.g. `release/1.2.0` |
 | `hotfix/<ticket>-<slug>` | Emergency production patches |
 
-Always branch from `develop`, never from `main`.
+Always branch from `main`.
 
 ---
 
@@ -111,7 +110,7 @@ BREAKING CHANGE: ColorProfile.compare() return type changed from number to Delta
 3. **Ensure CI passes** before marking the PR as ready for review.
 4. **Request 2 reviewers** — at least one must be a code owner of the affected packages.
 5. **Address all review comments** before merging — resolve threads, don't just reply.
-6. **Squash merge** into `develop`. The PR title becomes the commit message.
+6. **Rebase onto `main`** without merge commits. The PR title becomes the commit message.
 
 ### PR Checklist
 
@@ -157,7 +156,7 @@ BREAKING CHANGE: ColorProfile.compare() return type changed from number to Delta
 
 - Max function length: 50 lines. Split larger functions.
 - Max file length: 400 lines. Split larger files into modules.
-- No commented-out code committed to `develop` or `main`.
+- No commented-out code committed to `main`.
 - No `console.log` or `println!` debug statements in production code — use the `SyncTrace` logging API. FATAL exception handlers (`process.on('uncaughtException')`, `process.on('unhandledRejection')`) may use `console.error` as a last resort, but all other logging must use the structured logger from `@titan/common`.
 
 ---

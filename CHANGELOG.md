@@ -6,39 +6,24 @@
 
 - Refreshed repository documentation to use package-manifest commands and distinguish verified software tests from E2E and hardware-lab workflows.
 - Added `docs/development-status.md` to record current dependency, TypeScript, and Nx compatibility constraints.
-
-### Fixed
-
-- Updated test documentation to reflect the configured 19-suite / 324-test software Jest run and protected hardware-test gate.
-
-All notable changes to Titan Production Suite are documented here.
-
-This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
-
----
-
-## Unreleased — Production Hardening
-
-### Fixed
-- **titan-engine-bridge**: Fixed 21 compile errors — N-API bridge now builds clean (napi::Buffer→Vec<u8>, expand_to(&pt), stroke_to_fill 5-arg signature, Option<tuple>→serde_json::Value, tuple returns→JsPoint, export_hpgl2 module path, u32/usize casts)
-- **plotvision-engine**: Fixed D50→D65 whitepoint in xyz_to_lab (rgb_to_lab_white test); fixed ImageBuffer pixel stride (detect_targets_empty_frame test)
-- **Rust unwrap() hardening**: Replaced all 9 production `.unwrap()` calls — titanoffset (6), titankernel (1), titanboolean (2)
-
-### Changed
 - **titan-plotsync decomposed**: 2,684-line monolith → 17 domain modules (avg ~165 lines each)
 - **11 path handlers wired**: All `path:*` IPC stubs now use truepath-engine N-API bridge with graceful fallback
 - **Structured logger migration**: Replaced console.error/console.warn with createLogger across 8 service entry points (titan-updater, printsync×3, truepath, titanflow, titandaemon, plotvision)
 - **Package name collision resolved**: `services/cert-authority` → `@titan/cert-srv`
 
+### Fixed
+
+- Updated test documentation to reflect the configured software Jest run and protected hardware-test gate.
+- **titan-engine-bridge**: Fixed 21 compile errors — N-API bridge now builds clean (napi::Buffer→Vec<u8>, expand_to(&pt), stroke_to_fill 5-arg signature, Option<tuple>→serde_json::Value, tuple returns→JsPoint, export_hpgl2 module path, u32/usize casts)
+- **plotvision-engine**: Fixed D50→D65 whitepoint in xyz_to_lab (rgb_to_lab_white test); fixed ImageBuffer pixel stride (detect_targets_empty_frame test)
+- **Rust unwrap() hardening**: Replaced all 9 production `.unwrap()` calls — titanoffset (6), titankernel (1), titanboolean (2)
+
 ### Added
+
 - **Service test suites**: 168 new tests across 7 previously untested services (colorvision 66, production-intel 23, synctrace 12, fontsrv 21, plotvision 13, truepath 16, updater 17)
 - **Shared test mock**: `libs/common/__mocks__/@titan/common.ts` — single source of truth for service test mocking
 
-### Test Counts (current)
-- **Rust**: 340 tests across 6 engines (titancolor 136, titangeometry 71, truepath-engine 107, titanoffset 12, titanboolean 14, plotvision-engine 42)
-- **TypeScript**: 231 tests across services (titandaemon 38, titanflow 8, devicesync 17, colorvision 66, production-intel 23, synctrace 12, fontsrv 21, plotvision 13, truepath 16, updater 17)
-
----
+All notable changes to Titan Production Suite are documented here.
 
 ## [0.1.0] — Phase 1 Foundation — 2024-06
 

@@ -1,4 +1,7 @@
 dist
 build
+target
+.turbo
+storybook-static
 node_modules
 *.generated.ts

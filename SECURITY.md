@@ -35,4 +35,4 @@ We will:
 - Role-based access control separates operator, supervisor, and admin permissions
 - All incoming files are validated by the **Import Authority** before processing
 - SAST scanning runs on every CI pipeline via integrated tooling
-- Dependencies are scanned for CVEs on every merge to `develop`
+- Dependencies are scanned for CVEs on every merge to `main`

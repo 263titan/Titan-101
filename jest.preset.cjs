@@ -1,5 +1,5 @@
 /**
- * Shared Jest transpilation for the TypeScript 7 workspace.
+ * Shared Jest transpilation for the TypeScript ~5.8.3 workspace.
  * Babel parses TypeScript syntax without depending on the TypeScript compiler.
  */
 module.exports = {
