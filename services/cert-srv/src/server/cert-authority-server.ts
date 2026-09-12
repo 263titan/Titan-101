@@ -102,7 +102,7 @@ export class CertAuthorityServer {
     await this.init();
 
     this.grpcServer = new grpc.Server();
-    this.grpcServer.addService(certSrv.CertAuthorityService, this._serviceImpl() as certSrv.CertAuthorityServer);
+    this.grpcServer.addService(certSrv.CertAuthorityService, this._serviceImpl() as unknown as grpc.UntypedServiceImplementation);
 
     await new Promise<void>((resolve, reject) => {
       this.grpcServer!.bindAsync(
