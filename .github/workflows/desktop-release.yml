@@ -72,6 +72,17 @@ jobs:
             --extra-args="--target ${{ matrix.target }}" \
             --parallel=4
 
+      - name: Set up MSVC environment (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build & smoke-test titanrippen C++ engine (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cmake -B engines/titanrippen/build -S engines/titanrippen -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build engines/titanrippen/build --config Release
+          ctest --test-dir engines/titanrippen/build --output-on-failure
+
       - name: Verify native addon checksums
         run: node scripts/verify-native-checksums.js ${{ matrix.artifact_name }}
 

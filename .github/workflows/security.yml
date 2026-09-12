@@ -1,5 +1,5 @@
 # Titan Security — Dependency CVE Scan and SAST
-# Runs daily and on every merge to develop.
+# Runs daily and on every merge to main.
 
 name: Security
 
@@ -55,7 +55,7 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
-          upload: false
+          upload: true
 
       - name: Upload Scan Results
         uses: actions/upload-artifact@v4

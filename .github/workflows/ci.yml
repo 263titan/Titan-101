@@ -76,7 +76,9 @@ jobs:
       - run: pnpm install --no-frozen-lockfile
       - id: affected
         run: |
-          AFFECTED=$(pnpm nx show projects --affected --base=${{ github.event.pull_request.base.sha || github.event.before }} 2>/dev/null || echo "")
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="origin/main"; fi
+          AFFECTED=$(pnpm nx show projects --affected --base="$BASE")
           TS_PROJS=$(echo "$AFFECTED" | grep -v -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor|titanrippen)' | tr '\n' ',' | sed 's/,$//' || true)
           RUST_PROJS=$(echo "$AFFECTED" | grep -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor)' | tr '\n' ',' | sed 's/,$//' || true)
           echo "ts=$TS_PROJS" >> $GITHUB_OUTPUT
@@ -139,6 +141,8 @@ jobs:
         with:
           toolchain: 1.97.0
       - uses: Swatinem/rust-cache@v2
+      - name: Install protoc for tonic-build codegen
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
       - run: pnpm install --no-frozen-lockfile
       - name: Cache Nx
         uses: actions/cache@v4
@@ -187,7 +191,10 @@ jobs:
             nx-${{ runner.os }}-test-${{ hashFiles('**/pnpm-lock.yaml') }}-
             nx-${{ runner.os }}-test-
             nx-${{ runner.os }}-
-      - run: pnpm nx affected --target=test --base=${{ github.event.pull_request.base.sha || github.event.before }} --parallel=4 --exclude=tests-hardware
+      - run: |
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="origin/main"; fi
+          pnpm nx affected --target=test --base="$BASE" --parallel=4 --exclude=tests-hardware
 
       - name: Upload coverage
         uses: codecov/codecov-action@v5
@@ -226,8 +233,14 @@ jobs:
             nx-${{ runner.os }}-quality-${{ hashFiles('**/pnpm-lock.yaml') }}-
             nx-${{ runner.os }}-quality-
             nx-${{ runner.os }}-
-      - run: pnpm nx affected --target=lint --base=${{ github.event.pull_request.base.sha || github.event.before }} --parallel=4
-      - run: pnpm nx affected --target=typecheck --base=${{ github.event.pull_request.base.sha || github.event.before }} --parallel=4
+      - run: |
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="origin/main"; fi
+          pnpm nx affected --target=lint --base="$BASE" --parallel=4 --max-warnings=0
+      - run: |
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="origin/main"; fi
+          pnpm nx affected --target=typecheck --base="$BASE" --parallel=4
       - run: cargo fmt --all -- --check
       - name: Install system dependencies for Rust crates
         run: sudo apt-get update && sudo apt-get install -y libudev-dev

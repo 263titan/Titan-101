@@ -31,8 +31,6 @@
     ],
     "icon": "build/icon.ico",
     "artifactName": "${productName}-${version}-${arch}.${ext}",
-    "certificateFile": "${env.WIN_CERTIFICATE_FILE}",
-    "certificatePassword": "${env.WIN_CERTIFICATE_PASSWORD}",
     "signAndEditExecutable": true,
     "signDlls": true,
     "publisherName": "Titan Technologies"
@@ -59,7 +57,7 @@
     "notarize": {
       "teamId": "${env.APPLE_TEAM_ID}",
       "appleId": "${env.APPLE_ID}",
-      "appleIdPassword": "${env.APPLE_PASSWORD}"
+      "appleIdPassword": "${env.APPLE_APP_SPECIFIC_PASSWORD}"
     }
   },
   "linux": {
