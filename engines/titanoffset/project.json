@@ -36,6 +36,7 @@
     "lint": {
       "executor": "nx:run-commands",
       "options": {
+        "forwardAllArgs": false,
         "command": "cargo clippy -p titanoffset -- -D warnings",
         "cwd": "."
       },

@@ -44,6 +44,7 @@
     "lint": {
       "executor": "nx:run-commands",
       "options": {
+        "forwardAllArgs": false,
         "command": "cargo clippy -p colorvision-server -- -D warnings",
         "cwd": "."
       },

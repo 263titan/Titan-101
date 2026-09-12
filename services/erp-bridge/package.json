@@ -1,0 +1,16 @@
+{
+  "name": "@titan/erp-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/main.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.app.json",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.4"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.3"
+  }
+}

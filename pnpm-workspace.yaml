@@ -19,6 +19,19 @@ blockExoticSubdeps: false
 
 overrides:
   esbuild: "0.28.1"
+  # Nx toolchain must resolve to a single version: mixed @nx/* minors crash
+  # the Nx project-graph plugins (e.g. @nx/js 23.2.x with nx 23.1.x).
+  nx: "23.1.1"
+  "@nx/devkit": "23.1.1"
+  "@nx/esbuild": "23.1.1"
+  "@nx/eslint": "23.1.1"
+  "@nx/eslint-plugin": "23.1.1"
+  "@nx/expo": "23.1.1"
+  "@nx/jest": "23.1.1"
+  "@nx/js": "23.1.1"
+  "@nx/node": "23.1.1"
+  "@nx/react": "23.1.1"
+  "@nx/workspace": "23.1.1"
   adm-zip: "0.6.0"
   fast-xml-parser: "5.10.1"
   uuid: "14.0.1"

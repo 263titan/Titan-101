@@ -79,7 +79,8 @@ jobs:
           BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="origin/main"; fi
           AFFECTED=$(pnpm nx show projects --affected --base="$BASE")
-          TS_PROJS=$(echo "$AFFECTED" | grep -v -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor|titanrippen)' | tr '\n' ',' | sed 's/,$//' || true)
+          # titanrippen needs MSVC; titan-mobile-sync needs EAS cloud (see mobile-release.yml).
+          TS_PROJS=$(echo "$AFFECTED" | grep -v -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor|titanrippen|titan-mobile-sync)' | tr '\n' ',' | sed 's/,$//' || true)
           RUST_PROJS=$(echo "$AFFECTED" | grep -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor)' | tr '\n' ',' | sed 's/,$//' || true)
           echo "ts=$TS_PROJS" >> $GITHUB_OUTPUT
           echo "rust=$RUST_PROJS" >> $GITHUB_OUTPUT
