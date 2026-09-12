@@ -1,0 +1,104 @@
+name: New Driver Request
+description: Request support for a new hardware device or plotter controller
+title: "🚀 Add support for [Device Brand/Controller]"
+labels: ["hardware", "driver"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to request support for a new plotter, cutter, or hardware controller in the Titan Production Suite.
+
+  - type: input
+    id: device-name
+    attributes:
+      label: Device Brand / Controller Name
+      description: Full commercial name of the device (e.g., "Graphtec CE7000-120")
+      placeholder: "e.g., AM.CO.ZA V-Smart V3"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: connection-type
+    attributes:
+      label: Connection Type
+      description: How does the device connect to the host?
+      options:
+        - USB Bulk
+        - USB Serial
+        - Serial RS-232
+        - Ethernet / TCP Socket
+        - Bluetooth / Wireless
+    validations:
+      required: true
+
+  - type: input
+    id: vendor-id
+    attributes:
+      label: USB Vendor ID (Optional)
+      description: USB Vendor ID in hexadecimal format (e.g., 0483)
+      placeholder: "0483"
+
+  - type: input
+    id: product-id
+    attributes:
+      label: USB Product ID (Optional)
+      description: USB Product ID in hexadecimal format (e.g., 5448)
+      placeholder: "5448"
+
+  - type: input
+    id: baud-rate
+    attributes:
+      label: Baud Rate (Optional)
+      description: Serial communication baud rate (e.g., 115200, 921600)
+      placeholder: "115200"
+
+  - type: dropdown
+    id: protocol
+    attributes:
+      label: Primary Protocol
+      description: What protocol does the device speak?
+      options:
+        - HPGL / HPGL2
+        - GPGL
+        - Teneth Princess
+        - PNC300 (Roland)
+        - Summa Command Language
+        - TCP Socket Streaming
+        - Custom / Proprietary
+    validations:
+      required: true
+
+  - type: dropdown
+    id: camera-alignment
+    attributes:
+      label: Optical Alignment Camera Type (Optional)
+      description: What type of camera or sensor is used for registration mark detection?
+      options:
+        - None
+        - OpenCV-compatible USB Camera
+        - Infrared Sensor
+        - Laser Alignment Module
+        - Custom Hardware
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Additional Details
+      description: Any technical specifications, firmware versions, sample files, or documentation links that would help implement driver support.
+      placeholder: |
+        - Firmware version:
+        - Sample artwork:
+        - Documentation URL:
+        - Known quirks:
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: acknowledgements
+    attributes:
+      label: Acknowledgements
+      options:
+        - label: I have verified the device is not already listed in the [Hardware Compatibility Matrix](https://github.com/263titan/Titan-101/blob/main/README.md)
+          required: true
+        - label: I understand that hardware support is scoped to supported plotters, printers, and cameras as defined in the project goals
+          required: true
