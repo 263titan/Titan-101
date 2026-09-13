@@ -27,6 +27,7 @@ nest-engine = { path = "../nest-engine" }
 titan-rip = { path = "../titan-rip" }
 titan-imagedecode = { path = "../titan-imagedecode" }
 motion-hal = { path = "../motion-hal" }
+telemetry-engine = { path = "../telemetry-engine" }
 
 [build-dependencies]
 napi-build = "2"

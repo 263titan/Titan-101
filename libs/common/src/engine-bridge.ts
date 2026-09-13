@@ -190,6 +190,91 @@ export interface HardwareStats {
   errors: number;
 }
 
+// ── Telemetry & degradation types ────────────────────────────────────────────
+
+/** One sensor reading on a device. */
+export interface SensorSample {
+  timestampMs: number;
+  temperatureC: number;
+  voltageV: number;
+  vibrationMmS: number;
+  dutyCyclePct: number;
+}
+
+/** Input bundle for `estimateHealthIndex`. */
+export interface HealthIndexParams {
+  samples: SensorSample[];
+}
+
+/** Composite 0–100 health score over a telemetry window. */
+export interface HealthIndexScore {
+  overall: number;
+  temperature: number;
+  voltage: number;
+  vibration: number;
+  dutyCycle: number;
+  status: 'good' | 'warning' | 'critical';
+}
+
+/** Two-parameter Weibull fit result. */
+export interface WeibullParameters {
+  beta: number;
+  eta: number;
+}
+
+/** Historical health point for RUL fitting. */
+export interface HealthObservation {
+  operatingHours: number;
+  health: number;
+}
+
+/** Remaining-useful-life forecast over a health history. */
+export interface RulPrediction {
+  remainingHours: number;
+  optimisticHours: number;
+  pessimisticHours: number;
+  confidence: number;
+  failureProbability30d: number;
+  slopePerHour: number;
+  trend: 'improving' | 'stable' | 'degrading';
+}
+
+/** Weibull-based printhead end-of-life forecast (family curve). */
+export interface PrintheadLifeInfo {
+  healthPercent: number;
+  remainingHours: number;
+  etaHours: number;
+  serviceDueHours: number;
+  failureProbability30d: number;
+}
+
+/** Piezo pulse-fatigue estimate for a printhead. */
+export interface PrintheadLifeEstimate {
+  healthIndex: number;
+  fatigueExponent: number;
+  pulseRatio: number;
+}
+
+/** One temperature reading in a warmup series. */
+export interface ThermalShockSample {
+  temperatureC: number;
+  elapsedSecondsSincePrevious: number;
+}
+
+/** Thermal-shock accumulator state (dT/dt tracking). */
+export interface ThermalShockState {
+  accumulator: number;
+  maxRateCPerMin: number;
+  stressIndex: number;
+}
+
+/** Drive-voltage compensation for degraded piezo elasticity. */
+export interface DriveVoltageCompensation {
+  offsetV: number;
+  driveVoltageV: number;
+  updatedVelocityMS: number;
+}
+
 // ── Native module (loaded via N-API) ─────────────────────────────────────────
 // The actual .node binary is loaded at runtime. This interface describes the API.
 
@@ -240,6 +325,15 @@ interface NativeBridge {
   parseIccHeader(data: number[]): IccProfile | { error: string };
   inferSpectralFromRgb(pixels: number[], substrateReflectance?: number, inkDensityTarget?: number, illuminant?: string): unknown;
   verifyG7Neutrality(npdc: [number, number][]): [boolean, number];
+
+  // Telemetry & degradation
+  estimateHealthIndex(samples: SensorSample[]): HealthIndexScore | null;
+  fitWeibullCurve(lifetimes: number[]): WeibullParameters | null;
+  predictRemainingLife(history: HealthObservation[], currentHealth: number, currentOperatingHours: number, designLifeHours: number): RulPrediction;
+  predictPrintheadLife(headFamily: string, usageHours: number, dropoutRatio: number, temperatureC: number): PrintheadLifeInfo | null;
+  piezoPulseFatigueIndex(headFamily: string, totalPulses: number, thermalDeltaSumC: number, driveVoltageV?: number, initialHealth?: number): PrintheadLifeEstimate | null;
+  thermalShockAccumulator(samples: ThermalShockSample[], initialAccumulator?: number): ThermalShockState;
+  driveVoltageOffset(elasticity: number, measuredVelocityMS: number, targetVelocityMS: number): DriveVoltageCompensation;
 
   // Batch
   engineVersions(): EngineVersions;
@@ -348,6 +442,75 @@ export const color = {
   inferSpectralFromRgb: (pixels: number[], substrateReflectance?: number, inkDensityTarget?: number, illuminant?: string) =>
     loadNative().inferSpectralFromRgb(pixels, substrateReflectance, inkDensityTarget, illuminant),
   verifyG7: (npdc: [number, number][]) => loadNative().verifyG7Neutrality(npdc),
+};
+
+/** Telemetry engine — composite health, Weibull fitting, RUL, printhead life */
+export const telemetry = {
+  version: () => '0.1.0',
+
+  /** Composite health index (0–100) over a telemetry window. */
+  estimateHealthIndex: (params: HealthIndexParams): number =>
+    loadNative().estimateHealthIndex(params.samples)?.overall ?? 0,
+
+  /** Maximum-likelihood Weibull fit over observed lifetimes. */
+  fitWeibullCurve: (data: number[]): WeibullParameters =>
+    loadNative().fitWeibullCurve(data) ?? { beta: 0, eta: 0 },
+
+  /** Full-featured RUL forecast when operating-hours metadata is available. */
+  rul: (
+    history: HealthObservation[],
+    currentHealth: number,
+    currentOperatingHours: number,
+    designLifeHours: number,
+  ): RulPrediction =>
+    loadNative().predictRemainingLife(history, currentHealth, currentOperatingHours, designLifeHours),
+
+  /** RUL forecast from a health series alone; operating hours drive the fit. */
+  predictRemainingLife: (data: HealthObservation[]): RulPrediction => {
+    const last = data[data.length - 1];
+    const currentHealth = last?.health ?? 100;
+    const currentOperatingHours = last?.operatingHours ?? 0;
+    const maxHours = data.reduce((m, o) => Math.max(m, o.operatingHours), 0);
+    const designLifeHours = Math.max(2000, maxHours * 2);
+    return loadNative().predictRemainingLife(data, currentHealth, currentOperatingHours, designLifeHours);
+  },
+
+  /** Weibull-family printhead forecast for the given head family. */
+  predictPrintheadLifeInfo: (
+    headFamily: 'eco-solvent' | 'latex' | 'uv',
+    usageHours: number,
+    dropoutRatio = 0,
+    temperatureC = 25,
+  ): PrintheadLifeInfo | null =>
+    loadNative().predictPrintheadLife(headFamily, usageHours, dropoutRatio, temperatureC),
+
+  /** Piezo pulse-fatigue estimate:
+   * `H = H₀·exp(−[α(N/N_max)² + β·ΣΔT + γ·P])` at nominal drive. */
+  predictPrintheadLife: (pulses: number, thermalDelta: number): PrintheadLifeEstimate =>
+    loadNative().piezoPulseFatigueIndex('eco-solvent', pulses, thermalDelta) ??
+    { healthIndex: 0, fatigueExponent: 0, pulseRatio: 0 },
+
+  /** Piezo pulse-fatigue index for an explicit head family / conditions. */
+  piezoPulseFatigueIndex: (
+    headFamily: 'eco-solvent' | 'latex' | 'uv',
+    totalPulses: number,
+    thermalDeltaSumC: number,
+    driveVoltageV?: number,
+    initialHealth?: number,
+  ): PrintheadLifeEstimate | null =>
+    loadNative().piezoPulseFatigueIndex(headFamily, totalPulses, thermalDeltaSumC, driveVoltageV, initialHealth),
+
+  /** Thermal-shock accumulator over a warmup temperature series (dT/dt). */
+  thermalShockAccumulator: (samples: ThermalShockSample[], initialAccumulator?: number): ThermalShockState =>
+    loadNative().thermalShockAccumulator(samples, initialAccumulator),
+
+  /** Drive-voltage boost to hold target drop velocity at degraded elasticity. */
+  driveVoltageOffset: (
+    elasticity: number,
+    measuredVelocityMS: number,
+    targetVelocityMS: number,
+  ): DriveVoltageCompensation =>
+    loadNative().driveVoltageOffset(elasticity, measuredVelocityMS, targetVelocityMS),
 };
 
 /** Kernel engine — GPU acceleration, zero-copy memory, real-time I/O, hardware */

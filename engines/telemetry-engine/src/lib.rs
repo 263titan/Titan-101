@@ -1,7 +1,18 @@
 //! Titan Telemetry Engine
 //!
-//! High-throughput machine metrics aggregator.
-//! Tracks machine uptime, error codes, hardware wear, and ink/media consumption.
+//! High-throughput machine metrics aggregator plus the predictive analytics
+//! core for Digital Twin (v0.2.0):
+//!
+//! - `aggregate` — uptime, error codes, hardware wear, ink/media consumption.
+//! - `weibull` — two-parameter Weibull lifetime model with MLE fitting.
+//! - `health` — composite 0–100 health index over live sensor telemetry.
+//! - `degradation` — per-fleet printhead degradation curves and life forecasts.
+//! - `rul` — remaining-useful-life forecasts over smoothed health history.
+
+pub mod degradation;
+pub mod health;
+pub mod rul;
+pub mod weibull;
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

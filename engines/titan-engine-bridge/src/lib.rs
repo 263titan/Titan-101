@@ -16,6 +16,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 // Zero-copy mmap ring-buffer IPC primitives (RFC: docs/architecture/zero-copy-ipc.md).
 pub mod ipc;
 
+// Telemetry & degradation-engine bindings (Digital Twin — health index, RUL, head life).
+pub mod telemetry;
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // Common types
 // ═══════════════════════════════════════════════════════════════════════════════
