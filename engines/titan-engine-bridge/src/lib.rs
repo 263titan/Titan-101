@@ -1670,6 +1670,7 @@ pub fn screen_buffer_titan_auto(
                     "savedPercent": ink.saved_percent(),
                     "cmyTotalPicoL": ink.cmy_total_pico_l,
                     "totalArea": ink.total_area,
+                    "perChannelPicoL": ink.per_channel_pico_l,
                 },
                 "ok": true,
             })
@@ -1745,6 +1746,7 @@ pub fn screen_buffer_titan_auto_ring(
                 "savedPercent": ink.saved_percent(),
                 "cmyTotalPicoL": ink.cmy_total_pico_l,
                 "totalArea": ink.total_area,
+                "perChannelPicoL": ink.per_channel_pico_l,
             },
         }),
         Err(ipc::ringbuf::RingError::Full) => {

@@ -196,7 +196,7 @@ impl Default for JobProfile {
 }
 
 /// Ink accounting result.
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct InkEstimate {
     /// Total ink dispensed (picoliters-equivalent of largest drop).
     pub cmy_total_pico_l: f64,
@@ -206,6 +206,8 @@ pub struct InkEstimate {
     pub total_area: f64,
     /// Cost relative to naive coverage (percent).
     pub cost_percent: f64,
+    /// Per-channel dispensed ink (picoliters), channel order matches raster.
+    pub per_channel_pico_l: Vec<f64>,
 }
 
 impl InkEstimate {
@@ -1103,7 +1105,7 @@ impl ScreeningEngine {
     #[must_use]
     pub fn estimate_ink(
         dst: &[u8],
-        _channels: usize,
+        channels: usize,
         cfg: &ScreenConfig,
         drops: &DropSpec,
         expected: usize,
@@ -1115,11 +1117,14 @@ impl ScreeningEngine {
         let drop_pl = f64::from(drops.max_drop_pl());
         let mut actual = 0.0f64;
         let mut naive = 0.0f64;
+        let ch = channels.max(1);
+        let mut per_channel = vec![0.0f64; ch];
 
-        for &v in &dst[..expected.min(dst.len())] {
+        for (i, &v) in dst[..expected.min(dst.len())].iter().enumerate() {
             let frac = v as f64 / max_val;
             actual += frac * drop_pl;
             naive += drop_pl;
+            per_channel[i % ch] += frac * drop_pl;
         }
 
         InkEstimate {
@@ -1131,6 +1136,7 @@ impl ScreeningEngine {
             } else {
                 100.0
             },
+            per_channel_pico_l: per_channel,
         }
     }
 
