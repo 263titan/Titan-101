@@ -132,6 +132,20 @@ Validation: `cargo check -p titan-engine-bridge` clean, `cargo clippy -p titan-e
 
 **Network-gated follow-up (wgpu):** wiring an actual wgpu pipeline requires `wgpu` (and its tree: `wgpu-core`, `wgpu-hal`, `naga`, `ash`/vulkan, `gpu-descriptor`, `pollster`, etc.). None of those crates are in the offline `~/.cargo` registry (`Cargo.lock` has no entries; only `winapi`'s `d3d12.rs` header is present), so the `gpu = ["dep:wgpu"]` Cargo feature and the pipeline construction are deferred until the registry is reachable. `ComputeKernelDispatcher` is the seam it drops into. Recorded in `docs/guides/roadmap.md`.
 
+## Device health pipeline (v0.2.0)
+
+The Digital Twin & Predictive Maintenance path (GitHub v0.2.0 milestone) ships a live device-health and RUL pipeline across four layers:
+
+- `engines/telemetry-engine/src/degradation.rs` — physics degradation models: piezo pulse-fatigue index (per head-family constants), thermal-shock accumulator, dynamic drive-voltage offset, and RUL prediction via Weibull-style degradation with exponential smoothing. Exported through the N-API bridge (`libs/common/src/engine-bridge.ts`) with 12 bridge tests; `cargo fmt`/`clippy -D warnings` clean.
+- `services/production-intel` — `ForecastHealth` layer computing RUL with dynamic 90/10 % confidence bands across 3 head families (eco-solvent / latex / uv), persisted to SQLite.
+- `services/titandaemon` — `DeviceHealthPipeline` consumes `DeviceSyncClient.streamConnectedDevices`, evaluates the N-API models, and persists to `HealthStore` (`health_observations` + `rul_forecasts`, WAL mode, default `~/.titan/titandaemon/health.db`). Health events and RUL forecasts are forwarded to the telemetry bridge as `device:health-event` / `device:rul-forecast` streams.
+- `libs/networking` — `DaemonLifecycleClient.subscribeDeviceHealth` / `subscribeDeviceRulForecasts` typed subscriptions; main-process IPC channels (`daemon:device-health-subscribe` / `daemon:device-health-unsubscribe`) push `daemon:device-health-event` / `daemon:device-rul-forecast` through the preload bridge.
+- `apps/titan-printsync` — `DeviceHealthPanel` (RIP workspace Health tab) renders the composite H(t) gauge with piezo fatigue, thermal shock, drive delta-V, velocity, RUL + confidence band, and 30-day failure risk.
+
+Verification: titandaemon 60 tests (6 `health-store` + 4 `device-health-pipeline` + telemetry-bridge buffer tests), networking, common, production-intel suites, and printsync lint/test all green; `pnpm nx affected:build --base=origin/main` builds 22/24 projects clean (the 2 exceptions are pre-existing environmental: `titanrippen`'s Linux-only cmake `2>/dev/null` invocation cannot run on Windows, and `titan-mobile-sync` requires `eas-cli`, not installed locally).
+
+Remaining v0.2.0 work is tracked in GitHub: plotvision-engine nozzle-detection wiring into degradation curves (#10), dashboard alerts + historical trend charts (#12), consumable lifecycle management (#9), proactive maintenance scheduling (#11).
+
 ## Nx compatibility
 
 The repository still contains Nx project metadata, but current Nx graph processing calls a TypeScript compiler API that changed in TypeScript 7. Root build, test, lint, and typecheck commands therefore use direct package tools rather than relying on Nx task graph execution. `pnpm run graph` is not a supported validation path until Nx publishes TypeScript 7-compatible graph support.

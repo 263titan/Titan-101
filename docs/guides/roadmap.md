@@ -124,6 +124,25 @@
 
 ---
 
+## Phase 7 — Digital Twin & Predictive Maintenance (v0.2.0) 🚧
+**Goal:** Device health forecasting, printhead degradation modeling, real-time telemetry dashboard, consumable lifecycle, proactive maintenance.
+
+### Milestones
+- [x] `engines/telemetry-engine` — Physics degradation models: piezo pulse-fatigue index, thermal-shock accumulator, drive-voltage offset, RUL prediction (N-API exports + TS wrappers) (`234fd10`)
+- [x] `services/production-intel` — `ForecastHealth` RUL layer (3 head families: eco-solvent / latex / uv; dynamic 90/10 % confidence band) + `health_forecasts` SQLite persistence (`b9fa14e`)
+- [x] `services/titandaemon` — `DeviceHealthPipeline` consuming the device sync stream + `HealthStore` SQLite persistence (`health_observations` + `rul_forecasts`, WAL) (`9a862f7`)
+- [x] `libs/networking` — Telemetry bridge streams `device:health-event` / `device:rul-forecast`; `DaemonLifecycleClient.subscribeDeviceHealth` / `subscribeDeviceRulForecasts` + main-process IPC channels (`948b7f7`)
+- [x] `apps/titan-printsync` — Live `DeviceHealthPanel` dashboard (composite H(t) gauge, piezo fatigue, thermal shock, drive delta-V, RUL + confidence band + 30-day risk) in the RIP workspace Health tab (`1942d4c`)
+- [ ] `engines/plotvision-engine` — Nozzle detection / missing-jet wiring into printhead degradation curves
+- [ ] Dashboard alert feed with severity levels + 24h / 7d / 30d historical trend charts
+- [ ] Consumable lifecycle management (#9) — installation tracking, depletion prediction, alerts
+- [ ] Proactive maintenance scheduling (#11) — daily scheduler, maintenance-window API, production-calendar integration, history tracking
+
+**Estimated Duration:** 4 months
+**Started:** 2026-09-13
+
+---
+
 ## Build Status Summary
 
 | Layer | Components | Status |
@@ -143,4 +162,5 @@
 | **Test Expansion** | 168 new TS tests across 7 services | 340 Rust + 231 TS tests total |
 | **Plotsync Decomposition** | Monolith (2,684 lines) decomposed to 17 modules | Complete |
 | **N-API Bridge Wiring** | 11 path handlers wired to N-API bridge + PrintSync screening wired to titan-rip (synthetic-gradient + inline-dither placeholders removed) | Complete |
+| **Digital Twin (v0.2.0)** | telemetry-engine physics models, production-intel ForecastHealth, titandaemon DeviceHealthPipeline + HealthStore, networking device-health subscriptions, printsync DeviceHealthPanel | Delivered 2026-09-13; plotvision nozzle wiring, dashboard alerts + trend charts, consumables (#9), maintenance scheduling (#11) remain |
 | **Structured Logger Migration** | 8 files migrated to structured logger | Complete |
