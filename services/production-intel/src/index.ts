@@ -7,6 +7,9 @@
 
 import * as grpc from '@grpc/grpc-js';
 import http from 'http';
+import os from 'os';
+import path from 'path';
+import fs from 'fs';
 import {
 createLogger,
   generateId,
@@ -28,6 +31,7 @@ import {
 import type { JobStatus, JobType, JobPriority, JobCost, DeviceState } from '@titan/common';
 import { predictComponentMaintenance } from './predictive-model';
 import type { HealthObservation } from './predictive-model';
+import { HealthStore } from './health-store.js';
 import { scoreNestingEfficiency, optimizeNesting, scoreBatchNesting } from './nesting-engine';
 import type { NestingJob } from './nesting-engine';
 
@@ -546,12 +550,17 @@ class ProductionIntelService {
   private readonly devices: StoredDevice[];
   private readonly jobs: StoredJob[];
   private readonly healthHistory: Map<string, DeviceHealthEntry[]>;
+  private readonly healthStore: HealthStore;
 
-  constructor() {
+  constructor(dataDir?: string) {
     this.devices = generateDevices();
     this.jobs = generateJobHistory(this.devices);
     this.healthHistory = new Map();
     this.seedHealthHistory();
+    const dir = dataDir ?? path.join(os.homedir(), '.titan', 'production-intel');
+    fs.mkdirSync(dir, { recursive: true });
+    this.healthStore = new HealthStore(path.join(dir, 'intel.db'));
+    this.backfillStore();
     log.info('ProductionIntel initialized', {
       devices: this.devices.length,
       historicalJobs: this.jobs.length,
@@ -577,6 +586,56 @@ class ProductionIntelService {
       }
       this.healthHistory.set(device.id, entries);
     }
+  }
+
+  /**
+   * Persist the seeded in-memory history on first run so predictions and
+   * trends are backed by durable rows from then on. Later observations
+   * arrive via RecordHealthObservation and accumulate in the same table.
+   */
+  private backfillStore(): void {
+    if (this.healthStore.count() > 0) return;
+    for (const device of this.devices) {
+      const entries = this.healthHistory.get(device.id) ?? [];
+      entries.forEach((entry, i) => {
+        this.healthStore.recordObservation({
+          deviceId: device.id,
+          timestamp: Date.now() - (entries.length - i) * 86400000,
+          health: entry.health,
+          trend: entry.trend,
+          jobCount: Math.round(device.totalJobs * (i / Math.max(1, entries.length))),
+          operatingHours: i * 24,
+          source: 'seed',
+        });
+      });
+    }
+  }
+
+  /** Observation series for RUL math: durable store rows first, seed fallback. */
+  private observationSeries(device: StoredDevice): HealthObservation[] {
+    const stored = this.healthStore.getHistory(device.id, 90);
+    if (stored.length > 0) {
+      return stored.map((row) => ({
+        timestamp: row.timestamp,
+        health: row.health,
+        jobCount: row.jobCount,
+        operatingHours: row.operatingHours,
+      }));
+    }
+    const history = this.healthHistory.get(device.id) ?? [];
+    return history.map((entry, i) => ({
+      timestamp: Date.now() - (history.length - i) * 86400000,
+      health: entry.health,
+      jobCount: Math.round(device.totalJobs * (i / Math.max(1, history.length))),
+      operatingHours: i * 24,
+    }));
+  }
+
+  /** Health values (newest last) for trend math, store-first. */
+  private historyHealths(deviceId: string): number[] {
+    const stored = this.healthStore.getHistory(deviceId, 10);
+    if (stored.length > 0) return stored.map((row) => row.health);
+    return (this.healthHistory.get(deviceId) ?? []).map((entry) => entry.health);
   }
 
   // â”€â”€ RPC: AnalyzeThroughput â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -706,13 +765,7 @@ class ProductionIntelService {
     const device = this.devices.find(d => d.id === request.deviceId);
     if (!device) return null;
 
-    const history = this.healthHistory.get(device.id) ?? [];
-    const observations: HealthObservation[] = history.map((entry, i) => ({
-      timestamp: Date.now() - (history.length - i) * 86400000,
-      health: entry.health,
-      jobCount: Math.round(device.totalJobs * (i / history.length)),
-      operatingHours: i * 24,
-    }));
+    const observations: HealthObservation[] = this.observationSeries(device);
 
     const predictions: Array<Record<string, unknown>> = [];
 
@@ -1080,14 +1133,14 @@ class ProductionIntelService {
         ? device.recentJobTimes.reduce((a, b) => a + b, 0) / device.recentJobTimes.length
         : 0;
 
-      const history = this.healthHistory.get(device.id) ?? [];
+      const history = this.historyHealths(device.id);
       let trend: 'improving' | 'stable' | 'degrading' = 'stable';
       if (history.length >= 2) {
         const recent = history.slice(-5);
         const earlier = history.slice(-10, -5);
         if (recent.length > 0 && earlier.length > 0) {
-          const recentAvg = recent.reduce((s, e) => s + e.health, 0) / recent.length;
-          const earlierAvg = earlier.reduce((s, e) => s + e.health, 0) / earlier.length;
+          const recentAvg = recent.reduce((s, e) => s + e, 0) / recent.length;
+          const earlierAvg = earlier.reduce((s, e) => s + e, 0) / earlier.length;
           if (recentAvg > earlierAvg + 2) trend = 'improving';
           else if (recentAvg < earlierAvg - 2) trend = 'degrading';
         }
@@ -1193,6 +1246,30 @@ class ProductionIntelService {
       overallFleetHealth,
       alerts,
     };
+  }
+
+  // ── RPC: RecordHealthObservation ───────────────────────────────────────
+
+  recordHealthObservation(request: {
+    deviceId: string;
+    health: number;
+    trend?: 'improving' | 'stable' | 'degrading';
+    jobCount?: number;
+    operatingHours?: number;
+  }): Record<string, unknown> {
+    const device = this.devices.find(d => d.id === request.deviceId);
+    if (!device) return { ok: false, error: `Device '${request.deviceId}' not found` };
+    const timestamp = Date.now();
+    const id = this.healthStore.recordObservation({
+      deviceId: device.id,
+      timestamp,
+      health: Math.max(0, Math.min(100, request.health)),
+      trend: request.trend ?? 'stable',
+      jobCount: request.jobCount ?? device.totalJobs,
+      operatingHours: request.operatingHours ?? 0,
+      source: 'api',
+    });
+    return { ok: true, id, deviceId: device.id, timestamp };
   }
 
   // â”€â”€ RPC: StreamMetrics (server-streaming) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -1425,6 +1502,7 @@ async function main(): Promise<void> {
       OptimizeSchedule: mkMethod('/titan.productionintel.v1.ProductionIntel/OptimizeSchedule'),
       AnalyzeCosts: mkMethod('/titan.productionintel.v1.ProductionIntel/AnalyzeCosts'),
       GetDeviceHealth: mkMethod('/titan.productionintel.v1.ProductionIntel/GetDeviceHealth'),
+      RecordHealthObservation: mkMethod('/titan.productionintel.v1.ProductionIntel/RecordHealthObservation'),
       StreamMetrics: mkMethod('/titan.productionintel.v1.ProductionIntel/StreamMetrics', true),
       ScoreNesting: mkMethod('/titan.productionintel.v1.ProductionIntel/ScoreNesting'),
       OptimizeNesting: mkMethod('/titan.productionintel.v1.ProductionIntel/OptimizeNesting'),
@@ -1525,6 +1603,31 @@ async function main(): Promise<void> {
           cb(null, result);
         } catch (e) {
           log.error('GetDeviceHealth failed', e instanceof Error ? e : undefined);
+          cb({ code: grpc.status.INTERNAL, message: 'Internal error' });
+        }
+      },
+
+      RecordHealthObservation: (
+        call: grpc.ServerUnaryCall<Record<string, unknown>, unknown>,
+        cb: grpc.sendUnaryData<unknown>,
+      ) => {
+        try {
+          const req = call.request as {
+            deviceId: string;
+            health: number;
+            trend?: 'improving' | 'stable' | 'degrading';
+            jobCount?: number;
+            operatingHours?: number;
+          };
+          log.info('RecordHealthObservation', { deviceId: req.deviceId, health: req.health });
+          const result = service.recordHealthObservation(req);
+          if (!result.ok) {
+            cb({ code: grpc.status.NOT_FOUND, message: String(result.error) });
+            return;
+          }
+          cb(null, result);
+        } catch (e) {
+          log.error('RecordHealthObservation failed', e instanceof Error ? e : undefined);
           cb({ code: grpc.status.INTERNAL, message: 'Internal error' });
         }
       },

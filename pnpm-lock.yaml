@@ -1251,13 +1251,28 @@ importers:
       '@grpc/grpc-js':
         specifier: ^1.14.4
         version: 1.14.4
+      better-sqlite3:
+        specifier: ^13.0.1
+        version: 13.0.3
       express:
         specifier: ^5.2.1
         version: 5.2.1(supports-color@10.2.2)
     devDependencies:
+      '@types/better-sqlite3':
+        specifier: ^7.6.13
+        version: 7.6.13
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6
+      '@types/jest':
+        specifier: ^30.0.0
+        version: 30.0.0
+      jest:
+        specifier: ^30.4.2
+        version: 30.4.2(@types/node@26.3.0)(babel-plugin-macros@3.1.0)(esbuild-register@3.6.0(esbuild@0.28.1)(supports-color@10.2.2))(supports-color@10.2.2)
+      typescript:
+        specifier: ~5.8.3
+        version: 5.8.3
 
   services/synctrace:
     dependencies:

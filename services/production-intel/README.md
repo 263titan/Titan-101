@@ -24,7 +24,8 @@ Production Intelligence aggregates telemetry to deliver actionable production in
 - **Nesting efficiency scoring** (`nesting-engine.ts`) — 2D bottom-left-first bin packing, convex hull, rotation optimization.
 - **Ink estimation** (`InkEstimator.ts`).
 - **Analytics & ERP API** (`erp-api.ts`) — 3 mock ERP connectors (SAP, Oracle, QuickBooks-style).
-- Note: analytics currently run against **seeded synthetic data**.
+- **Health history store** (`health-store.ts`) — durable SQLite persistence for device health observations (`~/.titan/production-intel/intel.db`); seeded once on first run, then appended via the `RecordHealthObservation` RPC.
+- Note: device/job catalogs are still **seeded synthetic data**; health observations accumulate real rows once reported.
 
 ## Transport Protocols & Interfaces
 
@@ -33,7 +34,8 @@ Production Intelligence aggregates telemetry to deliver actionable production in
 
 ## Data Storage & State Management
 
-- In-memory/seeded sample data for analytics demonstrations. A durable time-series store is not yet wired.
+- Device health observations persist in SQLite (`health_observations` table); predictions and trends read durable rows first with the seeded in-memory history as fallback.
+- Device/job catalogs remain in-memory seeded sample data for analytics demonstrations.
 
 ## Environment Configuration
 
@@ -56,4 +58,4 @@ pnpm run test -- --testPathPatterns=services/production-intel
 
 ## Dependency Boundaries
 
-- Source imports gRPC and `@titan/common`; no additional runtime deps are declared in `package.json`.
+- Source imports gRPC, `@titan/common`, and `better-sqlite3`; see `package.json` for declared runtime deps.
