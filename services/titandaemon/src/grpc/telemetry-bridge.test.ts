@@ -59,6 +59,27 @@ describe('TelemetryBridge', () => {
       buf.clear();
       expect(buf.size()).toBe(0);
     });
+
+    test('buffers device health and RUL forecast events', () => {
+      const buf = new TelemetryBuffer(100);
+      buf.push({
+        eventType: 'device:health-event',
+        timestamp: new Date().toISOString(),
+        payload: { deviceId: 'dev-1', healthIndex: 80 },
+      });
+      buf.push({
+        eventType: 'device:rul-forecast',
+        timestamp: new Date().toISOString(),
+        payload: { deviceId: 'dev-1', rulHours: 2500 },
+      });
+
+      const health = buf.getByType('device:health-event');
+      expect(health).toHaveLength(1);
+      expect(health[0]!.payload.deviceId).toBe('dev-1');
+      const forecasts = buf.getByType('device:rul-forecast');
+      expect(forecasts).toHaveLength(1);
+      expect(forecasts[0]!.payload.rulHours).toBe(2500);
+    });
   });
 
   describe('TelemetryStore', () => {

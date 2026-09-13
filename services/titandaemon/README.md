@@ -40,7 +40,8 @@ TitanDaemon orchestrates 12 subsystems in a 10-step startup:
 
 ## Public API & Persistence
 
-- `DeviceHealthPipeline` — stream ingest, `health-event` / `rul-forecast` event channels, `getLatest()` / `getObservationHistory(deviceId)` / `getForecast(deviceId)` accessors.
+- `DeviceHealthPipeline` — stream ingest, `health-event` / `rul-forecast` event channels, `getLatest()` / `getObservationHistory(deviceId)` / `getForecast(deviceId)` accessors. Events are forwarded to the gRPC TelemetryBridge as `device:health-event` and `device:rul-forecast`, so dashboard clients can subscribe.
+- `DaemonLifecycleClient` subscription channels — `subscribeDeviceHealth()` / `subscribeDeviceRulForecasts()` filter the `/StreamEvents` stream for the two device telemetry event types.
 - `HealthStore` (SQLite, WAL) — `health_observations(device_id, component, health_index, piezo_fatigue, thermal_shock, drive_voltage_offset, sampled_at)` and `rul_forecasts(device_id, component, rul_hours, confidence, calculated_at)`.
 
 ## Docker

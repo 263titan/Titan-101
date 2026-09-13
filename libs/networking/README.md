@@ -31,6 +31,16 @@ Generated (ts-proto) typed clients for Titan services:
 - `CertSrvClient` — license/introspection (protocols re-exported under namespaces: `truepath`, `certSrv`, `titanflow`, `colorvision`).
 - Shared `grpc/client.ts` connection helpers (creds, `getClient`).
 
+### Daemon Lifecycle Client
+
+`grpc/daemon-client.ts` — `DaemonLifecycleClient` wraps the TitanDaemon NDJSON IPC pipe (discovery / readiness probes) and the JSON-codec telemetry gRPC service (`titan.telemetry.v1.Telemetry`).
+
+- `ping()` / `getServicePort(name)` — IPC discovery + readiness.
+- `getSystemStats()` / `getRecentEvents()` / `getJobTimeline()` — unary telemetry queries.
+- `subscribeEvents(handlers)` — live bidirectional `/StreamEvents` subscription; returns an unsubscribe function.
+- `subscribeDeviceHealth(handlers)` / `subscribeDeviceRulForecasts(handlers)` — filtered live channels for `device:health-event` and `device:rul-forecast`, carrying `DaemonDeviceHealthEvent` / `DaemonRulForecastEvent`.
+- `dispose()` — closes the gRPC channel and IPC pipe.
+
 ```ts
 import { TitanFlowClient } from '@titan/networking/grpc';
 const flow = new TitanFlowClient({ host: 'localhost', port: 50051 });

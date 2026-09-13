@@ -17,6 +17,16 @@ Implemented:
 - **Ink cost estimation** — per-job coverage and cost reporting.
 - **ColorCheck** — baseline color verification (ISO/G7 compliance) via `services/colorvision`.
 - **Substrate presets** and **Production Manager handoff**.
+- **Device health dashboards** — real-time print-head health metrics and RUL forecasts streamed from TitanDaemon via the `daemon:device-health-event` / `daemon:device-rul-forecast` IPC channels (from the DeviceSync + `telemetry-engine` pipeline), materialized in renderer dashboards.
+
+## Main-Process IPC Bridge
+
+`src/main/daemonBridge.ts` exposes TitanDaemon/DeviceSync capabilities to the renderer:
+
+- `daemon:submit-file`, `daemon:cancel-job`, `daemon:get-stats`, `daemon:get-active-jobs`, `daemon:get-health`
+- `daemon:daemon-ping`, `daemon:daemon-status`, `daemon:daemon-subscribe`, `daemon:daemon-unsubscribe`
+- `daemon:device-health-subscribe` / `daemon:device-health-unsubscribe` — subscribe to live `device:health-event`/`device:rul-forecast` streams; pushes arrive on `daemon:device-health-event` and `daemon:device-rul-forecast`.
+- DeviceSync: `daemon:list-devices`, `daemon:get-device-status`, `daemon:discover-devices`, `daemon:send-job-to-device`, `daemon:cancel-device-job`.
 
 ## UI Screen & Feature Matrix
 

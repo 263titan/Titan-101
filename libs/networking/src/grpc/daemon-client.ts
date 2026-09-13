@@ -65,6 +65,29 @@ export interface DaemonTelemetryEvent {
   [key: string]: unknown;
 }
 
+export interface DaemonDeviceHealthEvent {
+  deviceId: string;
+  component: string;
+  headFamily?: string;
+  healthIndex: number;
+  piezoFatigue: number;
+  thermalShock: number;
+  driveVoltageOffset: number;
+  sampledAt: number;
+  [key: string]: unknown;
+}
+
+export interface DaemonRulForecastEvent {
+  deviceId: string;
+  component: string;
+  headFamily?: string;
+  rulHours: number;
+  confidence: number;
+  failureProbability30d: number;
+  calculatedAt: number;
+  [key: string]: unknown;
+}
+
 export interface DaemonEventHandlers {
   onEvent: (event: DaemonTelemetryEvent) => void;
   onError?: (error: grpc.ServiceError) => void;
@@ -283,5 +306,27 @@ export class DaemonLifecycleClient {
       }
       finishOnce(handlers.onEnd);
     };
+  }
+
+  // ── Device health / RUL forecast channels ───────────────────────────
+
+  private subscribeFiltered(eventType: string, handlers: DaemonEventHandlers): () => void {
+    return this.subscribeEvents({
+      onEvent: (event) => {
+        if (event.eventType === eventType) handlers.onEvent(event);
+      },
+      onError: handlers.onError,
+      onEnd: handlers.onEnd,
+    });
+  }
+
+  /** Live device health-index observations (`device:health-event`). */
+  subscribeDeviceHealth(handlers: DaemonEventHandlers): () => void {
+    return this.subscribeFiltered('device:health-event', handlers);
+  }
+
+  /** Live RUL forecasts (`device:rul-forecast`). */
+  subscribeDeviceRulForecasts(handlers: DaemonEventHandlers): () => void {
+    return this.subscribeFiltered('device:rul-forecast', handlers);
   }
 }

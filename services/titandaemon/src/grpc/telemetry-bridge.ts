@@ -23,7 +23,9 @@ export type TelemetryEventType =
   | 'health:report'
   | 'system:heartbeat'
   | 'authority:result'
-  | 'engine:dispatch';
+  | 'engine:dispatch'
+  | 'device:health-event'
+  | 'device:rul-forecast';
 
 export interface TelemetryEvent {
   eventType: TelemetryEventType;
@@ -196,6 +198,10 @@ export class TelemetryBridge extends EventEmitter {
     this.connectedClients.clear();
     this.server?.tryShutdown(() => { /* shutdown complete */ });
     log.info('TelemetryBridge stopped');
+  }
+
+  isRunning(): boolean {
+    return this.server !== null;
   }
 
   // ── Event Ingestion ──────────────────────────────────────────────────────

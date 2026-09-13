@@ -141,6 +141,38 @@ export function setupDaemonBridge(config: DaemonBridgeConfig): void {
     return { subscribed: false };
   });
 
+  // ── Device Health Pipeline Integration ──────────────────────────
+
+  let unsubscribeDeviceHealth: (() => void) | null = null;
+  let unsubscribeDeviceRul: (() => void) | null = null;
+
+  ipcMain.handle('daemon:device-health-subscribe', async () => {
+    if (!titandaemonClient) return { subscribed: false, error: 'TitanDaemon not connected' };
+    try {
+      unsubscribeDeviceHealth?.();
+      unsubscribeDeviceHealth = titandaemonClient.subscribeDeviceHealth({
+        onEvent: (event) => safeSend('daemon:device-health-event', { event }),
+        onError: (err) => safeSend('daemon:device-health-event', { error: err.message }),
+      });
+      unsubscribeDeviceRul?.();
+      unsubscribeDeviceRul = titandaemonClient.subscribeDeviceRulForecasts({
+        onEvent: (event) => safeSend('daemon:device-rul-forecast', { event }),
+        onError: (err) => safeSend('daemon:device-rul-forecast', { error: err.message }),
+      });
+      return { subscribed: true };
+    } catch (err) {
+      return { subscribed: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle('daemon:device-health-unsubscribe', async () => {
+    unsubscribeDeviceHealth?.();
+    unsubscribeDeviceRul?.();
+    unsubscribeDeviceHealth = null;
+    unsubscribeDeviceRul = null;
+    return { subscribed: false };
+  });
+
   // ── DeviceSync Integration ──────────────────────────────────────
 
   ipcMain.handle('daemon:list-devices', async () => {

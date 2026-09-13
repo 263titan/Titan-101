@@ -216,8 +216,26 @@ export class TitanDaemon {
       this.deviceHealth.start();
       this.health.registerService('device-health');
       this.health.updateServiceHealth('device-health', { status: 'healthy' });
-      this.deviceHealth.on('health-event', (event) => log.debug('Device health event', event));
-      this.deviceHealth.on('rul-forecast', (event) => log.debug('Device RUL forecast', event));
+      this.deviceHealth.on('health-event', (event) => {
+        log.debug('Device health event', event);
+        if (this.config.enableTelemetry && this.telemetry.isRunning()) {
+          this.telemetry.pushEvent({
+            eventType: 'device:health-event',
+            timestamp: now(),
+            payload: { ...event, deviceId: event.deviceId },
+          });
+        }
+      });
+      this.deviceHealth.on('rul-forecast', (event) => {
+        log.debug('Device RUL forecast', event);
+        if (this.config.enableTelemetry && this.telemetry.isRunning()) {
+          this.telemetry.pushEvent({
+            eventType: 'device:rul-forecast',
+            timestamp: now(),
+            payload: { ...event, deviceId: event.deviceId },
+          });
+        }
+      });
       log.info('Device Health Pipeline started', { db: this.config.deviceHealthDbPath });
     }
 
