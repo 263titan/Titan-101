@@ -66,6 +66,7 @@ export interface PrintSyncBridgeApi {
       renderingIntent: string;
       screeningMethod: string;
       frequencyLpi: number;
+      deviceModel?: string;
     }) => Promise<{ jobId: string; accepted: boolean }>;
     cancelRip: (jobId: string) => Promise<{ success: boolean; message?: string }>;
   };
@@ -287,6 +288,9 @@ export interface PrintSyncBridgeApi {
     onDeviceCancel: (cb: (data: { deviceId: string; jobId: string }) => void) => () => void;
     daemonPing: () => Promise<{ pong: boolean; timestamp?: string; error?: string }>;
     getDaemonStatus: () => Promise<{ status: Record<string, unknown> | null; error?: string }>;
+    subscribeDaemonTelemetry: () => Promise<{ subscribed: boolean; error?: string }>;
+    unsubscribeDaemonTelemetry: () => Promise<{ subscribed: boolean }>;
+    onDaemonTelemetryEvent: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => () => void;
   };
 }
 
@@ -470,6 +474,13 @@ const api: PrintSyncBridgeApi = {
     },
     daemonPing: () => ipcRenderer.invoke('daemon:daemon-ping'),
     getDaemonStatus: () => ipcRenderer.invoke('daemon:daemon-status'),
+    subscribeDaemonTelemetry: () => ipcRenderer.invoke('daemon:daemon-subscribe'),
+    unsubscribeDaemonTelemetry: () => ipcRenderer.invoke('daemon:daemon-unsubscribe'),
+    onDaemonTelemetryEvent: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, data: { event?: Record<string, unknown>; error?: string }) => cb(data);
+      ipcRenderer.on('daemon:telemetry-event', listener);
+      return () => { ipcRenderer.removeListener('daemon:telemetry-event', listener); };
+    },
   },
 };
 

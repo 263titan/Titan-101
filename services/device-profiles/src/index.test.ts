@@ -6,6 +6,7 @@ import {
   isSupported,
   listModels,
   getCapabilities,
+  getConsumableLimits,
   type ExtendedProfile,
 } from './index.js';
 
@@ -66,5 +67,18 @@ describe('device profile registry', () => {
     expect(seedProfiles([makeProfile('A'), makeProfile('B')])).toBe(2);
     expect(isSupported('A')).toBe(true);
     expect(isSupported('B')).toBe(true);
+  });
+
+  it('returns consumable limits when the profile declares them', () => {
+    const profile = makeProfile('GS-24');
+    profile.consumables = { inkReservoirMl: 220, bladeMaxMeters: 5000 };
+    registerProfile(profile);
+    expect(getConsumableLimits('GS-24')).toEqual({ inkReservoirMl: 220, bladeMaxMeters: 5000 });
+  });
+
+  it('returns undefined limits for unknown models or profiles without limits', () => {
+    registerProfile(makeProfile('GS-24'));
+    expect(getConsumableLimits('GS-24')).toBeUndefined();
+    expect(getConsumableLimits('NOPE-1')).toBeUndefined();
   });
 });

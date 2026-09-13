@@ -10,6 +10,7 @@ import fs from 'fs/promises';
 import fsSync from 'fs';
 import { createRequire } from 'module';
 import { createLogger } from '@titan/common';
+import { getConsumableLimits } from '@titan/device-profiles';
 
 const _require = createRequire(import.meta.url);
 
@@ -36,6 +37,8 @@ export interface RipJobConfig {
   height: number;          // Output pixel height
   dpi: number;
   channels: number;        // 3 (RGB), 4 (CMYK), 6 (CMYK+White+Varnish)
+  /** Optional device model used for profile lookups (media, ink limits). */
+  deviceModel?: string;
   renderingIntent: string; // "perceptual" | "relative" | "saturation" | "absolute"
   blackPointCompensation: boolean;
   screeningMethod: string; // "auto" | "am" | "fm" | "bayer" | "vsdt" | "xmHybrid" | ...
@@ -233,6 +236,22 @@ export interface RipResult {
     spool: number;
   };
   error?: string;
+  /** Job ink usage in milliliters (from the native screener, when reported). */
+  inkUsageMl?: { totalMl: number; perChannelMl: number[] };
+  /** Consumable-limit warnings for the job device model, if any. */
+  consumableWarnings?: string[];
+}
+
+/** Ink accounting surfaced by the native screener (all fields optional —
+ *  older bridge binaries only report cost/saved percentages). */
+export interface ScreenInkEstimate {
+  costPercent: number;
+  savedPercent: number;
+  /** Total dispensed ink in picoliters. */
+  cmyTotalPicoL?: number;
+  /** Per-channel dispensed ink in picoliters, channel order matches raster. */
+  perChannelPicoL?: number[];
+  totalArea?: number;
 }
 
 /** Result of the zero-copy ring auto-screen: metadata only — the screened
@@ -251,7 +270,7 @@ interface RingScreenResult {
   lpi?: number;
   passCount?: number;
   rationale?: string[];
-  ink?: { costPercent: number; savedPercent: number };
+  ink?: ScreenInkEstimate;
 }
 
 /** Ring telemetry snapshot (mirrors the native `ringStats` JSON payload).
@@ -275,6 +294,42 @@ interface RingBufferStats {
 
 // ── Native Bridge (lazy-loaded) ────────────────────────────────────────────
 
+/** Ink estimate from the most recent auto-screen call (reset per pipeline run). */
+let lastScreenInk: ScreenInkEstimate | null = null;
+
+/** Picoliters per milliliter. */
+const PL_PER_ML = 1e9;
+
+/**
+ * Convert a native ink estimate to milliliters and check it against the
+ * device profile's nominal consumable limits. Returns usage + warnings;
+ * warnings are empty when no model or no limits apply.
+ */
+function toInkUsageMl(
+  ink: ScreenInkEstimate | null | undefined,
+  deviceModel: string | undefined,
+): { usage: { totalMl: number; perChannelMl: number[] } | null; warnings: string[] } {
+  const warnings: string[] = [];
+  if (!ink || typeof ink.cmyTotalPicoL !== 'number') return { usage: null, warnings };
+  const perChannelMl = Array.isArray(ink.perChannelPicoL)
+    ? ink.perChannelPicoL.map((pl) => (typeof pl === 'number' ? pl / PL_PER_ML : 0))
+    : [];
+  const usage = { totalMl: ink.cmyTotalPicoL / PL_PER_ML, perChannelMl };
+  if (!deviceModel) return { usage, warnings };
+  const limits = getConsumableLimits(deviceModel);
+  const reservoirMl = limits?.inkReservoirMl;
+  if (typeof reservoirMl === 'number' && reservoirMl > 0) {
+    perChannelMl.forEach((ml, ch) => {
+      if (ml > reservoirMl) {
+        warnings.push(
+          `Channel ${ch} job usage ${ml.toFixed(2)}ml exceeds nominal ${reservoirMl}ml reservoir for '${deviceModel}'`,
+        );
+      }
+    });
+  }
+  return { usage, warnings };
+}
+
 let nativeBridge: {
   transformColorInPlace: (buffer: Buffer, intent: string, bpc: boolean) => Buffer;
   screenBufferInPlace: (
@@ -292,7 +347,7 @@ let nativeBridge: {
     depth?: string;
     lpi?: number;
     rationale?: string[];
-    ink?: { costPercent: number; savedPercent: number };
+    ink?: ScreenInkEstimate;
   };
   screenBufferTitanAutoRing: (
     buffer: Buffer, width: number, height: number,
@@ -706,6 +761,7 @@ async function stageScreen(buffer: Buffer, job: RipJobConfig, bridge: typeof nat
     // so the diagnostics reflect a live, post-commit ring (cursor lag could be
     // the residual un-consumed slot or a backpressure signal).
     logRingTelemetry(bridge, ringName, result.payloadLen);
+    lastScreenInk = result.ink ?? null;
     bridge!.ringCommit(ringName);
     bridge!.ringDestroy(ringName);
     if (result.tier !== 'fallback' && result.rationale) {
@@ -744,6 +800,7 @@ export async function executeRipPipeline(
   const startTime = Date.now();
   const stageTimings = { preflight: 0, decode: 0, color: 0, screen: 0, spool: 0 };
   let buffer: Buffer | null = null;
+  lastScreenInk = null;
 
   const bridge = await loadNativeBridge();
 
@@ -787,6 +844,11 @@ export async function executeRipPipeline(
     buffer = await stageScreen(buffer, job, bridge);
     stageTimings.screen = Date.now() - t3;
     report('screen', 100, `Screening complete in ${stageTimings.screen}ms`, buffer.length);
+    const { usage: inkUsageMl, warnings: consumableWarnings } = toInkUsageMl(lastScreenInk, job.deviceModel);
+    if (inkUsageMl) {
+      report('screen', 100, `Ink usage ${inkUsageMl.totalMl.toFixed(2)}ml`, buffer.length);
+    }
+    for (const warning of consumableWarnings) log.warn('[Pipeline] consumable limit', { warning });
 
     // ── Stage 5: Spool ──
     report('spool', 0, 'Spooling to hardware output...');
@@ -808,6 +870,8 @@ export async function executeRipPipeline(
       bytesOutput: bytesSpooled,
       duration: Date.now() - startTime,
       stages: stageTimings,
+      ...(inkUsageMl ? { inkUsageMl } : {}),
+      ...(consumableWarnings.length > 0 ? { consumableWarnings } : {}),
     };
   } catch (err) {
     // Return buffer to pool even on error

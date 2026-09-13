@@ -119,6 +119,28 @@ export function setupDaemonBridge(config: DaemonBridgeConfig): void {
     }
   });
 
+  let unsubscribeTelemetry: (() => void) | null = null;
+
+  ipcMain.handle('daemon:daemon-subscribe', async () => {
+    if (!titandaemonClient) return { subscribed: false, error: 'TitanDaemon not connected' };
+    try {
+      unsubscribeTelemetry?.();
+      unsubscribeTelemetry = titandaemonClient.subscribeEvents({
+        onEvent: (event) => safeSend('daemon:telemetry-event', { event }),
+        onError: (err) => safeSend('daemon:telemetry-event', { error: err.message }),
+      });
+      return { subscribed: true };
+    } catch (err) {
+      return { subscribed: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle('daemon:daemon-unsubscribe', async () => {
+    unsubscribeTelemetry?.();
+    unsubscribeTelemetry = null;
+    return { subscribed: false };
+  });
+
   // ── DeviceSync Integration ──────────────────────────────────────
 
   ipcMain.handle('daemon:list-devices', async () => {

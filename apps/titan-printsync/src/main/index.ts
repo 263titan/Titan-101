@@ -589,6 +589,7 @@ function registerIpcHandlers(): void {
     blackPointCompensation?: boolean;
     screeningMethod?: string;
     frequencyLpi?: number;
+    deviceModel?: string;
   }) => {
     const jobId = `rip-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
     const abortController = new AbortController();
@@ -607,6 +608,7 @@ function registerIpcHandlers(): void {
       screeningMethod: payload.screeningMethod ?? 'am',
       frequencyLpi: payload.frequencyLpi ?? 175,
       screenAngles: { c: 15, m: 75, y: 0, k: 45 },
+      deviceModel: payload.deviceModel,
       // Merge the prepress engine parameters set from PrepressScreeningPanel.
       // These override the screening kind, total ink limit & VSDT ladder in the
       // native stage (see toScreenConfig in pipeline.ts).

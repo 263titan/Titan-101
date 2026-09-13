@@ -25,6 +25,18 @@ export interface ExtendedProfile {
     maxPressureGrams: number;
     maxToolPositions: number;
   };
+  /**
+   * Nominal consumable limits. All fields optional: absent means the limit
+   * is unknown for this profile, never zero.
+   */
+  consumables?: {
+    /** Nominal ink reservoir capacity in milliliters (per cartridge). */
+    inkReservoirMl?: number;
+    /** Cutter blade life in linear meters of cutting. */
+    bladeMaxMeters?: number;
+    /** Printhead life in milliliters of ink fired. */
+    printheadMaxMl?: number;
+  };
 }
 
 export type PrinterProfile = ExtendedProfile;
@@ -88,4 +100,14 @@ export function getCapabilities(model: string): Record<string, unknown> | undefi
     maxPressureGrams: profile.capabilities.maxPressureGrams,
     maxToolPositions: profile.capabilities.maxToolPositions,
   };
+}
+
+/**
+ * Get nominal consumable limits for a device model, if the profile declares
+ * any. Returns undefined for unknown models or profiles without limits.
+ */
+export function getConsumableLimits(
+  model: string,
+): NonNullable<ExtendedProfile['consumables']> | undefined {
+  return getProfile(model)?.consumables;
 }
