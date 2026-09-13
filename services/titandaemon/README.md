@@ -19,10 +19,11 @@ TitanDaemon is the always-on guardian that monitors connected devices, starts Ti
 - **Health Monitor:** CPU/memory/disk system health, service status tracking, alert history, auto-escalation
 - **Kernel Bridge:** TypeScript interface to `titankernel` Rust engine — GPU acceleration, zero-copy memory, real-time I/O scheduling, hardware communication
 - **Framework Service:** In-process document model (undo/redo, layers, serialization), plugin manager (lifecycle, permissions), script engine (sandboxed VM execution)
+- **Device Health Pipeline:** consumes `devicesync` live sensor telemetry (`StreamConnectedDevices`), evaluates the `telemetry-engine` N-API physics models (piezo pulse-fatigue `H(t)`, thermal-shock accumulator, dynamic drive-voltage offset, RUL via `predictRemainingLife`), and persists observations + RUL forecasts to a SQLite `HealthStore` (`~/.titan/titandaemon/health.db`).
 
 ## Architecture
 
-TitanDaemon orchestrates 11 subsystems in a 9-step startup:
+TitanDaemon orchestrates 12 subsystems in a 10-step startup:
 
 ```
 1. IPC Server (named pipe / Unix socket)
@@ -33,8 +34,14 @@ TitanDaemon orchestrates 11 subsystems in a 9-step startup:
 6. Health Monitor (CPU/memory/disk + service health)
 7. Kernel Bridge (GPU/memory/I/O/hardware → titankernel)
 8. Framework Service (documents/plugins/scripts)
-9. Extended IPC Handlers (expose all subsystems)
+9. Telemetry Bridge (gRPC event streaming) + Device Health Pipeline (sensor → physics → SQLite)
+10. Extended IPC Handlers (expose all subsystems)
 ```
+
+## Public API & Persistence
+
+- `DeviceHealthPipeline` — stream ingest, `health-event` / `rul-forecast` event channels, `getLatest()` / `getObservationHistory(deviceId)` / `getForecast(deviceId)` accessors.
+- `HealthStore` (SQLite, WAL) — `health_observations(device_id, component, health_index, piezo_fatigue, thermal_shock, drive_voltage_offset, sampled_at)` and `rul_forecasts(device_id, component, rul_hours, confidence, calculated_at)`.
 
 ## Docker
 

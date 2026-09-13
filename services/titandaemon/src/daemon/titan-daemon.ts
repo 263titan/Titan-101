@@ -9,11 +9,14 @@ import { DaemonScheduler, buildDefaultTasks } from '../scheduler/daemon-schedule
 import { PrintSpooler } from '../spooler/print-spooler.js';
 import { HotFolderWatchdog } from '../hotfolder/hot-folder-watchdog.js';
 import { HealthMonitor } from '../health/health-monitor.js';
+import { DeviceHealthPipeline } from '../health/device-health-pipeline.js';
 import { KernelBridge } from '../kernel/kernel-bridge.js';
 import { FrameworkService } from '../framework/framework-service.js';
 import { DaemonCore } from '../core/daemon-core.js';
 import { TelemetryBridge } from '../grpc/telemetry-bridge.js';
 import { createLogger, now } from '@titan/common';
+import os from 'os';
+import path from 'path';
 
 const log = createLogger('titandaemon');
 
@@ -29,6 +32,8 @@ export interface DaemonConfig {
   enableFramework: boolean;
   enableDaemonCore: boolean;
   enableTelemetry: boolean;
+  enableDeviceHealth: boolean;
+  deviceHealthDbPath: string;
 }
 
 const DEFAULT_DAEMON_CONFIG: DaemonConfig = {
@@ -43,6 +48,8 @@ const DEFAULT_DAEMON_CONFIG: DaemonConfig = {
   enableFramework: true,
   enableDaemonCore: true,
   enableTelemetry: true,
+  enableDeviceHealth: true,
+  deviceHealthDbPath: path.join(os.homedir(), '.titan', 'titandaemon', 'health.db'),
 };
 
 export class TitanDaemon {
@@ -56,6 +63,7 @@ export class TitanDaemon {
   private readonly framework: FrameworkService;
   private readonly daemonCore: DaemonCore;
   private readonly telemetry: TelemetryBridge;
+  private readonly deviceHealth: DeviceHealthPipeline;
   private readonly config: DaemonConfig;
   private startedAt = now();
 
@@ -76,6 +84,7 @@ export class TitanDaemon {
       enableTelemetry: this.config.enableTelemetry,
     });
     this.telemetry = new TelemetryBridge(this.config.telemetryPort);
+    this.deviceHealth = new DeviceHealthPipeline({ dbPath: this.config.deviceHealthDbPath });
   }
 
   async start(): Promise<void> {
@@ -202,6 +211,16 @@ export class TitanDaemon {
       log.info('Telemetry bridge started', { port: this.config.telemetryPort });
     }
 
+    // ── 9b. Start Device Health Pipeline ──────────────────────────────────
+    if (this.config.enableDeviceHealth) {
+      this.deviceHealth.start();
+      this.health.registerService('device-health');
+      this.health.updateServiceHealth('device-health', { status: 'healthy' });
+      this.deviceHealth.on('health-event', (event) => log.debug('Device health event', event));
+      this.deviceHealth.on('rul-forecast', (event) => log.debug('Device RUL forecast', event));
+      log.info('Device Health Pipeline started', { db: this.config.deviceHealthDbPath });
+    }
+
     // ── 10. Wire DaemonCore to Telemetry + HotFolder ───────────────────────
     if (this.config.enableDaemonCore) {
       this.health.registerService('daemon-core');
@@ -268,6 +287,7 @@ export class TitanDaemon {
     log.info('TitanDaemon shutting down...');
 
     // Stop in reverse order
+    if (this.config.enableDeviceHealth) this.deviceHealth.stop();
     this.telemetry.stop();
     this.framework.stop();
     this.kernel.stop();
@@ -301,6 +321,10 @@ export class TitanDaemon {
           bufferedEvents: this.telemetry.getBuffer().size(),
           storedRecords: this.telemetry.getStore().count(),
         } : 'disabled',
+        deviceHealth: this.config.enableDeviceHealth ? {
+          devicesTracked: this.deviceHealth.getLatest().size,
+          running: this.deviceHealth.isRunning(),
+        } : 'disabled',
       },
     };
   }
@@ -320,4 +344,5 @@ export class TitanDaemon {
   getFramework(): FrameworkService { return this.framework; }
   getDaemonCore(): DaemonCore { return this.daemonCore; }
   getTelemetry(): TelemetryBridge { return this.telemetry; }
+  getDeviceHealth(): DeviceHealthPipeline { return this.deviceHealth; }
 }

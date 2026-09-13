@@ -11,6 +11,7 @@
   "dependencies": {
     "@grpc/grpc-js": "^1.14.4",
     "@titan/common": "workspace:*",
+    "@titan/networking": "workspace:*",
     "better-sqlite3": "^13.0.1",
     "node-cron": "^4.6.0"
   },

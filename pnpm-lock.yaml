@@ -1313,6 +1313,9 @@ importers:
       '@titan/common':
         specifier: workspace:*
         version: link:../../libs/common
+      '@titan/networking':
+        specifier: workspace:*
+        version: link:../../libs/networking
       better-sqlite3:
         specifier: ^13.0.1
         version: 13.0.3
