@@ -20,6 +20,7 @@ DeviceSync is the type-safe TypeScript gRPC service (port **50052**) that abstra
 - **Contract:** [`proto/devicesync.proto`](../../proto/devicesync.proto). RPCs:
   - `StreamConnectedDevices` (server stream), `GetDeviceStatus`, `WatchDevice` (server stream), `ListDevices`
   - `GetCutterProfile`, `SendJob`, `CancelJob`, `LoadDriver`, `StreamRasterTiles`
+- **Sensor telemetry:** `DeviceStatusResponse.sensor_telemetry` carries live readings (temperature, voltage, vibration, duty cycle, motor load, carriage velocity). It is only present when the driver reports real sensors — never synthesized.
 
 ## Data Storage & State Management
 

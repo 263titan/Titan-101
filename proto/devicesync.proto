@@ -55,6 +55,19 @@ message DeviceStatusResponse {
   double job_progress = 12;
   repeated string error_codes = 13;
   int64 last_seen_at = 14;
+  // High-frequency sensor telemetry. Absent when the transport or driver
+  // cannot report live sensors; consumers must treat it as optional.
+  SensorTelemetry sensor_telemetry = 15;
+}
+
+message SensorTelemetry {
+  double temperature_celsius = 1; // Printhead / carriage temperature
+  double voltage_volts = 2; // Head drive voltage
+  double vibration_rms = 3; // Normalized 0..1 vibration level
+  double duty_cycle = 4; // Normalized 0..1 recent duty cycle
+  double motor_load = 5; // Normalized 0..1 motor load
+  double carriage_velocity_mms = 6; // Carriage velocity mm/s
+  int64 sampled_at = 7; // Unix millis when sampled
 }
 
 message InkLevel {

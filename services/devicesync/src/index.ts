@@ -70,6 +70,18 @@ function toDeviceStatusResponse(
     jobProgress: device.jobProgress ?? 0,
     errorCodes: device.errorCodes,
     lastSeenAt: Date.parse(device.lastSeenAt) || 0,
+    // Only present when the driver reported live sensors — never synthesized.
+    ...(device.sensors ? {
+      sensorTelemetry: {
+        temperatureCelsius: device.sensors.temperatureCelsius ?? 0,
+        voltageVolts: device.sensors.voltageVolts ?? 0,
+        vibrationRms: device.sensors.vibrationRms ?? 0,
+        dutyCycle: device.sensors.dutyCycle ?? 0,
+        motorLoad: device.sensors.motorLoad ?? 0,
+        carriageVelocityMms: device.sensors.carriageVelocityMms ?? 0,
+        sampledAt: device.sensors.sampledAt ?? (Date.parse(device.lastSeenAt) || 0),
+      },
+    } : {}),
   };
 }
 
