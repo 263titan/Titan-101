@@ -4,6 +4,7 @@ import { TruePathPanel } from '../TruePathPanel.js';
 import { ArcInterpolationPanel } from '../ArcInterpolationPanel.js';
 import { InkCostAnalyticsPanel } from '../InkCostAnalyticsPanel.js';
 import { DaemonMonitorPanel } from '../DaemonMonitorPanel.js';
+import { DeviceHealthPanel } from '../DeviceHealthPanel.js';
 import { PrinterFleetPanel } from '../PrinterFleetPanel.js';
 import { RipColorInspectorPanel } from '../RipColorInspectorPanel.js';
 import { JobSpoolerQueue } from '../JobSpoolerQueue.js';
@@ -16,7 +17,7 @@ import { useCanvasStore } from '../../store/canvas-store.js';
 import { COLOR_PROFILES, DEFAULT_COLOR_PROFILE } from '../../lib/color-profiles.js';
 import { useArtworkIngest, type IngestResult } from '../../hooks/useArtworkIngest.js';
 import { PlusIcon, StatusBarContent } from './workspace-shared.js';
-import { RightDockerPanel, QueueIcon, PrinterIcon, ColorIcon, FolderIcon, PathIcon, ArcIcon, DollarIcon, TerminalIcon } from '../RightDockerPanel.js';
+import { RightDockerPanel, QueueIcon, PrinterIcon, ColorIcon, FolderIcon, PathIcon, ArcIcon, DollarIcon, TerminalIcon, HealthIcon } from '../RightDockerPanel.js';
 import { PrepressScreeningPanel } from '../rip/PrepressScreeningPanel.js';
 import { PropertiesStrip } from '../PropertiesStrip.js';
 import { WorkspaceStrip } from '../WorkspaceStrip.js';
@@ -120,6 +121,7 @@ export function RIPWorkspace({ onBack }: Props) {
     { id: 'cutpath', label: 'Cut Path', description: 'TruePath contour cut path', icon: <PathIcon /> },
     { id: 'arc', label: 'Arc', description: 'Arc interpolation settings', icon: <ArcIcon /> },
     { id: 'inkcost', label: 'Ink Cost', description: 'Ink cost analytics', icon: <DollarIcon /> },
+    { id: 'health', label: 'Health', description: 'Print-head health & RUL forecasts', icon: <HealthIcon /> },
     { id: 'daemon', label: 'Daemon', description: 'Daemon process monitor', icon: <TerminalIcon /> },
   ];
 
@@ -193,6 +195,13 @@ export function RIPWorkspace({ onBack }: Props) {
               <div className="ps-docker-section">
                 <div className="ps-docker-header">Ink Cost</div>
                 <div className="ps-docker-body"><InkCostAnalyticsPanel /></div>
+              </div>
+            );
+          case 'health':
+            return (
+              <div className="ps-docker-section">
+                <div className="ps-docker-header">Device Health</div>
+                <div className="ps-docker-body"><DeviceHealthPanel /></div>
               </div>
             );
           case 'daemon':

@@ -291,6 +291,10 @@ export interface PrintSyncBridgeApi {
     subscribeDaemonTelemetry: () => Promise<{ subscribed: boolean; error?: string }>;
     unsubscribeDaemonTelemetry: () => Promise<{ subscribed: boolean }>;
     onDaemonTelemetryEvent: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => () => void;
+    subscribeDeviceHealth: () => Promise<{ subscribed: boolean; error?: string }>;
+    unsubscribeDeviceHealth: () => Promise<{ subscribed: boolean }>;
+    onDeviceHealthEvent: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => () => void;
+    onDeviceRulForecast: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => () => void;
   };
 }
 
@@ -480,6 +484,18 @@ const api: PrintSyncBridgeApi = {
       const listener = (_e: Electron.IpcRendererEvent, data: { event?: Record<string, unknown>; error?: string }) => cb(data);
       ipcRenderer.on('daemon:telemetry-event', listener);
       return () => { ipcRenderer.removeListener('daemon:telemetry-event', listener); };
+    },
+    subscribeDeviceHealth: () => ipcRenderer.invoke('daemon:device-health-subscribe'),
+    unsubscribeDeviceHealth: () => ipcRenderer.invoke('daemon:device-health-unsubscribe'),
+    onDeviceHealthEvent: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, data: { event?: Record<string, unknown>; error?: string }) => cb(data);
+      ipcRenderer.on('daemon:device-health-event', listener);
+      return () => { ipcRenderer.removeListener('daemon:device-health-event', listener); };
+    },
+    onDeviceRulForecast: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, data: { event?: Record<string, unknown>; error?: string }) => cb(data);
+      ipcRenderer.on('daemon:device-rul-forecast', listener);
+      return () => { ipcRenderer.removeListener('daemon:device-rul-forecast', listener); };
     },
   },
 };

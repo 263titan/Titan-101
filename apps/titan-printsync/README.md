@@ -37,6 +37,7 @@ Implemented:
 | Hot folder configuration | Implemented |
 | Screening panel (native engine wiring) | Implemented |
 | Ink cost panel | Implemented |
+| Device health + RUL dashboard | Implemented |
 
 ### Core Languages & Runtime
 

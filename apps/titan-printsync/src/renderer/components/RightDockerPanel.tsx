@@ -157,3 +157,11 @@ export function TerminalIcon() {
     </svg>
   );
 }
+
+export function HealthIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 8h3l1.5-3 2 5 1.5-2H13" />
+    </svg>
+  );
+}
