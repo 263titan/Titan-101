@@ -10,6 +10,21 @@ export interface StoredHealthObservation extends HealthObservation {
   trend: 'improving' | 'stable' | 'degrading';
 }
 
+export interface StoredHealthForecast {
+  id?: number;
+  deviceId: string;
+  component: string;
+  timestamp: number;
+  healthPercent: number;
+  remainingHours: number;
+  optimisticHours: number;
+  pessimisticHours: number;
+  confidence: number;
+  failureProbability30d: number;
+  slopePerHour: number;
+  trend: string;
+}
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS health_observations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -23,6 +38,22 @@ CREATE TABLE IF NOT EXISTS health_observations (
 );
 CREATE INDEX IF NOT EXISTS idx_health_device_ts
   ON health_observations(device_id, ts);
+CREATE TABLE IF NOT EXISTS health_forecasts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  device_id TEXT NOT NULL,
+  component TEXT NOT NULL,
+  ts INTEGER NOT NULL,
+  health_percent REAL NOT NULL,
+  remaining_hours REAL NOT NULL,
+  optimistic_hours REAL NOT NULL,
+  pessimistic_hours REAL NOT NULL,
+  confidence REAL NOT NULL,
+  failure_probability_30d REAL NOT NULL,
+  slope_per_hour REAL NOT NULL,
+  trend TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_forecasts_device_component_ts
+  ON health_forecasts(device_id, component, ts);
 `;
 
 /** SQLite-backed append-only store for per-device health observations. */
@@ -108,6 +139,49 @@ export class HealthStore {
     const cutoff = Date.now() - retentionDays * 86400000;
     const result = this.db.prepare('DELETE FROM health_observations WHERE ts < ?').run(cutoff);
     return Number(result.changes);
+  }
+
+  /** Persist a health forecast. Returns the row id. */
+  saveForecast(forecast: StoredHealthForecast): number {
+    const result = this.db
+      .prepare(
+        `INSERT INTO health_forecasts
+           (device_id, component, ts, health_percent, remaining_hours, optimistic_hours,
+            pessimistic_hours, confidence, failure_probability_30d, slope_per_hour, trend)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        forecast.deviceId,
+        forecast.component,
+        forecast.timestamp,
+        forecast.healthPercent,
+        forecast.remainingHours,
+        forecast.optimisticHours,
+        forecast.pessimisticHours,
+        forecast.confidence,
+        forecast.failureProbability30d,
+        forecast.slopePerHour,
+        forecast.trend,
+      );
+    return Number(result.lastInsertRowid);
+  }
+
+  /** Most-recent-first forecast history for a device+component, capped at `limit`. */
+  getForecastHistory(deviceId: string, component: string, limit = 90): StoredHealthForecast[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id, device_id AS deviceId, component, ts AS timestamp,
+                health_percent AS healthPercent, remaining_hours AS remainingHours,
+                optimistic_hours AS optimisticHours, pessimistic_hours AS pessimisticHours,
+                confidence, failure_probability_30d AS failureProbability30d,
+                slope_per_hour AS slopePerHour, trend
+         FROM health_forecasts
+         WHERE device_id = ? AND component = ?
+         ORDER BY ts DESC
+         LIMIT ?`,
+      )
+      .all(deviceId, component, limit) as StoredHealthForecast[];
+    return rows.reverse();
   }
 
   close(): void {

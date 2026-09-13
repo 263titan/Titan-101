@@ -52,4 +52,45 @@ describe('health-store', () => {
     expect(store.count('nope')).toBe(0);
     store.close();
   });
+
+  it('saves and reads back forecasts in chronological order', () => {
+    const store = makeStore();
+    const id1 = store.saveForecast({
+      deviceId: 'd1', component: 'Print Head', timestamp: 1000, healthPercent: 90,
+      remainingHours: 2000, optimisticHours: 2200, pessimisticHours: 1800,
+      confidence: 80, failureProbability30d: 0.05, slopePerHour: -0.02, trend: 'stable',
+    });
+    const id2 = store.saveForecast({
+      deviceId: 'd1', component: 'Print Head', timestamp: 2000, healthPercent: 85,
+      remainingHours: 1750, optimisticHours: 1950, pessimisticHours: 1550,
+      confidence: 82, failureProbability30d: 0.07, slopePerHour: -0.03, trend: 'degrading',
+    });
+    expect(id2).toBeGreaterThan(id1);
+    const history = store.getForecastHistory('d1', 'Print Head');
+    expect(history.map((h) => h.timestamp)).toEqual([1000, 2000]);
+    expect(history[1]).toMatchObject({
+      deviceId: 'd1', component: 'Print Head', healthPercent: 85,
+      remainingHours: 1750, confidence: 82, trend: 'degrading',
+    });
+    store.close();
+  });
+
+  it('isolates forecast histories per device and component', () => {
+    const store = makeStore();
+    store.saveForecast({
+      deviceId: 'a', component: 'Blade', timestamp: 1000, healthPercent: 50,
+      remainingHours: 120, optimisticHours: 140, pessimisticHours: 100,
+      confidence: 70, failureProbability30d: 0.4, slopePerHour: -0.25, trend: 'degrading',
+    });
+    store.saveForecast({
+      deviceId: 'b', component: 'Blade', timestamp: 1000, healthPercent: 60,
+      remainingHours: 200, optimisticHours: 220, pessimisticHours: 180,
+      confidence: 70, failureProbability30d: 0.3, slopePerHour: -0.2, trend: 'degrading',
+    });
+    expect(store.getForecastHistory('a', 'Blade')).toHaveLength(1);
+    expect(store.getForecastHistory('a', 'Blade')[0]).toMatchObject({ deviceId: 'a', healthPercent: 50 });
+    expect(store.getForecastHistory('b', 'Blade')[0]).toMatchObject({ deviceId: 'b', healthPercent: 60 });
+    expect(store.getForecastHistory('a', 'Media Roller')).toEqual([]);
+    store.close();
+  });
 });

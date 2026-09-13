@@ -39,6 +39,14 @@ function weibullReliability(t: number, beta: number, eta: number): number {
   return Math.exp(-((t / eta) ** beta));
 }
 
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function weibullMedianLife(beta: number, eta: number): number {
+  return eta * Math.pow(-Math.log(0.5), 1 / beta);
+}
+
 // ── Exponential smoothing ──────────────────────────────────────────────────
 
 function exponentialSmoothing(
@@ -202,6 +210,128 @@ export function predictComponentMaintenance(
     degradationRate: Math.round(degradationRate * 10000) / 10000,
     recommendation,
     ...(lastReplacedAt ? { lastReplacedAt } : {}),
+  };
+}
+
+// ── Health forecast (RUL) — TS mirror of the Rust telemetry-engine ──────────
+
+export const HEALTH_FAILURE_FLOOR = 20;
+const HOURS_30D = 720;
+
+export interface HealthForecast {
+  component: string;
+  healthPercent: number;
+  remainingHours: number;
+  optimisticHours: number;
+  pessimisticHours: number;
+  confidence: number;
+  failureProbability30d: number;
+  slopePerHour: number;
+  trend: 'improving' | 'stable' | 'degrading';
+  designLifeHours: number;
+}
+
+// Mirrors `PrintheadModel` constants in telemetry-engine degradation.rs.
+const HEAD_FAMILY_MODELS: Record<
+  string,
+  { beta: number; etaHours: number; thermalCoeff: number; dropoutCoeff: number }
+> = {
+  'eco-solvent': { beta: 2.4, etaHours: 4200, thermalCoeff: 0.012, dropoutCoeff: 0.02 },
+  latex: { beta: 2.0, etaHours: 3600, thermalCoeff: 0.018, dropoutCoeff: 0.015 },
+  uv: { beta: 2.8, etaHours: 5200, thermalCoeff: 0.01, dropoutCoeff: 0.025 },
+};
+
+export const REFERENCE_TEMPERATURE_C = 25;
+
+/**
+ * Remaining-useful-life forecast from health history. `PrintHead` predictions
+ * with a `headFamily` use the per-family degradation curve; everything else
+ * relies on a least-squares slope projected to the failure floor. Pure and
+ * deterministic — no RNG, mirroring the Rust engine (rul.rs / degradation.rs).
+ */
+export function predictHealthForecast(options: {
+  component: string;
+  observations: HealthObservation[];
+  currentHealth: number;
+  currentOperatingHours: number;
+  designLifeHours: number;
+  headFamily?: string;
+  temperatureC?: number;
+  dropoutRatio?: number;
+}): HealthForecast {
+  const { component, observations, designLifeHours } = options;
+  const currentHealth = clamp(options.currentHealth, 0, 100);
+  const currentOperatingHours = Math.max(0, options.currentOperatingHours);
+  const safeDesignLife = Math.max(1, designLifeHours);
+
+  const n = observations.length;
+  let slope: number;
+  let fitR2: number;
+  if (n >= 2) {
+    const fit = linearRegression(
+      observations.map((_, i) => i),
+      observations.map(o => o.health),
+    );
+    slope = fit.slope;
+    fitR2 = clamp(fit.r2, 0, 1);
+  } else {
+    slope = -(100 - currentHealth) / safeDesignLife;
+    fitR2 = 0;
+  }
+  const fallbackSlope = -(100 - currentHealth) / safeDesignLife;
+  const effectiveSlope = n >= 2 ? slope : fallbackSlope;
+  const sampleWeight = Math.min(n, 90);
+
+  const headModel =
+    component === 'Print Head' && options.headFamily ? HEAD_FAMILY_MODELS[options.headFamily] : undefined;
+
+  let healthPercent: number;
+  let remainingHours: number;
+  let confidence: number;
+  let failureProbability30d: number;
+
+  if (headModel) {
+    const temperatureC = options.temperatureC ?? REFERENCE_TEMPERATURE_C;
+    const dropoutRatio = clamp(options.dropoutRatio ?? 0, 0, 1);
+    const thermal = Math.max(0, temperatureC - REFERENCE_TEMPERATURE_C) * headModel.thermalCoeff;
+    const dropout = dropoutRatio * 100 * headModel.dropoutCoeff;
+    const eta = headModel.etaHours * clamp(1 - thermal - dropout, 0.15, 1);
+    const beta = headModel.beta;
+
+    healthPercent = weibullReliability(currentOperatingHours, beta, eta) * 100;
+    const medianLife = weibullMedianLife(beta, eta);
+    remainingHours = Math.max(0, medianLife - currentOperatingHours);
+    confidence = clamp(0.4 + (sampleWeight / 90) * 0.4 + fitR2 * 0.15, 0.3, 0.95);
+    failureProbability30d = 1 - weibullReliability(currentOperatingHours + HOURS_30D, beta, eta);
+  } else {
+    healthPercent = currentHealth;
+    remainingHours =
+      effectiveSlope < -1e-9
+        ? Math.max(0, (currentHealth - HEALTH_FAILURE_FLOOR) / -effectiveSlope)
+        : safeDesignLife;
+    remainingHours = Math.min(remainingHours, safeDesignLife * 3);
+    confidence = clamp(0.2 + (sampleWeight / 90) * 0.6 + fitR2 * (sampleWeight / 90) * 0.15, 0.2, 0.95);
+
+    const medianLife = currentOperatingHours + remainingHours;
+    const beta = 2.0;
+    const eta = medianLife > 0 ? medianLife / Math.pow(-Math.log(0.5), 1 / beta) : safeDesignLife;
+    failureProbability30d = 1 - weibullReliability(currentOperatingHours + HOURS_30D, beta, eta);
+  }
+
+  const trend: HealthForecast['trend'] =
+    slope > 0.05 ? 'improving' : slope < -0.05 ? 'degrading' : 'stable';
+
+  return {
+    component,
+    healthPercent: Math.round(healthPercent * 10) / 10,
+    remainingHours: Math.round(remainingHours * 10) / 10,
+    optimisticHours: Math.round(remainingHours * 25) / 20,
+    pessimisticHours: Math.round(remainingHours * 7) / 10,
+    confidence: Math.round(confidence * 100),
+    failureProbability30d: Math.round(failureProbability30d * 1000) / 10,
+    slopePerHour: Math.round(slope * 10000) / 10000,
+    trend,
+    designLifeHours: safeDesignLife,
   };
 }
 

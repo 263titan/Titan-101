@@ -21,10 +21,11 @@ Production Intelligence aggregates telemetry to deliver actionable production in
 ## Service Responsibility
 
 - **Predictive maintenance** (`predictive-model.ts`) — Weibull degradation, exponential smoothing, confidence intervals for blade/head replacement.
+- **Health forecasting / RUL** (`predictive-model.ts`, `ForecastHealth` RPC) — deterministic TS mirror of the Rust `telemetry-engine` degradation & RUL rules. `Print Head` forecasts use per-family Weibull curves (`eco-solvent` β=2.4/η=4200h, `latex` β=2.0/η=3600h, `uv` β=2.8/η=5200h) derated by temperature above 25°C and nozzle-dropout ratio; other components project a least-squares health slope to the 20% failure floor. Forecasts are persisted to `health_forecasts`.
 - **Nesting efficiency scoring** (`nesting-engine.ts`) — 2D bottom-left-first bin packing, convex hull, rotation optimization.
 - **Ink estimation** (`InkEstimator.ts`).
 - **Analytics & ERP API** (`erp-api.ts`) — 3 mock ERP connectors (SAP, Oracle, QuickBooks-style).
-- **Health history store** (`health-store.ts`) — durable SQLite persistence for device health observations (`~/.titan/production-intel/intel.db`); seeded once on first run, then appended via the `RecordHealthObservation` RPC.
+- **Health history store** (`health-store.ts`) — durable SQLite persistence for device health observations (`~/.titan/production-intel/intel.db`); seeded once on first run, then appended via the `RecordHealthObservation` RPC. `ForecastHealth` persists each generated forecast to the `health_forecasts` table (queryable via `getForecastHistory`).
 - Note: device/job catalogs are still **seeded synthetic data**; health observations accumulate real rows once reported.
 
 ## Transport Protocols & Interfaces
@@ -34,7 +35,7 @@ Production Intelligence aggregates telemetry to deliver actionable production in
 
 ## Data Storage & State Management
 
-- Device health observations persist in SQLite (`health_observations` table); predictions and trends read durable rows first with the seeded in-memory history as fallback.
+- Device health observations persist in SQLite (`health_observations` table); health forecasts persist in `health_forecasts`. Predictions and trends read durable rows first with the seeded in-memory history as fallback.
 - Device/job catalogs remain in-memory seeded sample data for analytics demonstrations.
 
 ## Environment Configuration

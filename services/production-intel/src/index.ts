@@ -30,6 +30,7 @@ import {
 } from '@titan/common';
 import type { JobStatus, JobType, JobPriority, JobCost, DeviceState } from '@titan/common';
 import { predictComponentMaintenance } from './predictive-model';
+import { predictHealthForecast, REFERENCE_TEMPERATURE_C } from './predictive-model';
 import type { HealthObservation } from './predictive-model';
 import { HealthStore } from './health-store.js';
 import { scoreNestingEfficiency, optimizeNesting, scoreBatchNesting } from './nesting-engine';
@@ -383,6 +384,22 @@ const DEVICE_HOURLY_RATE_CENTS: Record<string, number> = {
   'roland-gx-24': 500,
   'hp-latex-700w': 950,
   'graphtec-CE7000': 550,
+};
+
+/** Design life (hours) per component — mirrors defaults in predictive-model.ts. */
+const COMPONENT_DESIGN_LIFE_HOURS: Record<string, number> = {
+  'Print Head': 3000,
+  'Blade': 1500,
+  'Media Roller': 5000,
+  'Capping Station': 2500,
+  'Wiper Blade': 1800,
+};
+
+/** Seeded devices mapped to their printhead ink family (degradation.rs curves). */
+const DEVICE_HEAD_FAMILIES: Record<string, string> = {
+  'roland-vg2-640': 'eco-solvent',
+  'mimaki-jv300-160': 'eco-solvent',
+  'hp-latex-700w': 'latex',
 };
 
 const MATERIAL_TYPES = ['vinyl', 'canvas', 'paper', 'film', 'leather', 'acrylic', 'wood-veneer'];
@@ -1272,6 +1289,68 @@ class ProductionIntelService {
     return { ok: true, id, deviceId: device.id, timestamp };
   }
 
+  // ── RPC: ForecastHealth ─────────────────────────────────────────────────
+
+  forecastHealth(request: {
+    deviceId: string;
+    component?: string;
+    headFamily?: string;
+    temperatureC?: number;
+    dropoutRatio?: number;
+  }): Record<string, unknown> | null {
+    const device = this.devices.find(d => d.id === request.deviceId);
+    if (!device) return null;
+
+    const component = request.component ?? 'Print Head';
+    const observations = this.observationSeries(device);
+    const currentHours = observations.length > 0
+      ? observations[observations.length - 1]!.operatingHours
+      : 0;
+
+    const componentHealth =
+      component === 'Blade' ? device.bladeHealth
+      : component === 'Media Roller' ? device.rollerHealth
+      : component === 'Capping Station' || component === 'Wiper Blade' ? device.headHealth
+      : device.headHealth;
+
+    const headFamily = component === 'Print Head'
+      ? (request.headFamily ?? DEVICE_HEAD_FAMILIES[device.id])
+      : undefined;
+
+    const forecast = predictHealthForecast({
+      component,
+      observations,
+      currentHealth: componentHealth,
+      currentOperatingHours: currentHours,
+      designLifeHours: COMPONENT_DESIGN_LIFE_HOURS[component] ?? 2000,
+      ...(headFamily ? { headFamily } : {}),
+      temperatureC: request.temperatureC ?? REFERENCE_TEMPERATURE_C,
+      ...(request.dropoutRatio !== undefined ? { dropoutRatio: request.dropoutRatio } : {}),
+    });
+
+    const forecastId = this.healthStore.saveForecast({
+      deviceId: device.id,
+      component,
+      timestamp: Date.now(),
+      healthPercent: forecast.healthPercent,
+      remainingHours: forecast.remainingHours,
+      optimisticHours: forecast.optimisticHours,
+      pessimisticHours: forecast.pessimisticHours,
+      confidence: forecast.confidence,
+      failureProbability30d: forecast.failureProbability30d,
+      slopePerHour: forecast.slopePerHour,
+      trend: forecast.trend,
+    });
+
+    return {
+      forecastId,
+      deviceId: device.id,
+      timestamp: Date.now(),
+      ...forecast,
+      headFamily: headFamily ?? null,
+    };
+  }
+
   // â”€â”€ RPC: StreamMetrics (server-streaming) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   getMetricsSnapshot(): Record<string, unknown> {
@@ -1503,6 +1582,7 @@ async function main(): Promise<void> {
       AnalyzeCosts: mkMethod('/titan.productionintel.v1.ProductionIntel/AnalyzeCosts'),
       GetDeviceHealth: mkMethod('/titan.productionintel.v1.ProductionIntel/GetDeviceHealth'),
       RecordHealthObservation: mkMethod('/titan.productionintel.v1.ProductionIntel/RecordHealthObservation'),
+      ForecastHealth: mkMethod('/titan.productionintel.v1.ProductionIntel/ForecastHealth'),
       StreamMetrics: mkMethod('/titan.productionintel.v1.ProductionIntel/StreamMetrics', true),
       ScoreNesting: mkMethod('/titan.productionintel.v1.ProductionIntel/ScoreNesting'),
       OptimizeNesting: mkMethod('/titan.productionintel.v1.ProductionIntel/OptimizeNesting'),
@@ -1628,6 +1708,31 @@ async function main(): Promise<void> {
           cb(null, result);
         } catch (e) {
           log.error('RecordHealthObservation failed', e instanceof Error ? e : undefined);
+          cb({ code: grpc.status.INTERNAL, message: 'Internal error' });
+        }
+      },
+
+      ForecastHealth: (
+        call: grpc.ServerUnaryCall<Record<string, unknown>, unknown>,
+        cb: grpc.sendUnaryData<unknown>,
+      ) => {
+        try {
+          const req = call.request as {
+            deviceId: string;
+            component?: string;
+            headFamily?: string;
+            temperatureC?: number;
+            dropoutRatio?: number;
+          };
+          log.info('ForecastHealth', { deviceId: req.deviceId, component: req.component ?? 'Print Head' });
+          const result = service.forecastHealth(req);
+          if (!result) {
+            cb({ code: grpc.status.NOT_FOUND, message: `Device '${req.deviceId}' not found` });
+            return;
+          }
+          cb(null, result);
+        } catch (e) {
+          log.error('ForecastHealth failed', e instanceof Error ? e : undefined);
           cb({ code: grpc.status.INTERNAL, message: 'Internal error' });
         }
       },
