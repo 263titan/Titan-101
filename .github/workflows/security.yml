@@ -31,6 +31,11 @@ jobs:
       - name: Audit npm dependencies
         run: pnpm audit --audit-level=high
 
+      - name: Audit Rust dependencies
+        uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
   sast:
     name: Static Analysis (SAST)
     runs-on: ubuntu-latest
@@ -52,10 +57,14 @@ jobs:
           build-mode: 'none'
 
       - name: Perform CodeQL Analysis
+        # NOTE: upload stays false because Code Scanning (GHAS) is unavailable
+        # to private repos on personal accounts. Analysis still runs and the
+        # SARIF is kept as a workflow artifact; the enforced gates are the
+        # dependency audits (pnpm + cargo) and secret scanning in this file.
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
-          upload: true
+          upload: false
 
       - name: Upload Scan Results
         uses: actions/upload-artifact@v4
