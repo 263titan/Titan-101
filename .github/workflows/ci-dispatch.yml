@@ -1,20 +1,6 @@
-# CI Dispatch — send each push to the public runner repo
-#
-# Keeps the heavy build/test/lint pipeline OFF the private repo's (metered)
-# Actions minutes. On every push to main this tiny workflow fires a
-# `repository_dispatch` event (type `run-ci`) at 263titan/Titan-101-ci, which
-# checks out this repo in-memory on an unlimited-free public runner, runs the
-# full pipeline, and reports `ci/titan101-*` commit statuses back here.
-#
-# Required secret on THIS repo: DISPATCH_TOKEN
-#   Fine-grained PAT with Read/Write on 263titan/Titan-101-ci (repository
-#   dispatch), or a classic PAT with the `repo` scope.
-
 name: CI Dispatch
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
