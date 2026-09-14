@@ -6,6 +6,9 @@ packages:
   - 'libs/*'
   - 'sdk/*'
   - 'tests/*'
+  # Public submodule repositories (git submodules)
+  - 'apps/titan-plugins'
+  - 'apps/titan-docs-portal'
 
 strictPeerDependencies: false
 shamefullyHoist: false
@@ -88,3 +91,4 @@ peerDependencyRules:
   allowedVersions:
     vite: "8"
     eslint: "10"
+

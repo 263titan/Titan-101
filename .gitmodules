@@ -1,0 +1,6 @@
+[submodule "apps/titan-plugins"]
+	path = apps/titan-plugins
+	url = https://github.com/263titan/titan-plugins.git
+[submodule "apps/titan-docs-portal"]
+	path = apps/titan-docs-portal
+	url = https://github.com/263titan/titan-docs-portal.git
