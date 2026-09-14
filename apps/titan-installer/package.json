@@ -1,27 +1,27 @@
 {
-  "name": "@titan/titan-installer",
-  "version": "0.1.0",
-  "private": true,
-  "main": "./src/main/index.ts",
-  "scripts": {
-    "start": "electron .",
-    "build": "electron-vite build",
-    "package": "electron-builder"
-  },
-  "dependencies": {
-    "@titan/common": "workspace:*",
-    "@titan/ui": "workspace:*",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
-    "zustand": "^5.0.14"
-  },
-  "devDependencies": {
-    "@types/react": "^19.2.17",
-    "@types/react-dom": "^19.2.3",
-    "electron": "^43.2.0",
-    "electron-builder": "^26.15.3",
-    "electron-vite": "^5.0.0",
-    "typescript": "~5.8.3",
-    "vite": "^8.1.5"
-  }
+    "name":  "@titan/titan-installer",
+    "version":  "0.1.0",
+    "private":  false,
+    "main":  "./src/main/index.ts",
+    "scripts":  {
+                    "start":  "electron .",
+                    "build":  "electron-vite build",
+                    "package":  "electron-builder"
+                },
+    "dependencies":  {
+                         "@titan/common":  "workspace:*",
+                         "@titan/ui":  "workspace:*",
+                         "react":  "^19.2.8",
+                         "react-dom":  "^19.2.8",
+                         "zustand":  "^5.0.14"
+                     },
+    "devDependencies":  {
+                            "@types/react":  "^19.2.17",
+                            "@types/react-dom":  "^19.2.3",
+                            "electron":  "^43.2.0",
+                            "electron-builder":  "^26.15.3",
+                            "electron-vite":  "^5.0.0",
+                            "typescript":  "~5.8.3",
+                            "vite":  "^8.1.5"
+                        }
 }

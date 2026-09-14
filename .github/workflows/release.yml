@@ -130,3 +130,52 @@ jobs:
               echo "Skipping $service (no Dockerfile)"
             fi
           done
+
+  publish-npm:
+    name: Publish to GitHub Packages (npm)
+    runs-on: ubuntu-latest
+    needs: build-and-sign
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+          registry-url: 'https://registry.pkg.github.com'
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Build public packages
+        run: |
+          pnpm nx build sdk-js
+          pnpm nx build titan-installer
+          pnpm nx build titan-plugins
+          pnpm nx build titan-docs-portal || true
+
+      - name: Login to GitHub Packages npm registry
+        run: |
+          cat <<EOF > .npmrc
+          @titan:registry=https://registry.pkg.github.com
+          //registry.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+          EOF
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish packages to GitHub Packages
+        run: |
+          pnpm publish --recursive --filter "@titan/*" --access restricted --tag ${{ github.ref_name }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
