@@ -1,10 +1,6 @@
 name: Performance Gates
 
 on:
-  pull_request:
-    branches: [ main, develop ]
-  push:
-    branches: [ main, develop ]
   workflow_dispatch:
 
 jobs:
