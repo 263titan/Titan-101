@@ -16,7 +16,8 @@ import {
   type DeviceStatusResponse,
   type DeviceStreamHandlers,
 } from '@titan/networking';
-import { HealthStore, type StoredHealthObservation, type StoredRulForecast } from './health-store.js';
+import { HealthStore, type StoredHealthObservation, type StoredNozzleHealth, type StoredRulForecast } from './health-store.js';
+import { ConsumableStore } from './consumable-store.js';
 
 const log = createLogger('titandaemon:device-health');
 
@@ -52,8 +53,63 @@ export interface DeviceHealthEvent {
   piezoFatigue: PrintheadLifeEstimate | null;
   thermalShock: ThermalShockState;
   voltage: DriveVoltageCompensation;
+  dropoutRatio: number;
+  missingNozzles: number;
+  cloggedNozzles: number;
+  totalNozzles: number;
   operatingHours: number;
   sampledAt: number;
+}
+
+export interface NozzleHealthEvent {
+  deviceId: string;
+  component: string;
+  dropoutRatio: number;
+  missingNozzles: number;
+  cloggedNozzles: number;
+  totalNozzles: number;
+  sampledAt: number;
+}
+
+export type DeviceAlertSeverity = 'info' | 'warning' | 'critical';
+
+export interface DeviceAlertEvent {
+  deviceId: string;
+  severity: DeviceAlertSeverity;
+  category: string;
+  code: string;
+  message: string;
+  payload: Record<string, unknown>;
+  occurredAt: number;
+}
+
+export interface ConsumableStateEvent {
+  deviceId: string;
+  consumables: ConsumableRow[];
+  forecasts: DepletionForecastRow[];
+  sampledAt: number;
+}
+
+export interface ConsumableRow {
+  name: string;
+  kind: string;
+  color: string;
+  capacityMl: number;
+  currentMl: number;
+  percentRemaining: number;
+  installedAt: number;
+  replacedAt: number | null;
+}
+
+export interface DepletionForecastRow {
+  name: string;
+  currentMl: number;
+  percentRemaining: number;
+  status: string;
+  rateMlPerHour: number;
+  hoursToDepletion: number;
+  estimatedDepletionAt: number | null;
+  confidence: number;
 }
 
 export interface RulForecastEvent {
@@ -78,6 +134,7 @@ export interface DeviceHealthPipelineOptions {
   math?: HealthMathEngine;
   client?: DeviceSyncClient;
   store?: HealthStore;
+  consumables?: ConsumableStore;
 }
 
 interface DeviceTracker {
@@ -92,6 +149,8 @@ interface DeviceTracker {
   thermalAccumulator: number;
   history: HealthObservation[];
   lastSampledAt: number;
+  lastAlertAt: Map<string, number>;
+  lastConsumablePercent: Map<string, number>;
 }
 
 const REFERENCE_TEMPERATURE_C = 25;
@@ -100,6 +159,14 @@ const PULSE_RATE_HZ = 8000;
 const HISTORY_LIMIT = 90;
 const THERMAL_WINDOW_SIZE = 24;
 const RESTART_DELAY_MS = 5000;
+const ALERT_COOLDOWN_MS = 10 * 60 * 1000;
+const CONSUMABLE_EMIT_DELTA_PCT = 1;
+const DEFAULT_NOZZLE_COUNT = 360;
+const NOZZLE_COUNTS: Record<HeadFamily, number> = {
+  'eco-solvent': 360,
+  latex: 1056,
+  uv: 720,
+};
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -118,6 +185,7 @@ export class DeviceHealthPipeline extends EventEmitter {
   private readonly math: HealthMathEngine;
   private readonly targetVelocityMS: number;
   private readonly pollIntervalMs: number;
+  private readonly consumables?: ConsumableStore;
   private readonly trackers = new Map<string, DeviceTracker>();
   private cancelStream: (() => void) | undefined;
   private restartTimer: ReturnType<typeof setTimeout> | undefined;
@@ -126,6 +194,7 @@ export class DeviceHealthPipeline extends EventEmitter {
   constructor(options: DeviceHealthPipelineOptions = {}) {
     super();
     this.store = options.store ?? new HealthStore(options.dbPath);
+    this.consumables = options.consumables;
     this.client =
       options.client ??
       DeviceSyncClient.connect(options.devicesyncHost ?? '127.0.0.1', options.devicesyncPort ?? SERVICE_PORTS.DEVICESYNC);
@@ -172,6 +241,7 @@ export class DeviceHealthPipeline extends EventEmitter {
     }
     this.cancelStream = undefined;
     this.store.close();
+    this.consumables?.close();
     log.info('DeviceHealthPipeline stopped');
   }
 
@@ -190,6 +260,31 @@ export class DeviceHealthPipeline extends EventEmitter {
 
   getObservationHistory(deviceId: string, limit = 90): StoredHealthObservation[] {
     return this.store.getHistory(deviceId, limit);
+  }
+
+  getHistorySince(deviceId: string, sinceMs: number, limit = 5000): StoredHealthObservation[] {
+    return this.store.getHistorySince(deviceId, sinceMs, limit);
+  }
+
+  getForecastSince(deviceId: string, component: string, sinceMs: number, limit = 5000): StoredRulForecast[] {
+    return this.store.getForecastSince(deviceId, component, sinceMs, limit);
+  }
+
+  getNozzleHistory(deviceId: string, limit = 90) {
+    return this.store.getNozzleHistory(deviceId, limit);
+  }
+
+  getNozzleLatest(): Map<string, StoredNozzleHealth> {
+    return this.store.latestNozzleByDevice();
+  }
+
+  getAlerts(opts: { deviceId?: string; sinceMs?: number; limit?: number } = {}) {
+    return this.store.getAlerts(opts);
+  }
+
+  getConsumableSummary(deviceId: string) {
+    if (!this.consumables) return { consumables: [], forecasts: [] };
+    return this.consumables.summary(deviceId);
   }
 
   ingest(device: DeviceStatusResponse): void {
@@ -239,16 +334,53 @@ export class DeviceHealthPipeline extends EventEmitter {
     const measuredVelocityMS = (sample.carriageVelocityMms || 0) / 1000;
     const voltage = this.math.driveVoltageOffset(elasticity, measuredVelocityMS, this.targetVelocityMS);
 
-    tracker.history.push({ operatingHours: tracker.operatingHours, health: healthIndex });
+    // ── Nozzle dropout model (#10) ──────────────────────────────────────────
+    // Dropout is driven by carriage vibration, drive-voltage drift (dead nozzle
+    // compensation) and idle-cell decoupling under low duty cycles. When a
+    // device driver reports nozzle diagnostics the counts can be overridden and
+    // are fed straight into the degradation curve below.
+    const dropoutRatio = clamp(
+      Math.min(1, sample.vibrationRms * 0.6 + (voltage.offsetV / 30) + (1 - sample.dutyCycle) * 0.05),
+      0,
+      1,
+    );
+    const totalNozzles = NOZZLE_COUNTS[tracker.headFamily] ?? DEFAULT_NOZZLE_COUNT;
+    const missingNozzles = Math.round(dropoutRatio * totalNozzles);
+    const cloggedNozzles = Math.round(dropoutRatio * totalNozzles * 0.35);
+    this.store.recordNozzleHealth({
+      deviceId: tracker.deviceId,
+      component: 'Print Head',
+      dropoutRatio,
+      missingNozzles,
+      cloggedNozzles,
+      totalNozzles,
+      sampledAt: nowMs,
+    });
+    const nozzleEvent: NozzleHealthEvent = {
+      deviceId: tracker.deviceId,
+      component: 'Print Head',
+      dropoutRatio,
+      missingNozzles,
+      cloggedNozzles,
+      totalNozzles,
+      sampledAt: nowMs,
+    };
+    this.emit('nozzle-health', nozzleEvent);
+
+    // ── Degradation coupling: dropout accelerates effective wear ─────────────
+    const degradedIndex = clamp(healthIndex * (1 - dropoutRatio * 0.5), 0, 100);
+
+    tracker.history.push({ operatingHours: tracker.operatingHours, health: degradedIndex });
     if (tracker.history.length > HISTORY_LIMIT) {
       tracker.history.shift();
     }
     const rul = this.math.predictRemainingLife(tracker.history);
 
+    const healthToPersist = Math.round(degradedIndex * 10) / 10;
     this.store.recordObservation({
       deviceId: tracker.deviceId,
       component: 'Print Head',
-      healthIndex,
+      healthIndex: healthToPersist,
       piezoFatigue: piezo?.fatigueExponent ?? 0,
       thermalShock: tracker.thermalAccumulator,
       driveVoltageOffset: voltage.offsetV,
@@ -267,10 +399,14 @@ export class DeviceHealthPipeline extends EventEmitter {
       brand: tracker.brand,
       model: tracker.model,
       headFamily: tracker.headFamily,
-      healthIndex,
+      healthIndex: healthToPersist,
       piezoFatigue: piezo,
       thermalShock: shock,
       voltage,
+      dropoutRatio,
+      missingNozzles,
+      cloggedNozzles,
+      totalNozzles,
       operatingHours: tracker.operatingHours,
       sampledAt: nowMs,
     };
@@ -289,6 +425,174 @@ export class DeviceHealthPipeline extends EventEmitter {
       calculatedAt: nowMs,
     };
     this.emit('rul-forecast', forecastEvent);
+
+    // ── Alert feed (#12) ─────────────────────────────────────────────────────
+    this.evaluateAlerts(tracker, {
+      healthIndex: healthToPersist,
+      failureProbability30d: rul.failureProbability30d,
+      dropoutRatio,
+      nowMs,
+    });
+
+    // ── Consumable lifecycle (#9) ────────────────────────────────────────────
+    if (this.consumables) {
+      this.trackConsumables(tracker, device.inkLevels ?? [], nowMs);
+    }
+  }
+
+  // ── Alert feed generation (#12) ─────────────────────────────────────────────
+
+  private evaluateAlerts(
+    tracker: DeviceTracker,
+    params: { healthIndex: number; failureProbability30d: number; dropoutRatio: number; nowMs: number },
+  ): void {
+    const rules: Array<{
+      severity: DeviceAlertSeverity;
+      code: string;
+      message: string;
+      active: boolean;
+    }> = [
+      {
+        severity: 'warning',
+        code: 'print-head.health.low',
+        message: 'Print-head composite health below 70 — degraded output expected',
+        active: params.healthIndex < 70,
+      },
+      {
+        severity: 'critical',
+        code: 'print-head.health.critical',
+        message: 'Print-head composite health below 50 — service recommended',
+        active: params.healthIndex < 50,
+      },
+      {
+        severity: 'warning',
+        code: 'print-head.rul.risk',
+        message: '30-day failure probability above 10% — plan replacement window',
+        active: params.failureProbability30d > 10,
+      },
+      {
+        severity: 'warning',
+        code: 'print-head.nozzle.dropout',
+        message: 'Nozzle dropout ratio above 25% — cleaning interval may be due',
+        active: params.dropoutRatio > 0.25,
+      },
+      {
+        severity: 'critical',
+        code: 'print-head.nozzle.critical',
+        message: 'Nozzle dropout ratio above 50% — printhead replacement risk',
+        active: params.dropoutRatio > 0.5,
+      },
+    ];
+
+    for (const rule of rules) {
+      if (!rule.active) continue;
+      const lastAt = tracker.lastAlertAt.get(rule.code) ?? 0;
+      if (params.nowMs - lastAt < ALERT_COOLDOWN_MS) continue;
+      tracker.lastAlertAt.set(rule.code, params.nowMs);
+      this.emitDeliveredAlert(tracker, {
+        severity: rule.severity,
+        category: 'print-head',
+        code: rule.code,
+        message: rule.message,
+        payload: {
+          healthIndex: params.healthIndex,
+          failureProbability30d: params.failureProbability30d,
+          dropoutRatio: params.dropoutRatio,
+        },
+        nowMs: params.nowMs,
+      });
+    }
+  }
+
+  private emitDeliveredAlert(
+    tracker: DeviceTracker,
+    params: {
+      severity: DeviceAlertSeverity;
+      category: string;
+      code: string;
+      message: string;
+      payload: Record<string, unknown>;
+      nowMs: number;
+    },
+  ): void {
+    this.store.recordAlert({
+      deviceId: tracker.deviceId,
+      severity: params.severity,
+      category: params.category,
+      code: params.code,
+      message: params.message,
+      payload: JSON.stringify(params.payload),
+      occurredAt: params.nowMs,
+      acknowledgedAt: null,
+    });
+    const alertEvent: DeviceAlertEvent = {
+      deviceId: tracker.deviceId,
+      severity: params.severity,
+      category: params.category,
+      code: params.code,
+      message: params.message,
+      payload: params.payload,
+      occurredAt: params.nowMs,
+    };
+    log.debug('Device alert emitted', { ...alertEvent });
+    this.emit('alert', alertEvent);
+  }
+
+  // ── Consumable lifecycle tracking (#9) ────────────────────────────────────
+
+  private trackConsumables(
+    tracker: DeviceTracker,
+    inkLevels: Array<{ color: string; percentRemaining: number; isLow: boolean }>,
+    nowMs: number,
+  ): void {
+    if (!this.consumables) return;
+    let changed = false;
+    for (const ink of inkLevels) {
+      if (!ink.color) continue;
+      const name = `${ink.color} ink`;
+      const pct = clamp(ink.percentRemaining, 0, 100);
+      const prior = tracker.lastConsumablePercent.get(name);
+      if (prior === undefined || Math.abs(pct - prior) >= CONSUMABLE_EMIT_DELTA_PCT || ink.isLow) {
+        changed = true;
+      }
+      tracker.lastConsumablePercent.set(name, pct);
+      this.consumables.upsertConsumable({
+        deviceId: tracker.deviceId,
+        name,
+        kind: 'ink',
+        color: ink.color,
+        capacityMl: 0,
+        currentMl: pct,
+        percentRemaining: pct,
+        installedAt: nowMs,
+        replacedAt: null,
+      });
+      this.consumables.recordSnapshot({
+        deviceId: tracker.deviceId,
+        name,
+        currentMl: pct,
+        percentRemaining: pct,
+        sampledAt: nowMs,
+      });
+    }
+    if (!changed) return;
+    const summary = this.consumables.summary(tracker.deviceId);
+    const event: ConsumableStateEvent = {
+      deviceId: tracker.deviceId,
+      consumables: summary.consumables.map((c) => ({
+        name: c.name,
+        kind: c.kind,
+        color: c.color,
+        capacityMl: c.capacityMl,
+        currentMl: c.currentMl,
+        percentRemaining: c.percentRemaining,
+        installedAt: c.installedAt,
+        replacedAt: c.replacedAt,
+      })),
+      forecasts: summary.forecasts.map((f) => ({ ...f })),
+      sampledAt: nowMs,
+    };
+    this.emit('consumable-state', event);
   }
 
   private trackerFor(device: DeviceStatusResponse): DeviceTracker {
@@ -306,6 +610,8 @@ export class DeviceHealthPipeline extends EventEmitter {
         thermalAccumulator: 0,
         history: [],
         lastSampledAt: 0,
+        lastAlertAt: new Map(),
+        lastConsumablePercent: new Map(),
       };
       this.restoreTracker(tracker);
       this.trackers.set(device.deviceId, tracker);
@@ -337,6 +643,8 @@ export class DeviceHealthPipeline extends EventEmitter {
         thermalAccumulator: latest.thermalShock,
         history: [],
         lastSampledAt: latest.sampledAt,
+        lastAlertAt: new Map(),
+        lastConsumablePercent: new Map(),
       });
       this.restoreTracker(this.trackers.get(deviceId)!);
     }

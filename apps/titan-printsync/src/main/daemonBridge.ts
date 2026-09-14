@@ -145,6 +145,10 @@ export function setupDaemonBridge(config: DaemonBridgeConfig): void {
 
   let unsubscribeDeviceHealth: (() => void) | null = null;
   let unsubscribeDeviceRul: (() => void) | null = null;
+  let unsubscribeNozzle: (() => void) | null = null;
+  let unsubscribeAlerts: (() => void) | null = null;
+  let unsubscribeConsumables: (() => void) | null = null;
+  let unsubscribeMaintenance: (() => void) | null = null;
 
   ipcMain.handle('daemon:device-health-subscribe', async () => {
     if (!titandaemonClient) return { subscribed: false, error: 'TitanDaemon not connected' };
@@ -159,6 +163,26 @@ export function setupDaemonBridge(config: DaemonBridgeConfig): void {
         onEvent: (event) => safeSend('daemon:device-rul-forecast', { event }),
         onError: (err) => safeSend('daemon:device-rul-forecast', { error: err.message }),
       });
+      unsubscribeNozzle?.();
+      unsubscribeNozzle = titandaemonClient.subscribeDeviceNozzleHealth({
+        onEvent: (event) => safeSend('daemon:device-nozzle-health', { event }),
+        onError: (err) => safeSend('daemon:device-nozzle-health', { error: err.message }),
+      });
+      unsubscribeAlerts?.();
+      unsubscribeAlerts = titandaemonClient.subscribeDeviceAlerts({
+        onEvent: (event) => safeSend('daemon:device-alert', { event }),
+        onError: (err) => safeSend('daemon:device-alert', { error: err.message }),
+      });
+      unsubscribeConsumables?.();
+      unsubscribeConsumables = titandaemonClient.subscribeDeviceConsumables({
+        onEvent: (event) => safeSend('daemon:consumable-state', { event }),
+        onError: (err) => safeSend('daemon:consumable-state', { error: err.message }),
+      });
+      unsubscribeMaintenance?.();
+      unsubscribeMaintenance = titandaemonClient.subscribeMaintenanceRecommendations({
+        onEvent: (event) => safeSend('daemon:maintenance-recommendation', { event }),
+        onError: (err) => safeSend('daemon:maintenance-recommendation', { error: err.message }),
+      });
       return { subscribed: true };
     } catch (err) {
       return { subscribed: false, error: err instanceof Error ? err.message : String(err) };
@@ -168,9 +192,64 @@ export function setupDaemonBridge(config: DaemonBridgeConfig): void {
   ipcMain.handle('daemon:device-health-unsubscribe', async () => {
     unsubscribeDeviceHealth?.();
     unsubscribeDeviceRul?.();
+    unsubscribeNozzle?.();
+    unsubscribeAlerts?.();
+    unsubscribeConsumables?.();
+    unsubscribeMaintenance?.();
     unsubscribeDeviceHealth = null;
     unsubscribeDeviceRul = null;
+    unsubscribeNozzle = null;
+    unsubscribeAlerts = null;
+    unsubscribeConsumables = null;
+    unsubscribeMaintenance = null;
     return { subscribed: false };
+  });
+
+  // ── Device Health History / Alerts / Consumables / Maintenance RPCs ───
+
+  ipcMain.handle('daemon:get-device-health-history', async (_event, opts: { deviceId?: string; sinceMs?: number; limit?: number }) => {
+    if (!titandaemonClient) return { deviceId: opts?.deviceId ?? '', sinceMs: opts?.sinceMs ?? 0, observations: [], rulForecasts: [], nozzleHistory: [], error: 'TitanDaemon not connected' };
+    try {
+      return await titandaemonClient.getDeviceHealthHistory(opts ?? {});
+    } catch (err) {
+      return { deviceId: opts?.deviceId ?? '', sinceMs: opts?.sinceMs ?? 0, observations: [], rulForecasts: [], nozzleHistory: [], error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle('daemon:get-device-alerts', async (_event, opts: { deviceId?: string; sinceMs?: number; limit?: number }) => {
+    if (!titandaemonClient) return { alerts: [], error: 'TitanDaemon not connected' };
+    try {
+      return await titandaemonClient.getDeviceAlerts(opts ?? {});
+    } catch (err) {
+      return { alerts: [], error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle('daemon:get-consumables', async (_event, deviceId?: string) => {
+    if (!titandaemonClient) return { deviceId: deviceId ?? '', consumables: [], forecasts: [], error: 'TitanDaemon not connected' };
+    try {
+      return await titandaemonClient.getConsumableState(deviceId);
+    } catch (err) {
+      return { deviceId: deviceId ?? '', consumables: [], forecasts: [], error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle('daemon:get-maintenance', async (_event, deviceId?: string) => {
+    if (!titandaemonClient) return { deviceId: deviceId ?? '', tasks: [], history: [], error: 'TitanDaemon not connected' };
+    try {
+      return await titandaemonClient.getMaintenanceSchedule(deviceId);
+    } catch (err) {
+      return { deviceId: deviceId ?? '', tasks: [], history: [], error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle('daemon:record-maintenance-complete', async (_event, opts: { deviceId: string; component?: string; taskType: string; title: string; intervalHours?: number; note?: string }) => {
+    if (!titandaemonClient) return { success: false, error: 'TitanDaemon not connected' };
+    try {
+      return await titandaemonClient.recordMaintenanceCompletion(opts);
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : String(err) };
+    }
   });
 
   // ── DeviceSync Integration ──────────────────────────────────────

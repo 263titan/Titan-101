@@ -10,6 +10,9 @@ import { PrintSpooler } from '../spooler/print-spooler.js';
 import { HotFolderWatchdog } from '../hotfolder/hot-folder-watchdog.js';
 import { HealthMonitor } from '../health/health-monitor.js';
 import { DeviceHealthPipeline } from '../health/device-health-pipeline.js';
+import { ConsumableStore } from '../health/consumable-store.js';
+import { MaintenanceStore } from '../health/maintenance-store.js';
+import { MaintenanceScheduler } from '../health/maintenance-scheduler.js';
 import { KernelBridge } from '../kernel/kernel-bridge.js';
 import { FrameworkService } from '../framework/framework-service.js';
 import { DaemonCore } from '../core/daemon-core.js';
@@ -33,6 +36,8 @@ export interface DaemonConfig {
   enableDaemonCore: boolean;
   enableTelemetry: boolean;
   enableDeviceHealth: boolean;
+  enableConsumableLifecycle: boolean;
+  enableMaintenanceScheduler: boolean;
   deviceHealthDbPath: string;
 }
 
@@ -49,6 +54,8 @@ const DEFAULT_DAEMON_CONFIG: DaemonConfig = {
   enableDaemonCore: true,
   enableTelemetry: true,
   enableDeviceHealth: true,
+  enableConsumableLifecycle: true,
+  enableMaintenanceScheduler: true,
   deviceHealthDbPath: path.join(os.homedir(), '.titan', 'titandaemon', 'health.db'),
 };
 
@@ -64,6 +71,9 @@ export class TitanDaemon {
   private readonly daemonCore: DaemonCore;
   private readonly telemetry: TelemetryBridge;
   private readonly deviceHealth: DeviceHealthPipeline;
+  private readonly consumableStore: ConsumableStore;
+  private readonly maintenanceStore: MaintenanceStore;
+  private readonly maintenance: MaintenanceScheduler;
   private readonly config: DaemonConfig;
   private startedAt = now();
 
@@ -84,7 +94,16 @@ export class TitanDaemon {
       enableTelemetry: this.config.enableTelemetry,
     });
     this.telemetry = new TelemetryBridge(this.config.telemetryPort);
-    this.deviceHealth = new DeviceHealthPipeline({ dbPath: this.config.deviceHealthDbPath });
+    this.consumableStore = new ConsumableStore(this.config.deviceHealthDbPath);
+    this.maintenanceStore = new MaintenanceStore(this.config.deviceHealthDbPath);
+    this.deviceHealth = new DeviceHealthPipeline({
+      dbPath: this.config.deviceHealthDbPath,
+      consumables: this.config.enableConsumableLifecycle ? this.consumableStore : undefined,
+    });
+    this.maintenance = new MaintenanceScheduler({
+      health: this.deviceHealth,
+      store: this.maintenanceStore,
+    });
   }
 
   async start(): Promise<void> {
@@ -236,8 +255,65 @@ export class TitanDaemon {
           });
         }
       });
+      this.deviceHealth.on('nozzle-health', (event) => {
+        log.debug('Device nozzle health', event);
+        if (this.config.enableTelemetry && this.telemetry.isRunning()) {
+          this.telemetry.pushEvent({
+            eventType: 'device:nozzle-health',
+            timestamp: now(),
+            payload: { ...event },
+          });
+        }
+      });
+      this.deviceHealth.on('alert', (event) => {
+        log.warn('Device alert', { code: event.code, deviceId: event.deviceId, severity: event.severity });
+        if (this.config.enableTelemetry && this.telemetry.isRunning()) {
+          this.telemetry.pushEvent({
+            eventType: 'device:alert',
+            timestamp: now(),
+            payload: { ...event },
+          });
+        }
+      });
+      if (this.config.enableConsumableLifecycle) {
+        this.deviceHealth.on('consumable-state', (event) => {
+          log.debug('Consumable state updated', { deviceId: event.deviceId, count: event.consumables.length });
+          if (this.config.enableTelemetry && this.telemetry.isRunning()) {
+            this.telemetry.pushEvent({
+              eventType: 'device:consumable-state',
+              timestamp: now(),
+              payload: { ...event },
+            });
+          }
+        });
+      }
       log.info('Device Health Pipeline started', { db: this.config.deviceHealthDbPath });
     }
+
+    // ── 9c. Start Proactive Maintenance Scheduler ─────────────────────────
+    if (this.config.enableMaintenanceScheduler) {
+      this.maintenance.start();
+      this.health.registerService('maintenance');
+      this.health.updateServiceHealth('maintenance', { status: 'healthy' });
+      this.maintenance.on('maintenance-recommendation', (event) => {
+        log.info('Maintenance recommendation', { ...event });
+        if (this.config.enableTelemetry && this.telemetry.isRunning()) {
+          this.telemetry.pushEvent({
+            eventType: 'device:maintenance-recommendation',
+            timestamp: now(),
+            payload: { ...event },
+          });
+        }
+      });
+      log.info('Maintenance Scheduler started');
+    }
+
+    // Wire live data sources into the telemetry RPC surface.
+    this.telemetry.attachSources({
+      health: this.deviceHealth,
+      consumables: this.config.enableConsumableLifecycle ? this.consumableStore : undefined,
+      maintenance: this.config.enableMaintenanceScheduler ? this.maintenance : undefined,
+    });
 
     // ── 10. Wire DaemonCore to Telemetry + HotFolder ───────────────────────
     if (this.config.enableDaemonCore) {
@@ -305,6 +381,7 @@ export class TitanDaemon {
     log.info('TitanDaemon shutting down...');
 
     // Stop in reverse order
+    if (this.config.enableMaintenanceScheduler) this.maintenance.stop();
     if (this.config.enableDeviceHealth) this.deviceHealth.stop();
     this.telemetry.stop();
     this.framework.stop();
@@ -343,6 +420,13 @@ export class TitanDaemon {
           devicesTracked: this.deviceHealth.getLatest().size,
           running: this.deviceHealth.isRunning(),
         } : 'disabled',
+        consumables: this.config.enableConsumableLifecycle ? {
+          tracked: this.consumableStore.listConsumables().length,
+        } : 'disabled',
+        maintenance: this.config.enableMaintenanceScheduler ? {
+          tasks: this.maintenance.getTasks().length,
+          running: this.maintenance.isRunning(),
+        } : 'disabled',
       },
     };
   }
@@ -363,4 +447,5 @@ export class TitanDaemon {
   getDaemonCore(): DaemonCore { return this.daemonCore; }
   getTelemetry(): TelemetryBridge { return this.telemetry; }
   getDeviceHealth(): DeviceHealthPipeline { return this.deviceHealth; }
+  getMaintenance(): MaintenanceScheduler { return this.maintenance; }
 }

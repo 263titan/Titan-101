@@ -295,6 +295,35 @@ export interface PrintSyncBridgeApi {
     unsubscribeDeviceHealth: () => Promise<{ subscribed: boolean }>;
     onDeviceHealthEvent: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => () => void;
     onDeviceRulForecast: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => () => void;
+    getDeviceHealthHistory: (opts: { deviceId?: string; sinceMs?: number; limit?: number }) => Promise<{
+      deviceId: string;
+      sinceMs: number;
+      observations: Array<Record<string, unknown>>;
+      rulForecasts: Array<Record<string, unknown>>;
+      nozzleHistory: Array<Record<string, unknown>>;
+      error?: string;
+    }>;
+    getDeviceAlerts: (opts: { deviceId?: string; sinceMs?: number; limit?: number }) => Promise<{
+      alerts: Array<{ deviceId: string; severity: string; category: string; code: string; message: string; payload: unknown; occurredAt: number; acknowledgedAt?: number | null }>;
+      error?: string;
+    }>;
+    onDeviceAlert: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => () => void;
+    onDeviceNozzleHealth: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => () => void;
+    getConsumables: (deviceId?: string) => Promise<{
+      deviceId: string;
+      consumables: Array<Record<string, unknown>>;
+      forecasts: Array<Record<string, unknown>>;
+      error?: string;
+    }>;
+    onConsumableState: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => () => void;
+    getMaintenance: (deviceId?: string) => Promise<{
+      deviceId: string;
+      tasks: Array<Record<string, unknown>>;
+      history: Array<Record<string, unknown>>;
+      error?: string;
+    }>;
+    onMaintenanceRecommendation: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => () => void;
+    recordMaintenanceComplete: (opts: { deviceId: string; component?: string; taskType: string; title: string; intervalHours?: number; note?: string }) => Promise<{ success: boolean; taskId?: number; nextDueAt?: number; error?: string }>;
   };
 }
 
@@ -497,6 +526,31 @@ const api: PrintSyncBridgeApi = {
       ipcRenderer.on('daemon:device-rul-forecast', listener);
       return () => { ipcRenderer.removeListener('daemon:device-rul-forecast', listener); };
     },
+    getDeviceHealthHistory: (opts) => ipcRenderer.invoke('daemon:get-device-health-history', opts),
+    getDeviceAlerts: (opts) => ipcRenderer.invoke('daemon:get-device-alerts', opts),
+    onDeviceAlert: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, data: { event?: Record<string, unknown>; error?: string }) => cb(data);
+      ipcRenderer.on('daemon:device-alert', listener);
+      return () => { ipcRenderer.removeListener('daemon:device-alert', listener); };
+    },
+    onDeviceNozzleHealth: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, data: { event?: Record<string, unknown>; error?: string }) => cb(data);
+      ipcRenderer.on('daemon:device-nozzle-health', listener);
+      return () => { ipcRenderer.removeListener('daemon:device-nozzle-health', listener); };
+    },
+    getConsumables: (deviceId) => ipcRenderer.invoke('daemon:get-consumables', deviceId),
+    onConsumableState: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, data: { event?: Record<string, unknown>; error?: string }) => cb(data);
+      ipcRenderer.on('daemon:consumable-state', listener);
+      return () => { ipcRenderer.removeListener('daemon:consumable-state', listener); };
+    },
+    getMaintenance: (deviceId) => ipcRenderer.invoke('daemon:get-maintenance', deviceId),
+    onMaintenanceRecommendation: (cb: (data: { event?: Record<string, unknown>; error?: string }) => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, data: { event?: Record<string, unknown>; error?: string }) => cb(data);
+      ipcRenderer.on('daemon:maintenance-recommendation', listener);
+      return () => { ipcRenderer.removeListener('daemon:maintenance-recommendation', listener); };
+    },
+    recordMaintenanceComplete: (opts) => ipcRenderer.invoke('daemon:record-maintenance-complete', opts),
   },
 };
 

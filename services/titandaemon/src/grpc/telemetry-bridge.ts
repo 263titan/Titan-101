@@ -8,6 +8,9 @@ import * as grpc from '@grpc/grpc-js';
 import { EventEmitter } from 'events';
 import { createLogger, now } from '@titan/common';
 import type { PipelineJob, PipelineStage } from '../core/daemon-core.js';
+import type { DeviceHealthPipeline } from '../health/device-health-pipeline.js';
+import type { ConsumableStore } from '../health/consumable-store.js';
+import type { MaintenanceScheduler } from '../health/maintenance-scheduler.js';
 
 const log = createLogger('titandaemon:telemetry');
 
@@ -25,7 +28,11 @@ export type TelemetryEventType =
   | 'authority:result'
   | 'engine:dispatch'
   | 'device:health-event'
-  | 'device:rul-forecast';
+  | 'device:rul-forecast'
+  | 'device:nozzle-health'
+  | 'device:alert'
+  | 'device:consumable-state'
+  | 'device:maintenance-recommendation';
 
 export interface TelemetryEvent {
   eventType: TelemetryEventType;
@@ -144,12 +151,29 @@ export class TelemetryBridge extends EventEmitter {
   private readonly connectedClients: Set<grpc.ServerDuplexStream<unknown, unknown>> = new Set();
   private port: number;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private health?: DeviceHealthPipeline;
+  private consumables?: ConsumableStore;
+  private maintenance?: MaintenanceScheduler;
 
   constructor(port = 50071) {
     super();
     this.port = port;
     this.buffer = new TelemetryBuffer(5000);
     this.store = new TelemetryStore(100_000);
+  }
+
+  /**
+   * Attach live data sources so the unary RPCs can answer queries against the
+   * persisted device-health, consumable, and maintenance stores.
+   */
+  attachSources(sources: {
+    health?: DeviceHealthPipeline;
+    consumables?: ConsumableStore;
+    maintenance?: MaintenanceScheduler;
+  }): void {
+    this.health = sources.health;
+    this.consumables = sources.consumables;
+    this.maintenance = sources.maintenance;
   }
 
   // ── Server Lifecycle ─────────────────────────────────────────────────────
@@ -261,6 +285,11 @@ export class TelemetryBridge extends EventEmitter {
       GetRecentEvents: mkMethod('/titan.telemetry.v1.Telemetry/GetRecentEvents', false, false),
       GetJobTimeline: mkMethod('/titan.telemetry.v1.Telemetry/GetJobTimeline', false, false),
       GetSystemStats: mkMethod('/titan.telemetry.v1.Telemetry/GetSystemStats', false, false),
+      GetDeviceHealthHistory: mkMethod('/titan.telemetry.v1.Telemetry/GetDeviceHealthHistory', false, false),
+      GetDeviceAlerts: mkMethod('/titan.telemetry.v1.Telemetry/GetDeviceAlerts', false, false),
+      GetConsumableState: mkMethod('/titan.telemetry.v1.Telemetry/GetConsumableState', false, false),
+      GetMaintenanceSchedule: mkMethod('/titan.telemetry.v1.Telemetry/GetMaintenanceSchedule', false, false),
+      RecordMaintenanceCompletion: mkMethod('/titan.telemetry.v1.Telemetry/RecordMaintenanceCompletion', false, false),
     } as unknown as grpc.ServiceDefinition;
   }
 
@@ -325,6 +354,108 @@ export class TelemetryBridge extends EventEmitter {
           storedRecords: this.store.count(),
           timestamp: now(),
         });
+      },
+
+      GetDeviceHealthHistory: (
+        call: grpc.ServerUnaryCall<unknown, unknown>,
+        cb: grpc.sendUnaryData<unknown>,
+      ) => {
+        const req = call.request as { deviceId?: string; sinceMs?: number; limit?: number };
+        const sinceMs = req.sinceMs ?? Date.now() - 30 * 86400000;
+        if (!this.health) {
+          cb(null, { deviceId: req.deviceId ?? '', observations: [], rulForecasts: [], nozzleHistory: [] });
+          return;
+        }
+        const deviceId = req.deviceId ?? Array.from(this.health.getLatest().keys())[0] ?? '';
+        cb(null, {
+          deviceId,
+          sinceMs,
+          observations: this.health.getHistorySince(deviceId, sinceMs, req.limit ?? 5000),
+          rulForecasts: this.health.getForecastSince(deviceId, 'Print Head', sinceMs, req.limit ?? 5000),
+          nozzleHistory: this.health.getNozzleHistory(deviceId, req.limit ?? 500),
+        });
+      },
+
+      GetDeviceAlerts: (
+        call: grpc.ServerUnaryCall<unknown, unknown>,
+        cb: grpc.sendUnaryData<unknown>,
+      ) => {
+        const req = call.request as { deviceId?: string; sinceMs?: number; limit?: number };
+        if (!this.health) {
+          cb(null, { alerts: [] });
+          return;
+        }
+        cb(null, { alerts: this.health.getAlerts(req) });
+      },
+
+      GetConsumableState: (
+        call: grpc.ServerUnaryCall<unknown, unknown>,
+        cb: grpc.sendUnaryData<unknown>,
+      ) => {
+        const req = call.request as { deviceId?: string };
+        if (!this.consumables || !this.health) {
+          cb(null, { deviceId: req.deviceId ?? '', consumables: [], forecasts: [] });
+          return;
+        }
+        const deviceId = req.deviceId ?? Array.from(this.health.getLatest().keys())[0] ?? '';
+        cb(null, {
+          deviceId,
+          ...this.health.getConsumableSummary(deviceId),
+        });
+      },
+
+      GetMaintenanceSchedule: (
+        call: grpc.ServerUnaryCall<unknown, unknown>,
+        cb: grpc.sendUnaryData<unknown>,
+      ) => {
+        const req = call.request as { deviceId?: string; historyLimit?: number };
+        if (!this.maintenance || !this.health) {
+          cb(null, { deviceId: req.deviceId ?? '', tasks: [], history: [] });
+          return;
+        }
+        const deviceId = req.deviceId ?? Array.from(this.health.getLatest().keys())[0] ?? '';
+        cb(null, {
+          deviceId,
+          tasks: this.maintenance.getTasks(deviceId),
+          history: this.maintenance.getHistory(deviceId, req.historyLimit ?? 50),
+        });
+      },
+
+      RecordMaintenanceCompletion: (
+        call: grpc.ServerUnaryCall<unknown, unknown>,
+        cb: grpc.sendUnaryData<unknown>,
+      ) => {
+        if (!this.maintenance) {
+          cb(null, { success: false, error: 'Maintenance scheduler not attached' });
+          return;
+        }
+        const req = call.request as {
+          deviceId: string;
+          component?: string;
+          taskType: string;
+          title: string;
+          intervalHours?: number;
+          note?: string;
+        };
+        if (!req.deviceId || !req.taskType) {
+          cb(null, { success: false, error: 'deviceId and taskType are required' });
+          return;
+        }
+        try {
+          const result = this.maintenance.recordCompleted(
+            {
+              deviceId: req.deviceId,
+              component: req.component ?? 'Print Head',
+              taskType: req.taskType,
+              title: req.title,
+              intervalHours: req.intervalHours ?? 2000,
+            },
+            req.note ?? '',
+          );
+          cb(null, { success: true, ...result });
+        } catch (err) {
+          cb(null, { success: false, error: err instanceof Error ? err.message : String(err) });
+        }
       },
     };
   }

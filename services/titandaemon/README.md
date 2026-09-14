@@ -20,6 +20,10 @@ TitanDaemon is the always-on guardian that monitors connected devices, starts Ti
 - **Kernel Bridge:** TypeScript interface to `titankernel` Rust engine — GPU acceleration, zero-copy memory, real-time I/O scheduling, hardware communication
 - **Framework Service:** In-process document model (undo/redo, layers, serialization), plugin manager (lifecycle, permissions), script engine (sandboxed VM execution)
 - **Device Health Pipeline:** consumes `devicesync` live sensor telemetry (`StreamConnectedDevices`), evaluates the `telemetry-engine` N-API physics models (piezo pulse-fatigue `H(t)`, thermal-shock accumulator, dynamic drive-voltage offset, RUL via `predictRemainingLife`), and persists observations + RUL forecasts to a SQLite `HealthStore` (`~/.titan/titandaemon/health.db`).
+- **Nozzle Dropout Detection (#10):** derives a dropout ratio from carriage vibration, drive-voltage drift and low duty-cycle decoupling; degrades the composite health index, persists per-device nozzle history, and feeds maintenance scheduling.
+- **Device Alert Feed (#12):** rule-based alert generation (health thresholds, RUL risk, nozzle dropout) with severity, acknowledgment flow, and SQLite persistence.
+- **Consumable Lifecycle (#9):** tracks ink and other consumables, per-observation level snapshots, and depletion forecasts via least-squares regression with status flagging (ok/low/empty/replaced).
+- **Maintenance Scheduler (#11):** derives recurring print-head service and ink-filter tasks from health/RUL state, emits due/overdue recommendations, and records completions.
 
 ## Architecture
 
@@ -40,9 +44,13 @@ TitanDaemon orchestrates 12 subsystems in a 10-step startup:
 
 ## Public API & Persistence
 
-- `DeviceHealthPipeline` — stream ingest, `health-event` / `rul-forecast` event channels, `getLatest()` / `getObservationHistory(deviceId)` / `getForecast(deviceId)` accessors. Events are forwarded to the gRPC TelemetryBridge as `device:health-event` and `device:rul-forecast`, so dashboard clients can subscribe.
-- `DaemonLifecycleClient` subscription channels — `subscribeDeviceHealth()` / `subscribeDeviceRulForecasts()` filter the `/StreamEvents` stream for the two device telemetry event types.
-- `HealthStore` (SQLite, WAL) — `health_observations(device_id, component, health_index, piezo_fatigue, thermal_shock, drive_voltage_offset, sampled_at)` and `rul_forecasts(device_id, component, rul_hours, confidence, calculated_at)`.
+- `DeviceHealthPipeline` — stream ingest, `health-event` / `rul-forecast` / `nozzle-health` / `alert` / `consumable-state` event channels, `getLatest()` / `getHistorySince(deviceId, sinceMs)` / `getForecastSince(...)` / `getNozzleHistory(...)` / `getAlerts(...)` / `getConsumableSummary(...)` accessors. Events are forwarded to the gRPC TelemetryBridge as `device:health-event`, `device:rul-forecast`, `device:nozzle-health`, `device:alert`, `device:consumable-state` and `device:maintenance-recommendation`, so dashboard clients can subscribe.
+- `DaemonLifecycleClient` subscription channels — `subscribeDeviceHealth()` / `subscribeDeviceRulForecasts()` / `subscribeDeviceNozzleHealth()` / `subscribeDeviceAlerts()` / `subscribeDeviceConsumables()` / `subscribeMaintenanceRecommendations()` filter the `/StreamEvents` stream for each device telemetry event type.
+- `HealthStore` (SQLite, WAL) — `health_observations(device_id, component, health_index, piezo_fatigue, thermal_shock, drive_voltage_offset, sampled_at)`, `rul_forecasts(device_id, component, rul_hours, confidence, calculated_at)`, `nozzle_health(device_id, component, dropout_ratio, missing_nozzles, clogged_nozzles, total_nozzles, sampled_at)` and `device_alerts(device_id, severity, category, code, message, payload, occurred_at, acknowledged_at)`.
+- `ConsumableStore` (SQLite, WAL) — `consumables(device_id, name, kind, color, capacity_ml, current_ml, percent_remaining, installed_at, replaced_at)` and `consumable_snapshots(device_id, name, current_ml, percent_remaining, sampled_at)`.
+- `MaintenanceStore` (SQLite, WAL) — `maintenance_tasks(device_id, component, task_type, title, interval_hours, next_due_at, last_completed_at, status)` and `maintenance_history(device_id, component, task_type, title, completed_at, note)`.
+- `MaintenanceScheduler` — periodic evaluation converting health/RUL/consumable state into due maintenance windows, emitting `maintenance-recommendation` events; `recordMaintenanceCompletion` reschedules tasks and appends history.
+- gRPC Telemetry unary RPCs — `GetDeviceHealthHistory` (windowed observations + RUL + nozzle history), `GetDeviceAlerts`, `GetConsumableState`, `GetMaintenanceSchedule`, `RecordMaintenanceCompletion`.
 
 ## Docker
 

@@ -165,3 +165,20 @@ export function HealthIcon() {
     </svg>
   );
 }
+
+export function InkIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7.5 2s4.5 5 4.5 7.5a4.5 4.5 0 11-9 0C3 7 7.5 2 7.5 2z" />
+      <path d="M5.5 9.5a2 2 0 002 2" />
+    </svg>
+  );
+}
+
+export function WrenchIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M13.5 5.5a3.5 3.5 0 01-4.6 3.3L4 13.7a1.2 1.2 0 01-1.7-1.7l4.9-4.9a3.5 3.5 0 014.6-3.9l-2 2 .7 2 2 .7 2-2a3.5 3.5 0 01-1 2.6z" />
+    </svg>
+  );
+}

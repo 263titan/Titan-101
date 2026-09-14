@@ -37,8 +37,10 @@ Generated (ts-proto) typed clients for Titan services:
 
 - `ping()` / `getServicePort(name)` — IPC discovery + readiness.
 - `getSystemStats()` / `getRecentEvents()` / `getJobTimeline()` — unary telemetry queries.
+- `getDeviceHealthHistory({ deviceId, sinceMs, limit })` — windowed health observations + RUL forecasts + nozzle history for trend charts.
+- `getDeviceAlerts({ deviceId, sinceMs, limit })` / `getConsumableState({ deviceId })` / `getMaintenanceSchedule({ deviceId })` / `recordMaintenanceCompletion({ deviceId, component, taskType, title, intervalHours, note })` — digital-twin unary RPCs.
 - `subscribeEvents(handlers)` — live bidirectional `/StreamEvents` subscription; returns an unsubscribe function.
-- `subscribeDeviceHealth(handlers)` / `subscribeDeviceRulForecasts(handlers)` — filtered live channels for `device:health-event` and `device:rul-forecast`, carrying `DaemonDeviceHealthEvent` / `DaemonRulForecastEvent`.
+- `subscribeDeviceHealth(handlers)` / `subscribeDeviceRulForecasts(handlers)` / `subscribeDeviceNozzleHealth(handlers)` / `subscribeDeviceAlerts(handlers)` / `subscribeDeviceConsumables(handlers)` / `subscribeMaintenanceRecommendations(handlers)` — filtered live channels for `device:health-event`, `device:rul-forecast`, `device:nozzle-health`, `device:alert`, `device:consumable-state` and `device:maintenance-recommendation`, carrying the corresponding `Daemon*Event` payloads.
 - `dispose()` — closes the gRPC channel and IPC pipe.
 
 ```ts

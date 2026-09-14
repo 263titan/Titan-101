@@ -18,6 +18,10 @@ Implemented:
 - **ColorCheck** — baseline color verification (ISO/G7 compliance) via `services/colorvision`.
 - **Substrate presets** and **Production Manager handoff**.
 - **Device health dashboards** — real-time print-head health metrics and RUL forecasts streamed from TitanDaemon via the `daemon:device-health-event` / `daemon:device-rul-forecast` IPC channels (from the DeviceSync + `telemetry-engine` pipeline), materialized in renderer dashboards.
+- **Device trend charts** — windowed 24h/7d/30d health + RUL + nozzle-dropout visuals (`DeviceTrendChart`, `DeviceHealthPanel`).
+- **Alerts feed** — live device alerts with severity badges and acknowledgment flow.
+- **Consumable lifecycle panel** — ink/consumable levels, depletion forecasts and refill status (`ConsumablePanel`).
+- **Maintenance panel** — due/overdue maintenance schedule derived from health forecasts, with mark-done rescheduling (`MaintenancePanel`).
 
 ## Main-Process IPC Bridge
 
@@ -26,6 +30,8 @@ Implemented:
 - `daemon:submit-file`, `daemon:cancel-job`, `daemon:get-stats`, `daemon:get-active-jobs`, `daemon:get-health`
 - `daemon:daemon-ping`, `daemon:daemon-status`, `daemon:daemon-subscribe`, `daemon:daemon-unsubscribe`
 - `daemon:device-health-subscribe` / `daemon:device-health-unsubscribe` — subscribe to live `device:health-event`/`device:rul-forecast` streams; pushes arrive on `daemon:device-health-event` and `daemon:device-rul-forecast`.
+- Digital twin RPCs — `daemon:get-device-health-history`, `daemon:get-device-alerts`, `daemon:get-consumables`, `daemon:get-maintenance`, `daemon:record-maintenance-complete`.
+- Push channels — `daemon:device-nozzle-health`, `daemon:device-alert`, `daemon:consumable-state`, `daemon:maintenance-recommendation` (with matching subscribe/unsubscribe IPC).
 - DeviceSync: `daemon:list-devices`, `daemon:get-device-status`, `daemon:discover-devices`, `daemon:send-job-to-device`, `daemon:cancel-device-job`.
 
 ## UI Screen & Feature Matrix
@@ -38,6 +44,9 @@ Implemented:
 | Screening panel (native engine wiring) | Implemented |
 | Ink cost panel | Implemented |
 | Device health + RUL dashboard | Implemented |
+| Device trend charts (24h/7d/30d) + alerts feed | Implemented |
+| Consumable lifecycle panel | Implemented |
+| Maintenance schedule panel | Implemented |
 
 ### Core Languages & Runtime
 

@@ -133,10 +133,10 @@
 - [x] `services/titandaemon` — `DeviceHealthPipeline` consuming the device sync stream + `HealthStore` SQLite persistence (`health_observations` + `rul_forecasts`, WAL) (`9a862f7`)
 - [x] `libs/networking` — Telemetry bridge streams `device:health-event` / `device:rul-forecast`; `DaemonLifecycleClient.subscribeDeviceHealth` / `subscribeDeviceRulForecasts` + main-process IPC channels (`948b7f7`)
 - [x] `apps/titan-printsync` — Live `DeviceHealthPanel` dashboard (composite H(t) gauge, piezo fatigue, thermal shock, drive delta-V, RUL + confidence band + 30-day risk) in the RIP workspace Health tab (`1942d4c`)
-- [ ] `engines/plotvision-engine` — Nozzle detection / missing-jet wiring into printhead degradation curves
-- [ ] Dashboard alert feed with severity levels + 24h / 7d / 30d historical trend charts
-- [ ] Consumable lifecycle management (#9) — installation tracking, depletion prediction, alerts
-- [ ] Proactive maintenance scheduling (#11) — daily scheduler, maintenance-window API, production-calendar integration, history tracking
+- [ ] `engines/plotvision-engine` — Nozzle detection / missing-jet wiring into printhead degradation curves (pipeline consumes driver-reported nozzle diagnostics as an override)
+- [x] Dashboard alert feed with severity levels + 24h / 7d / 30d historical trend charts — rule-based `device_alerts` feed with ack flow, windowed `GetDeviceHealthHistory` RPC, `DeviceTrendChart` + alerts feed in `DeviceHealthPanel` + `daemon:get-device-alerts` / `daemon:device-alert` channels
+- [x] Consumable lifecycle management (#9) — installation/refill tracking, depletion prediction (least-squares regression), ok/low/empty/replaced status, `ConsumablePanel` + `daemon:get-consumables` / `daemon:consumable-state`
+- [x] Proactive maintenance scheduling (#11) — maintenance scheduler + due/overdue windows + history tracking, `MaintenancePanel` mark-done rescheduling + `daemon:get-maintenance` / `daemon:record-maintenance-complete` / `daemon:maintenance-recommendation`
 
 **Estimated Duration:** 4 months
 **Started:** 2026-09-13
@@ -162,5 +162,5 @@
 | **Test Expansion** | 168 new TS tests across 7 services | 340 Rust + 231 TS tests total |
 | **Plotsync Decomposition** | Monolith (2,684 lines) decomposed to 17 modules | Complete |
 | **N-API Bridge Wiring** | 11 path handlers wired to N-API bridge + PrintSync screening wired to titan-rip (synthetic-gradient + inline-dither placeholders removed) | Complete |
-| **Digital Twin (v0.2.0)** | telemetry-engine physics models, production-intel ForecastHealth, titandaemon DeviceHealthPipeline + HealthStore, networking device-health subscriptions, printsync DeviceHealthPanel | Delivered 2026-09-13; plotvision nozzle wiring, dashboard alerts + trend charts, consumables (#9), maintenance scheduling (#11) remain |
+| **Digital Twin (v0.2.0)** | telemetry-engine physics models, production-intel ForecastHealth, titandaemon DeviceHealthPipeline + HealthStore, networking device-health subscriptions, printsync DeviceHealthPanel | Delivered 2026-09-13; alerts + trend charts (#12), consumables (#9), maintenance scheduling (#11), nozzle dropout detection (#10) landed 2026-09-14; plotvision nozzle-detection engine wiring remains |
 | **Structured Logger Migration** | 8 files migrated to structured logger | Complete |

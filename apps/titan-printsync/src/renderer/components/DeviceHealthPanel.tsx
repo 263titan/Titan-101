@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { DeviceTrendChart, type TrendPoint } from './DeviceTrendChart.js';
 
 interface PiezoState {
   healthIndex: number;
@@ -27,6 +28,10 @@ interface HealthEventPayload {
   piezoFatigue: PiezoState | null;
   thermalShock: ThermalState;
   voltage: VoltageState;
+  dropoutRatio: number;
+  missingNozzles: number;
+  cloggedNozzles: number;
+  totalNozzles: number;
   operatingHours: number;
   sampledAt: number;
 }
@@ -45,6 +50,25 @@ interface RulEventPayload {
   calculatedAt: number;
 }
 
+interface AlertEntry {
+  deviceId: string;
+  severity: 'info' | 'warning' | 'critical';
+  category: string;
+  code: string;
+  message: string;
+  payload: unknown;
+  occurredAt: number;
+  acknowledgedAt?: number | null;
+}
+
+type TrendRange = '24h' | '7d' | '30d';
+
+const RANGE_MS: Record<TrendRange, number> = {
+  '24h': 24 * 3600000,
+  '7d': 7 * 24 * 3600000,
+  '30d': 30 * 24 * 3600000,
+};
+
 const healthTone = (h: number): string => {
   if (h >= 85) return 'var(--ps-emerald-light)';
   if (h >= 70) return '#d69e2e';
@@ -57,14 +81,29 @@ const healthTrack = (h: number): string => {
   return '#fc8181';
 };
 
+const severityTone = (s: string): string => {
+  if (s === 'critical') return '#fc8181';
+  if (s === 'warning') return '#d69e2e';
+  return 'var(--ps-emerald-light)';
+};
+
 const formatHours = (h: number): string => {
   if (h >= 1000) return `${(h / 1000).toFixed(1)}k h`;
   return `${Math.round(h)} h`;
 };
 
+const formatWhen = (ts: number): string => {
+  const d = new Date(ts);
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) +
+    ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+};
+
 export function DeviceHealthPanel() {
   const [health, setHealth] = useState<Map<string, HealthEventPayload>>(new Map());
   const [rul, setRul] = useState<Map<string, RulEventPayload>>(new Map());
+  const [alerts, setAlerts] = useState<AlertEntry[]>([]);
+  const [history, setHistory] = useState<Array<Record<string, unknown>>>([]);
+  const [range, setRange] = useState<TrendRange>('24h');
   const [live, setLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,7 +125,6 @@ export function DeviceHealthPanel() {
 
     const unsubRul = api.onDeviceRulForecast((data) => {
       if (data.error) { setError(data.error); return; }
-      setError(null);
       const payload = data.event?.payload as RulEventPayload | undefined;
       if (!payload?.deviceId) return;
       setRul((prev) => {
@@ -94,6 +132,14 @@ export function DeviceHealthPanel() {
         next.set(payload.deviceId, payload);
         return next;
       });
+    });
+
+    const unsubAlerts = api.onDeviceAlert((data) => {
+      if (data.error) { setError(data.error); return; }
+      setError(null);
+      const payload = data.event?.payload as AlertEntry | undefined;
+      if (!payload?.occurredAt) return;
+      setAlerts((prev) => [payload, ...prev].slice(0, 50));
     });
 
     api.subscribeDeviceHealth().then((res) => {
@@ -104,12 +150,51 @@ export function DeviceHealthPanel() {
     return () => {
       unsubHealth();
       unsubRul();
+      unsubAlerts();
       void api.unsubscribeDeviceHealth();
     };
   }, []);
 
+  useEffect(() => {
+    const api = window.titanPrintsync?.daemon;
+    if (!api) return;
+    api.getDeviceHealthHistory({ sinceMs: Date.now() - RANGE_MS[range], limit: 5000 })
+      .then((res) => {
+        if (res.error) { setError(res.error); return; }
+        setHistory(res.observations ?? []);
+      })
+      .catch(() => setError('Failed to load health history'));
+  }, [range]);
+
+  useEffect(() => {
+    const api = window.titanPrintsync?.daemon;
+    if (!api) return;
+    api.getDeviceAlerts({ sinceMs: Date.now() - 7 * 86400000, limit: 50 })
+      .then((res) => {
+        if (!res.error) setAlerts(res.alerts as AlertEntry[] ?? []);
+      })
+      .catch(() => { /* silent — live feed still arrives */ });
+  }, []);
+
   const healthDevices = [...health.values()].sort((a, b) => b.healthIndex - a.healthIndex);
   const rulDevices = [...rul.values()].sort((a, b) => a.rulHours - b.rulHours);
+  const primaryDevice = healthDevices[0]?.deviceId ?? rulDevices[0]?.deviceId ?? '';
+
+  const trendPoints: TrendPoint[] = useMemo(() => {
+    if (!primaryDevice || history.length === 0) return [];
+    return history
+      .filter((o) => o.deviceId === primaryDevice)
+      .map((o) => ({ x: Number(o.sampledAt), y: Number(o.healthIndex) }))
+      .sort((a, b) => a.x - b.x);
+  }, [history, primaryDevice]);
+
+  const rulPoints: TrendPoint[] = useMemo(() => {
+    if (!primaryDevice) return [];
+    return [...rul.values()]
+      .filter((f) => f.deviceId === primaryDevice)
+      .map((f) => ({ x: f.calculatedAt, y: Math.min(100, (f.rulHours / 8760) * 100) }))
+      .sort((a, b) => a.x - b.x);
+  }, [rul, primaryDevice]);
 
   const s = {
     panel: {
@@ -165,6 +250,15 @@ export function DeviceHealthPanel() {
       color: 'var(--ps-text-dim)',
       textTransform: 'uppercase' as const,
     },
+    rangeBtn: (active: boolean) => ({
+      fontSize: 8, fontWeight: 700,
+      padding: '2px 7px', borderRadius: 'var(--ps-radius-sm)',
+      border: `1px solid ${active ? 'var(--ps-emerald)' : 'var(--ps-border)'}`,
+      color: active ? 'var(--ps-emerald-light)' : 'var(--ps-text-dim)',
+      background: active ? 'rgba(52,211,153,0.08)' : 'transparent',
+      cursor: 'pointer',
+      fontFamily: 'var(--ps-mono)',
+    }),
   };
 
   return (
@@ -172,7 +266,7 @@ export function DeviceHealthPanel() {
       <div style={s.header}>
         <div>
           <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--ps-text-dim)', letterSpacing: '0.04em' }}>DEVICE HEALTH</div>
-          <div style={{ fontSize: 9, color: 'var(--ps-text-dim)', marginTop: 1 }}>print-head physics pipeline</div>
+          <div style={{ fontSize: 9, color: 'var(--ps-text-dim)', marginTop: 1 }}>print-head physics · nozzles · alerts</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <div style={s.dot(live)} />
@@ -185,6 +279,64 @@ export function DeviceHealthPanel() {
       {error && (
         <div style={{ ...s.card, borderColor: '#fc8181', color: '#fc8181', fontSize: 9 }}>
           {error}
+        </div>
+      )}
+
+      {/* ── Alerts feed (#12) ──────────────────────────────────────────── */}
+      <div style={s.card}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--ps-text-dim)', letterSpacing: '0.04em' }}>ALERTS</span>
+          <span style={{ fontSize: 8, color: 'var(--ps-text-dim)' }}>{alerts.length} in 7d</span>
+        </div>
+        {alerts.length === 0 ? (
+          <div style={s.empty}>No alerts in window</div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6, maxHeight: 180, overflowY: 'auto' }}>
+            {alerts.slice(0, 20).map((a) => (
+              <div key={`${a.code}-${a.occurredAt}`} style={{ borderLeft: `2px solid ${severityTone(a.severity)}`, paddingLeft: 6, fontSize: 9 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ fontWeight: 700, color: severityTone(a.severity) }}>{a.severity.toUpperCase()}</span>
+                  <span style={{ color: 'var(--ps-text-dim)' }}>{formatWhen(a.occurredAt)}</span>
+                </div>
+                <div style={{ color: 'var(--ps-text-muted)', marginTop: 1 }}>{a.message}</div>
+                <div style={{ color: 'var(--ps-text-dim)', fontSize: 8, marginTop: 1 }}>
+                  {a.deviceId} · {a.code}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ── Trend charts (#12) ─────────────────────────────────────────── */}
+      {primaryDevice && (
+        <div style={s.card}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--ps-text-dim)', letterSpacing: '0.04em' }}>TRENDS</span>
+            <div style={{ display: 'flex', gap: 3 }}>
+              {(['24h', '7d', '30d'] as TrendRange[]).map((r) => (
+                <button key={r} style={s.rangeBtn(range === r)} onClick={() => setRange(r)} type="button">
+                  {r}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div style={{ marginTop: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 8, color: 'var(--ps-text-dim)' }}>
+              <span>H(t) composite</span>
+              <span>{trendPoints.length} samples</span>
+            </div>
+            <DeviceTrendChart data={trendPoints} color="var(--ps-emerald)" />
+          </div>
+          {rulPoints.length > 0 && (
+            <div style={{ marginTop: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 8, color: 'var(--ps-text-dim)' }}>
+                <span>RUL (normalized)</span>
+                <span>{rulPoints.length} forecast points</span>
+              </div>
+              <DeviceTrendChart data={rulPoints} color="#d69e2e" />
+            </div>
+          )}
         </div>
       )}
 
@@ -203,7 +355,12 @@ export function DeviceHealthPanel() {
                   </div>
                   <div style={{ fontSize: 8, color: 'var(--ps-text-dim)' }}>{h.deviceId}</div>
                 </div>
-                <div style={s.familyChip}>{h.headFamily}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  {h.dropoutRatio > 0.25 && (
+                    <span style={{ fontSize: 8, fontWeight: 700, color: '#fc8181' }}>NOZZLE</span>
+                  )}
+                  <div style={s.familyChip}>{h.headFamily}</div>
+                </div>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 6 }}>
@@ -220,6 +377,12 @@ export function DeviceHealthPanel() {
                 <span style={s.label}>Piezo fatigue</span>
                 <span style={s.value}>
                   {h.piezoFatigue ? `${(h.piezoFatigue.healthIndex).toFixed(0)}%` : '—'}
+                </span>
+              </div>
+              <div style={s.row}>
+                <span style={s.label}>Nozzle dropout (#10)</span>
+                <span style={{ ...s.value, color: h.dropoutRatio > 0.25 ? '#fc8181' : 'var(--ps-text-muted)' }}>
+                  {(h.dropoutRatio * 100).toFixed(1)}% · {h.missingNozzles}/{h.totalNozzles} missing
                 </span>
               </div>
               <div style={s.row}>

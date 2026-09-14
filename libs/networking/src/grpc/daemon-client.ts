@@ -50,6 +50,36 @@ const TelemetryServiceDefinition = {
     responseStream: false,
     ...jsonCodec(),
   },
+  GetDeviceHealthHistory: {
+    path: `/${TELEMETRY_SERVICE}/GetDeviceHealthHistory`,
+    requestStream: false,
+    responseStream: false,
+    ...jsonCodec(),
+  },
+  GetDeviceAlerts: {
+    path: `/${TELEMETRY_SERVICE}/GetDeviceAlerts`,
+    requestStream: false,
+    responseStream: false,
+    ...jsonCodec(),
+  },
+  GetConsumableState: {
+    path: `/${TELEMETRY_SERVICE}/GetConsumableState`,
+    requestStream: false,
+    responseStream: false,
+    ...jsonCodec(),
+  },
+  GetMaintenanceSchedule: {
+    path: `/${TELEMETRY_SERVICE}/GetMaintenanceSchedule`,
+    requestStream: false,
+    responseStream: false,
+    ...jsonCodec(),
+  },
+  RecordMaintenanceCompletion: {
+    path: `/${TELEMETRY_SERVICE}/RecordMaintenanceCompletion`,
+    requestStream: false,
+    responseStream: false,
+    ...jsonCodec(),
+  },
 } as const;
 
 export interface DaemonSystemStats {
@@ -85,6 +115,113 @@ export interface DaemonRulForecastEvent {
   confidence: number;
   failureProbability30d: number;
   calculatedAt: number;
+  [key: string]: unknown;
+}
+
+export interface DaemonNozzleHealthEvent {
+  deviceId: string;
+  component: string;
+  dropoutRatio: number;
+  missingNozzles: number;
+  cloggedNozzles: number;
+  totalNozzles: number;
+  sampledAt: number;
+}
+
+export type DaemonAlertSeverity = 'info' | 'warning' | 'critical';
+
+export interface DaemonAlertEvent {
+  deviceId: string;
+  severity: DaemonAlertSeverity;
+  category: string;
+  code: string;
+  message: string;
+  payload: unknown;
+  occurredAt: number;
+  acknowledgedAt?: number | null;
+}
+
+export interface DaemonConsumableRow {
+  name: string;
+  kind: string;
+  color: string;
+  capacityMl: number;
+  currentMl: number;
+  percentRemaining: number;
+  installedAt: number;
+  replacedAt: number | null;
+}
+
+export interface DaemonDepletionForecast {
+  name: string;
+  currentMl: number;
+  percentRemaining: number;
+  status: string;
+  rateMlPerHour: number;
+  hoursToDepletion: number;
+  estimatedDepletionAt: number | null;
+  confidence: number;
+}
+
+export interface DaemonConsumableState {
+  deviceId: string;
+  consumables: DaemonConsumableRow[];
+  forecasts: DaemonDepletionForecast[];
+}
+
+export interface DaemonMaintenanceTask {
+  id?: number;
+  deviceId: string;
+  component: string;
+  taskType: string;
+  title: string;
+  intervalHours: number;
+  nextDueAt: number;
+  lastCompletedAt: number | null;
+  status: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface DaemonMaintenanceHistoryEntry {
+  id?: number;
+  deviceId: string;
+  component: string;
+  taskType: string;
+  title: string;
+  completedAt: number;
+  note: string;
+  createdAt: number;
+}
+
+export interface DaemonHealthHistoryResponse {
+  deviceId: string;
+  sinceMs: number;
+  observations: Array<Record<string, unknown>>;
+  rulForecasts: Array<Record<string, unknown>>;
+  nozzleHistory: Array<Record<string, unknown>>;
+}
+
+export interface DaemonAlertsResponse {
+  alerts: DaemonAlertEvent[];
+}
+
+export interface DaemonMaintenanceScheduleResponse {
+  deviceId: string;
+  tasks: DaemonMaintenanceTask[];
+  history: DaemonMaintenanceHistoryEntry[];
+}
+
+export interface DaemonMaintenanceRecommendationEvent {
+  deviceId: string;
+  component: string;
+  taskType: string;
+  title: string;
+  nextDueAt: number;
+  status: string;
+  recommendationType: string;
+  rulHours: number;
+  createdAt: number;
   [key: string]: unknown;
 }
 
@@ -271,6 +408,73 @@ export class DaemonLifecycleClient {
     );
   }
 
+  /** Windowed health observations + RUL forecasts + nozzle history for charts. */
+  async getDeviceHealthHistory(
+    opts: { deviceId?: string; sinceMs?: number; limit?: number } = {},
+    deadlineMs?: number,
+  ): Promise<DaemonHealthHistoryResponse> {
+    return this.unary<{ deviceId?: string; sinceMs?: number; limit?: number }, DaemonHealthHistoryResponse>(
+      'GetDeviceHealthHistory',
+      opts,
+      deadlineMs,
+    );
+  }
+
+  /** Persisted alert feed, optionally filtered by device/time window. */
+  async getDeviceAlerts(
+    opts: { deviceId?: string; sinceMs?: number; limit?: number } = {},
+    deadlineMs?: number,
+  ): Promise<DaemonAlertsResponse> {
+    return this.unary<{ deviceId?: string; sinceMs?: number; limit?: number }, DaemonAlertsResponse>(
+      'GetDeviceAlerts',
+      opts,
+      deadlineMs,
+    );
+  }
+
+  /** Live consumable levels + depletion forecasts for a device. */
+  async getConsumableState(deviceId?: string, deadlineMs?: number): Promise<DaemonConsumableState> {
+    return this.unary<{ deviceId?: string }, DaemonConsumableState>(
+      'GetConsumableState',
+      { deviceId },
+      deadlineMs,
+    );
+  }
+
+  /** Maintenance tasks + completion history for a device. */
+  async getMaintenanceSchedule(deviceId?: string, deadlineMs?: number): Promise<DaemonMaintenanceScheduleResponse> {
+    return this.unary<{ deviceId?: string }, DaemonMaintenanceScheduleResponse>(
+      'GetMaintenanceSchedule',
+      { deviceId },
+      deadlineMs,
+    );
+  }
+
+  /** Record a completed maintenance task and reschedule its next window. */
+  async recordMaintenanceCompletion(
+    opts: {
+      deviceId: string;
+      component?: string;
+      taskType: string;
+      title: string;
+      intervalHours?: number;
+      note?: string;
+    },
+    deadlineMs?: number,
+  ): Promise<{ success: boolean; taskId?: number; nextDueAt?: number; error?: string }> {
+    return this.unary<
+      {
+        deviceId: string;
+        component?: string;
+        taskType: string;
+        title: string;
+        intervalHours?: number;
+        note?: string;
+      },
+      { success: boolean; taskId?: number; nextDueAt?: number; error?: string }
+    >('RecordMaintenanceCompletion', opts, deadlineMs);
+  }
+
   /**
    * Subscribe to the live telemetry event stream. Returns an unsubscribe
    * function; calling it ends the client side of the stream.
@@ -328,5 +532,25 @@ export class DaemonLifecycleClient {
   /** Live RUL forecasts (`device:rul-forecast`). */
   subscribeDeviceRulForecasts(handlers: DaemonEventHandlers): () => void {
     return this.subscribeFiltered('device:rul-forecast', handlers);
+  }
+
+  /** Live nozzle dropout/health observations (`device:nozzle-health`). */
+  subscribeDeviceNozzleHealth(handlers: DaemonEventHandlers): () => void {
+    return this.subscribeFiltered('device:nozzle-health', handlers);
+  }
+
+  /** Live alert feed (`device:alert`). */
+  subscribeDeviceAlerts(handlers: DaemonEventHandlers): () => void {
+    return this.subscribeFiltered('device:alert', handlers);
+  }
+
+  /** Live consumable states + depletion forecasts (`device:consumable-state`). */
+  subscribeDeviceConsumables(handlers: DaemonEventHandlers): () => void {
+    return this.subscribeFiltered('device:consumable-state', handlers);
+  }
+
+  /** Live maintenance recommendations (`device:maintenance-recommendation`). */
+  subscribeMaintenanceRecommendations(handlers: DaemonEventHandlers): () => void {
+    return this.subscribeFiltered('device:maintenance-recommendation', handlers);
   }
 }

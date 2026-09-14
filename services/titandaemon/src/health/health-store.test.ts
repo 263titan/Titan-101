@@ -122,4 +122,104 @@ describe('HealthStore', () => {
     expect(removed).toBeGreaterThanOrEqual(2);
     expect(store.count('dev-old')).toBe(0);
   });
+
+  describe('windowed history queries (trend charts)', () => {
+    it('queries observations and forecasts since a timestamp', () => {
+      const t0 = 1700000000000;
+      store.recordObservation({
+        deviceId: 'dev-win', component: 'Print Head',
+        healthIndex: 60, piezoFatigue: 0, thermalShock: 0, driveVoltageOffset: 0,
+        sampledAt: t0 - 1000,
+      });
+      store.recordObservation({
+        deviceId: 'dev-win', component: 'Print Head',
+        healthIndex: 70, piezoFatigue: 0, thermalShock: 0, driveVoltageOffset: 0,
+        sampledAt: t0,
+      });
+      store.recordRulForecast({
+        deviceId: 'dev-win', component: 'Print Head',
+        rulHours: 900, confidence: 0.7, calculatedAt: t0 - 1000,
+      });
+      store.recordRulForecast({
+        deviceId: 'dev-win', component: 'Print Head',
+        rulHours: 800, confidence: 0.7, calculatedAt: t0,
+      });
+
+      const since = store.getHistorySince('dev-win', t0);
+      expect(since).toHaveLength(1);
+      expect(since[0]!.healthIndex).toBeCloseTo(70, 5);
+
+      const fcSince = store.getForecastSince('dev-win', 'Print Head', t0);
+      expect(fcSince).toHaveLength(1);
+      expect(fcSince[0]!.rulHours).toBeCloseTo(800, 5);
+
+      expect(store.countObservationsSince(t0)).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  describe('nozzle health', () => {
+    it('records and reads nozzle dropout history', () => {
+      const id = store.recordNozzleHealth({
+        deviceId: 'dev-nozzle', component: 'Print Head',
+        dropoutRatio: 0.12, missingNozzles: 43, cloggedNozzles: 7, totalNozzles: 360,
+        sampledAt: 1700000000000,
+      });
+      expect(id).toBeGreaterThan(0);
+
+      const history = store.getNozzleHistory('dev-nozzle');
+      expect(history).toHaveLength(1);
+      expect(history[0]).toMatchObject({
+        deviceId: 'dev-nozzle', dropoutRatio: 0.12, missingNozzles: 43,
+        cloggedNozzles: 7, totalNozzles: 360,
+      });
+      expect(store.latestNozzleByDevice().get('dev-nozzle')?.dropoutRatio).toBeCloseTo(0.12, 5);
+    });
+  });
+
+  describe('device alerts feed', () => {
+    it('records, acknowledges, filters and prunes alerts (#12)', () => {
+      const t0 = 1700000000000;
+      const a1 = store.recordAlert({
+        deviceId: 'dev-alert', severity: 'warning', category: 'print-head',
+        code: 'print-head.health.low', message: 'Health below threshold',
+        payload: JSON.stringify({ healthIndex: 55 }), occurredAt: t0,
+        acknowledgedAt: null,
+      });
+      const a2 = store.recordAlert({
+        deviceId: 'dev-alert', severity: 'critical', category: 'print-head',
+        code: 'print-head.health.critical', message: 'Health critical',
+        payload: '{}', occurredAt: t0 + 1000, acknowledgedAt: null,
+      });
+      const a3 = store.recordAlert({
+        deviceId: 'dev-other', severity: 'info', category: 'system',
+        code: 'system.rebooted', message: 'Daemon rebooted',
+        payload: '{}', occurredAt: t0 - 1000, acknowledgedAt: null,
+      });
+
+      const all = store.getAlerts({ limit: 10 });
+      expect(all).toHaveLength(3);
+      // Newest first.
+      expect(all[0]!.code).toBe('print-head.health.critical');
+      expect(all[0]!.acknowledgedAt).toBeNull();
+
+      const devAlerts = store.getAlerts({ deviceId: 'dev-alert' });
+      expect(devAlerts).toHaveLength(2);
+
+      const since = store.getAlerts({ sinceMs: t0 });
+      expect(since).toHaveLength(2);
+
+      expect(store.acknowledgeAlert(a2)).toBe(true);
+      expect(store.acknowledgeAlert(a2)).toBe(false); // already acknowledged
+
+      const acknowledged = store.getAlerts({ deviceId: 'dev-alert' }).find((r) => r.id === a2)!;
+      expect(acknowledged.acknowledgedAt).not.toBeNull();
+
+      expect(store.countAlertsSince(0)).toBe(3);
+      expect(store.pruneAlerts(-1)).toBe(3);
+      expect(store.getAlerts()).toHaveLength(0);
+
+      expect(a1).toBeGreaterThan(0);
+      expect(a3).toBeGreaterThan(0);
+    });
+  });
 });
