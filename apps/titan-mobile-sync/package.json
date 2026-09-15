@@ -6,16 +6,16 @@
     "eas-build-post-install": "cd ../../ && node tools/scripts/eas-build-post-install.mjs . apps/titan-mobile-sync"
   },
   "dependencies": {
-    "@expo/vector-icons": "*",
-    "@expo/metro": "*",
-    "expo": "*",
-    "expo-splash-screen": "*",
-    "expo-status-bar": "*",
-    "expo-system-ui": "*",
-    "react": "*",
-    "react-native": "*",
-    "react-native-svg": "*",
-    "react-native-svg-transformer": "*",
-    "react-native-web": "*"
+    "@expo/metro": "~56.0.0",
+    "@expo/vector-icons": "~15.1.0",
+    "expo": "~56.0.0",
+    "expo-splash-screen": "~56.0.10",
+    "expo-status-bar": "~56.0.4",
+    "expo-system-ui": "~56.0.5",
+    "react": "^19.2.0",
+    "react-native": "0.85.3",
+    "react-native-svg": "15.12.1",
+    "react-native-svg-transformer": "~1.5.1",
+    "react-native-web": "~0.21.0"
   }
 }

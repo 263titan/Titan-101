@@ -76,18 +76,7 @@
     "typescript-eslint": "^8.65.0"
   },
   "dependencies": {
-    "@expo/metro": "~56.0.0",
-    "@expo/metro-runtime": "~56.0.14",
-    "@expo/vector-icons": "~15.1.0",
-    "expo": "~56.0.0",
-    "expo-splash-screen": "~56.0.10",
-    "expo-status-bar": "~56.0.4",
-    "expo-system-ui": "~56.0.5",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "react-native": "0.85.3",
-    "react-native-svg": "15.12.1",
-    "react-native-svg-transformer": "~1.5.1",
-    "react-native-web": "~0.21.0"
+    "react-dom": "^19.2.0"
   }
 }
