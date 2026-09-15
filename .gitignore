@@ -2,9 +2,12 @@
 node_modules/
 .pnp.*
 
-# Build outputs
+# Build outputs (root build/ doubles as electron-builder buildResources — the two
+# packaging assets below are tracked; everything else under root build/ is ignored)
 dist/
 build/
+# (root build/ contents are ignored as a directory; tracked packaging assets are
+# force-added — see commit adding build/entitlements.mac.plist and build/icon.ico)
 !scripts/build/
 out/
 *.tsbuildinfo
