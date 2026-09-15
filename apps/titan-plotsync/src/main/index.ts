@@ -3,7 +3,7 @@
 // Titan Design — Vector & Raster Design Studio
 // Main Process (electron-vite)
 // ─────────────────────────────────────────────────────────────────────────────
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import fs from 'fs';
@@ -120,8 +120,36 @@ function createWindow(): void {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: process.env['TITAN_PLOTSYNC_SAFE_MODE'] !== '1',
+      // Sandbox is always on. TITAN_PLOTSYNC_SAFE_MODE only selects a separate
+      // Chromium profile + software rendering flags (see top of file) — it must
+      // never weaken the renderer sandbox.
+      sandbox: true,
     },
+  });
+
+  // Enforce Content Security Policy (mirrors PrintSync; dev server allowed only in dev).
+  const DEV_SERVER_URL = process.env['ELECTRON_RENDERER_URL'];
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    const csp = DEV_SERVER_URL
+      ? "default-src 'self' http://localhost:*; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' http://localhost:* https://api.titan-suite.com wss://api.titan-suite.com"
+      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.titan-suite.com wss://api.titan-suite.com";
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        'Content-Security-Policy': [csp],
+      },
+    });
+  });
+
+  // Lock down navigation: the renderer must never navigate away or pop windows.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (DEV_SERVER_URL && url.startsWith(DEV_SERVER_URL)) return;
+    if (url.startsWith('file://')) return;
+    event.preventDefault();
   });
 
   mainWindow.webContents.on('render-process-gone', (_event, details) => {

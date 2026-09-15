@@ -221,6 +221,7 @@ async function performLogin(): Promise<{ email: string; accessToken: string }> {
       webPreferences: {
         nodeIntegration: false,
         contextIsolation: true,
+        sandbox: true,
       },
     });
 

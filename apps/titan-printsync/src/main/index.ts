@@ -338,7 +338,10 @@ function createWindow(): void {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: !DEV_MODE,
+      // Sandbox stays on in every mode (including TITAN_DEV_MODE). Dev-only
+      // needs are covered by the CSP dev-server allowance below, never by
+      // weakening the renderer sandbox.
+      sandbox: true,
     },
   });
 
