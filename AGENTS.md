@@ -8,11 +8,43 @@
 - Nx 23 as the build system
 
 ## CI Workflows
-All workflows run on every push. They MUST all pass:
-1. **CI** — Install Dependencies → Detect Affected → Build (Rust Engines) → Build (TypeScript) → Lint & Type Check → Unit Tests
-2. **Security** — Dependency CVE Audit, Secret Scanning, Static Analysis
-3. **Storybook Preview** — Build Storybook for `ui` project
-4. **Performance Gates** — Performance benchmarks
+ALL CI runs on the PUBLIC `263titan/Titan-101-ci` runner repo on GitHub-hosted
+minutes (Titan-101 is a private personal-account repo whose Actions minutes are
+quota-limited — do NOT add push/pull_request/schedule autocritriggers that run
+workflows on Titan-101 itself). CI MUST all pass; results are reported as commit
+statuses (`ci/titan101-*`) on the private repo.
+
+How it flows (Titan-101-ci, the runner repo):
+1. **`auto-ci.yml`** — scheduled poller (every 15 min, `cron: */15`) + manual
+   `workflow_dispatch`. Reads Titan-101 `main` HEAD and open PR heads via
+   `REPO_ACCESS`, skips SHAs that already carry a `ci/titan101-*` commit status
+   (dedup; a pending `ci/titan101-poll` marker prevents double-triggering),
+   then invokes the pipeline reusably.
+2. **`pipeline.yml`** — reusable workflow (`workflow_call`) that checks out the
+   private repo via `REPO_ACCESS` and runs: Install Dependencies → Detect
+   Affected → Build (Rust Engines) → Build (TypeScript) → Lint & Type Check →
+   Unit Tests → Performance Gates (benchmark / memory-safety / protocol).
+   `finalize` job flips the `ci/titan101-poll` marker to success/failure.
+3. **`ci.yml`** (runner repo) — legacy/manual entry point via
+   `repository_dispatch` (`run-ci`) or `workflow_dispatch`; delegates to
+   `pipeline.yml`. Used only for ad-hoc runs now.
+
+On the PRIVATE repo, the following workflows are manual-only (`workflow_dispatch`),
+never auto-triggered, so they consume no private minutes: `ci-dispatch.yml`,
+`performance-gates.yml`, `security.yml`, `hardware.yml`, `storybook.yml`.
+The scheduled `security.yml`/`hardware.yml` scans were DEMOTED to manual to stop
+private-minute burn; daily SAST/CVE scanning is intended to run on Titan-101-ci
+(`security.yml` there) instead.
+
+CD (tag `v*`) pipelines: `release.yml`, `desktop-release.yml`,
+`mobile-release.yml` remain on the private repo — they require signing secrets
+(`WIN_CSC_LINK`, Apple certs, `EXPO_TOKEN`, etc.) that must NOT be stored on a
+public repo. Keep their triggers tag/manual-only.
+
+All CI must pass:
+1. **CI Pipeline** — Install Dependencies → Detect Affected → Build (Rust Engines) → Build (TypeScript) → Lint & Type Check → Unit Tests
+2. **Performance Gates** — benchmark:all / memory:test / protocol:validate (folded into the pipeline)
+3. **Security** — Dependency CVE Audit, Secret Scanning, Static Analysis (manual on private, or via Titan-101-ci scheduled scan)
 
 ## Key Technical Details
 

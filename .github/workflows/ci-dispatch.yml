@@ -1,10 +1,17 @@
+# CI Dispatch (manual only)
+#
+# DEPRECATED automatic path: pushes/PRs on this repo used to dispatch
+# repository_dispatch `run-ci` to Titan-101-ci, consuming PRIVATE Actions
+# minutes on this repo. That path is now fully replaced by the scheduled
+# poller `.github/workflows/auto-ci.yml` on the PUBLIC Titan-101-ci repo,
+# which runs ALL CI on free public minutes.
+#
+# This file is kept ONLY for manual/ad-hoc dispatch (workflow_dispatch).
+# It has no push/pull_request triggers, so it never runs automatically.
+
 name: CI Dispatch
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

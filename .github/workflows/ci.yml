@@ -1,7 +1,9 @@
 # Titan CI ― Affected Build and Test
 # Heavy pipeline mirror kept for local/manual debugging (workflow_dispatch only).
-# Push/PR enforcement runs via ci-dispatch.yml → 263titan/Titan-101-ci
-# (public runner, free minutes), which reports ci/titan101-* statuses back.
+# Push/PR enforcement now runs on the PUBLIC 263titan/Titan-101-ci runner repo
+# via its scheduled poller (auto-ci.yml → pipeline.yml), which checks out this
+# repo with REPO_ACCESS and reports ci/titan101-* statuses back. No automatic
+# CI runs on this repo — it consumes zero private minutes.
 #
 # Remote caching via Nx Cloud: NX_CLOUD_ACCESS_TOKEN is injected from the
 # GitHub secret and never committed. Configure the secret in the repository:

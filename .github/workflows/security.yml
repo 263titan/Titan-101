@@ -1,11 +1,16 @@
-# Titan Security — Dependency CVE Scan and SAST
-# Runs daily and on every merge to main.
+# Titan Security — Dependency CVE Scan and SAST (manual only)
+#
+# DEPRECATED automatic path: the daily 02:00 UTC schedule used to consume
+# PRIVATE Actions minutes on this repo. Automated daily scanning now runs on
+# the PUBLIC Titan-101-ci repo (`.github/workflows/security.yml` there),
+# checking out this repo via REPO_ACCESS on free public minutes.
+#
+# Kept ONLY for manual runs (workflow_dispatch) so CodeQL SAST / secrets
+# scanning remain available on-demand here.
 
 name: Security
 
 on:
-  schedule:
-    - cron: '0 2 * * *'  # 02:00 UTC daily
   workflow_dispatch:
 
 jobs:

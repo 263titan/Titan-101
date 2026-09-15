@@ -1,8 +1,12 @@
+# Hardware Lab Tests (manual only)
+#
+# Hardware-in-loop tests require the `hardware-lab` environment (TITAN_LAB_HOST)
+# and real lab devices. They were scheduled weekly, consuming PRIVATE Actions
+# minutes. Kept manual-only here; run on-demand via workflow_dispatch.
+
 name: Hardware Lab Tests
 
 on:
-  schedule:
-    - cron: '0 22 * * 0'   # 22:00 UTC every Sunday
   workflow_dispatch:
     inputs:
       device:

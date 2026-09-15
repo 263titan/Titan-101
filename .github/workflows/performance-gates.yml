@@ -1,10 +1,16 @@
+# Performance Gates (manual only)
+#
+# DEPRECATED automatic path: this workflow used to run on every push/PR,
+# consuming PRIVATE Actions minutes on this repo. Its three jobs
+# (benchmark, memory-safety, protocol-validation) are now part of the PUBLIC
+# Titan-101-ci pipeline (`.github/workflows/pipeline.yml` in Titan-101-ci),
+# triggered automatically by the scheduled poller on free public minutes.
+#
+# Kept ONLY for manual/ad-hoc gate runs (workflow_dispatch).
+
 name: Performance Gates
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -65,35 +71,7 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           
-      - name: Comment PR with results
-        if: github.event_name == 'pull_request' && hashFiles('benchmark-results.json') != ''
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const results = JSON.parse(fs.readFileSync('benchmark-results.json', 'utf8'));
-            
-            const comment = `## Performance Benchmark Results
-            
-            ### Operations Per Second
-            | Operation | Current | Baseline | Change |
-            |-----------|---------|----------|--------|
-            ${results.map(r => `| ${r.operation} | ${r.opsPerSecond.toFixed(2)} | ${r.baseline.toFixed(2)} | ${r.changePercent.toFixed(1)}% |`).join('\n')}
-            
-            ### Performance Status
-            ${results.every(r => r.status === 'pass') ? 'All benchmarks passed' : 'Performance regression detected'}
-            
-            ${results.some(r => r.status === 'fail') ? '### Failed Benchmarks\n' + results.filter(r => r.status === 'fail').map(r => `- ${r.operation}: ${r.changePercent.toFixed(1)}% degradation`).join('\n') : ''}
-            `;
-            
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: comment
-            });
-            
-      - name: Block PR on regression
+      - name: Block on regression
         if: steps.regression.outputs.has_regression == 'true'
         run: |
           echo "Performance regression detected. PR blocked."
