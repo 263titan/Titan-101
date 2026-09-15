@@ -1,7 +1,7 @@
 # Titan CI ― Affected Build and Test
-# Moved to 263titan/Titan-101-ci (public runner, unlimited free minutes).
-# This copy is kept for local/manual debugging only — it is NOT triggered by
-# pushes so it never consumes private-repo Actions minutes, use the runner repo.
+# Heavy pipeline mirror kept for local/manual debugging (workflow_dispatch only).
+# Push/PR enforcement runs via ci-dispatch.yml → 263titan/Titan-101-ci
+# (public runner, free minutes), which reports ci/titan101-* statuses back.
 #
 # Remote caching via Nx Cloud: NX_CLOUD_ACCESS_TOKEN is injected from the
 # GitHub secret and never committed. Configure the secret in the repository:
@@ -47,7 +47,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
 
 
@@ -72,7 +72,7 @@ jobs:
         with:
           node-version: '22'
           cache: 'pnpm'
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - id: affected
         run: |
           BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
@@ -102,7 +102,7 @@ jobs:
         with:
           node-version: '22'
           cache: 'pnpm'
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - name: Cache Nx
         uses: actions/cache@v4
         with:
@@ -143,7 +143,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install protoc for tonic-build codegen
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - name: Cache Nx
         uses: actions/cache@v4
         with:
@@ -181,7 +181,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.97.0
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - name: Cache Nx
         uses: actions/cache@v4
         with:
@@ -223,7 +223,7 @@ jobs:
         with:
           toolchain: 1.97.0
           components: rustfmt, clippy
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - name: Cache Nx
         uses: actions/cache@v4
         with:
@@ -245,3 +245,4 @@ jobs:
       - name: Install system dependencies for Rust crates
         run: sudo apt-get update && sudo apt-get install -y libudev-dev
       - run: cargo clippy --workspace -- -D warnings
+

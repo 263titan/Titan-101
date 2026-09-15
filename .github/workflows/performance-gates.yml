@@ -1,6 +1,10 @@
 name: Performance Gates
 
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -29,20 +33,21 @@ jobs:
           
       - name: Install dependencies
         run: |
-          pnpm install --no-frozen-lockfile || true
+          pnpm install --frozen-lockfile
           
       - name: Run benchmark suite
         id: benchmark
         run: |
-          pnpm run benchmark:all || true
+          pnpm run benchmark:all
           
       - name: Parse benchmark results
         id: parse
         run: |
           if [ -f "scripts/parse-benchmarks.js" ]; then
-            node scripts/parse-benchmarks.js > benchmark-results.json || echo "No benchmark results to parse"
+            node scripts/parse-benchmarks.js > benchmark-results.json
           else
             echo "Benchmark parsing script not found"
+            exit 1
           fi
           
       - name: Upload benchmark results
@@ -76,7 +81,7 @@ jobs:
             ${results.map(r => `| ${r.operation} | ${r.opsPerSecond.toFixed(2)} | ${r.baseline.toFixed(2)} | ${r.changePercent.toFixed(1)}% |`).join('\n')}
             
             ### Performance Status
-            ${results.every(r => r.status === 'pass') ? '✅ All benchmarks passed' : '⚠️ Performance regression detected'}
+            ${results.every(r => r.status === 'pass') ? 'All benchmarks passed' : 'Performance regression detected'}
             
             ${results.some(r => r.status === 'fail') ? '### Failed Benchmarks\n' + results.filter(r => r.status === 'fail').map(r => `- ${r.operation}: ${r.changePercent.toFixed(1)}% degradation`).join('\n') : ''}
             `;
@@ -119,11 +124,11 @@ jobs:
           
       - name: Install dependencies
         run: |
-          pnpm install --no-frozen-lockfile || true
+          pnpm install --frozen-lockfile
           
       - name: Run memory leak detection
         run: |
-          pnpm run memory:test || echo "Memory test not available"
+          pnpm run memory:test
           
       - name: Check buffer pool statistics
         if: hashFiles('scripts/check-memory-stats.js') != ''
@@ -162,11 +167,11 @@ jobs:
           
       - name: Install dependencies
         run: |
-          pnpm install --no-frozen-lockfile || true
+          pnpm install --frozen-lockfile
           
       - name: Validate protocols
         run: |
-          pnpm run protocol:validate || echo "Protocol validation not available"
+          pnpm run protocol:validate
           
       - name: Protocol compliance report
         if: hashFiles('scripts/protocol-compliance-report.js') != ''
