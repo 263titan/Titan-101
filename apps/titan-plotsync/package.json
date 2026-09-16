@@ -11,7 +11,8 @@
     "memory:leak-test": "node scripts/memory-leak-test.js",
     "protocol:validate-hpgl2": "node scripts/validate-hpgl2.js",
     "protocol:validate-gcode": "node scripts/validate-gcode.js",
-    "protocol:validate-gpgl": "node scripts/validate-gpgl.js"
+    "protocol:validate-gpgl": "node scripts/validate-gpgl.js",
+    "package": "electron-builder --config ../../electron-builder.json"
   },
   "dependencies": {
       "@titan/common": "workspace:*",
