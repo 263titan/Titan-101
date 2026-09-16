@@ -50,7 +50,6 @@
     ]
   },
   "defaultBase": "main",
-  "nxCloudAccessToken": "",
   "analytics": false,
   "cacheDirectory": ".nx/cache",
   "parallel": 3,
@@ -77,6 +76,5 @@
         "watchDepsTargetName": "watch-deps"
       }
     }
-  ],
-  "nxCloudId": "6aa85efe80546a736c2a888b"
+  ]
 }
