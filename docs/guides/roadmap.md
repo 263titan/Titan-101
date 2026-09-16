@@ -46,8 +46,6 @@
 
 ### Milestones
 - [x] `apps/titan-cloudsync` — Bi-directional cloud sync (jobs, presets, licenses)
-- [x] `apps/titan-mobilesync-ios` — Job queue, push notifications, device status
-- [x] `apps/titan-mobilesync-android` — Feature parity with iOS
 - [x] `apps/titan-fontsync` — Font browser, cloud sync, missing font repair
 - [x] `services/fontsrv` — Font scanning, activation, network server
 - [x] `authorities/font-authority` — License validation

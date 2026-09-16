@@ -11,8 +11,6 @@ Legend: `[x]` done · `[ ]` open · `[~]` in progress.
 | Location | Marker | Tracked as |
 |---|---|---|
 | `apps/titan-plotsync/src/renderer/engine/engine-bridge.ts:338` | TODO — integrate native operations with the preload API | Plotsync native-op bridge wiring (IPC/FFI) |
-| `apps/titan-mobilesync-ios/src/index.ts:13` | TODO — iOS APNs platform-specific push | Mobile push: APNs |
-| `apps/titan-mobilesync-android/src/index.ts:13` | TODO — Android FCM platform-specific push | Mobile push: FCM |
 | `libs/mobilesync-shared/src/core/notifications.ts:5` | TODO — platform-specific notification implementations | Mobile push: notify service providers (APNs/FCM) |
 
 ## Roadmap Open Items (from `docs/guides/roadmap.md`)
@@ -29,9 +27,9 @@ Legend: `[x]` done · `[ ]` open · `[~]` in progress.
 | `engines/ai-engine` | Inference substrate done; ship model artifacts and wire consumers (cut-path / intent / material classification). |
 | `engines/nest-engine` | GPU-accelerated NFP computation (CPU path current). |
 | `engines/titan-engine-bridge` | Expose additional engines not yet N-API-bound on the JS side. |
-| `apps/titan-webportal` | Live data via Production Manager / gRPC; mock-data API is interim. |
+| `apps/titan-webportal` | Removed 2026-09-16 (audit cleanup) — no CI/release wiring; rebuild greenfield if a web facade is needed. |
 | `engines/colorvision-server` | Resolve service ownership: native Rust gRPC server vs Node `services/colorvision`. |
-| `apps/titan-mobilesync-ios` / `-android` | Platform push providers (APNs/FCM) — see code markers. |
+| `apps/titan-mobilesync-ios` / `-android` | Removed 2026-09-16 (audit cleanup) — RN bootstraps were unbuildable stubs. |
 | `apps/titan-plotsync` | Engine-bridge native ops via preload API (see code marker). |
 | `libs/certification` | `jest --passWithNoTests`: add the automated certification test batteries. |
 
@@ -61,7 +59,8 @@ The 100% health gate covers **coverage** and link integrity. Accuracy is maintai
 - [x] `engines/plotvision-engine` — corrected (no OpenCV dependency; pure Rust bool-ops/tracing reality).
 - [x] `services/titandaemon` — corrected (removed `node-windows`/`node-linux` + install-service target; marked planned).
 - [x] `apps/titan-launcher/README.md` — repaired (file was corrupt/merged with daemon content; rewritten as Electron app doc).
-- [x] `apps/titan-updater`, `apps/titan-mobilesync-android/ios`, `apps/titan-fontsync`, `apps/titan-plotsync`, `apps/titan-printsync`, `apps/titan-production-manager` — rewritten to code reality.
+- [x] `apps/titan-updater`, `apps/titan-fontsync`, `apps/titan-plotsync`, `apps/titan-printsync`, `apps/titan-production-manager` — rewritten to code reality.
+- [x] `apps/titan-mobilesync`, `apps/titan-mobilesync-android`, `apps/titan-mobilesync-ios`, `apps/titan-web`, `apps/titan-webportal` — deleted 2026-09-16 (audit cleanup: no CI/release wiring, unbuildable stubs/mock data).
 
 Rule: a document that contradicts source code is a documentation bug — fix the document.
 

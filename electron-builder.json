@@ -46,7 +46,7 @@
         "arch": ["x64", "arm64"]
       }
     ],
-    "icon": "build/icon.icns",
+    "icon": "build/icon.png",
     "category": "public.app-category.graphics-design",
     "hardenedRuntime": true,
     "gatekeeperAssess": false,
@@ -84,9 +84,7 @@
     "shortcutName": "Titan Production Suite",
     "uninstallDisplayName": "Titan Production Suite",
     "installerIcon": "build/icon.ico",
-    "uninstallerIcon": "build/icon.ico",
-    "installerHeader": "build/header.bmp",
-    "installerSidebar": "build/sidebar.bmp"
+    "uninstallerIcon": "build/icon.ico"
   },
   "publish": {
     "provider": "github",

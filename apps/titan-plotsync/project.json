@@ -25,6 +25,13 @@
         "command": "npx eslint src/",
         "cwd": "apps/titan-plotsync"
       }
+    },
+    "package": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx electron-builder --config ../../electron-builder.json",
+        "cwd": "apps/titan-plotsync"
+      }
     }
   }
 }

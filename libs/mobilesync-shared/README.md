@@ -27,10 +27,8 @@ const api = new TitanApiClient(host, port);       // gRPC via @titan/networking
 
 ## Consumer Map
 
-- `apps/titan-mobilesync-ios`
-- `apps/titan-mobilesync-android`
-- `apps/titan-mobilesync` (desktop shell)
 - `apps/titan-mobile-sync` (Expo prototype)
+- (Removed 2026-09-16, audit cleanup: `titan-mobilesync` desktop shell + `titan-mobilesync-ios` / `-android` RN bootstraps were deleted as unbuildable stubs with no CI/release wiring.)
 
 ## Development
 

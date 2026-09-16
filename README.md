@@ -157,15 +157,10 @@ Status legend: **Implemented** = functioning source in-tree (tested where noted)
 | [`apps/titan-installer`](apps/titan-installer/README.md) | Implemented | Electron 8-step installer wizard |
 | [`apps/titan-launcher`](apps/titan-launcher/README.md) | Implemented | Electron launcher shell, login/SSO (OAuth2 PKCE) |
 | [`apps/titan-mobile-sync`](apps/titan-mobile-sync/README.md) | Implemented | Expo AR camera/scan prototype (React Native) |
-| [`apps/titan-mobilesync`](apps/titan-mobilesync/README.md) | Implemented | React web shell (mobile job monitoring) |
-| [`apps/titan-mobilesync-android`](apps/titan-mobilesync-android/README.md) | Implemented | React Native Android client (push: FCM pending) |
-| [`apps/titan-mobilesync-ios`](apps/titan-mobilesync-ios/README.md) | Implemented | React Native iOS client (push: APNs pending) |
 | [`apps/titan-plotsync`](apps/titan-plotsync/README.md) | Implemented | Flagship Electron vinyl/cutting editor: canvas, 17+ tool families, cut dispatch, engine bridge |
 | [`apps/titan-printsync`](apps/titan-printsync/README.md) | Implemented | Flagship Electron print pipeline: streaming PDF, RIP, spot channels, spectral color, device spool |
 | [`apps/titan-production-manager`](apps/titan-production-manager/README.md) | Implemented | Express + WebSocket production supervisor |
 | [`apps/titan-updater`](apps/titan-updater/README.md) | Implemented | Auto-update scheduler (delta patches, staged rollouts) |
-| [`apps/titan-web`](apps/titan-web/README.md) | Implemented | React renderer shell |
-| [`apps/titan-webportal`](apps/titan-webportal/README.md) | Implemented | Express portal (mock-data dashboard/reports) |
 | [`apps/titan-workflow`](apps/titan-workflow/README.md) | Implemented | React workflow shell |
 
 ### Services (`services/`)
