@@ -1,6 +1,28 @@
 # End-to-End Tests
 
-This directory contains Cypress project configuration and E2E test assets. E2E execution is environment-dependent: start the required application and service stack, configure any test accounts or simulators, and make the expected endpoint configuration available before running Cypress.
+This directory contains Playwright + Cypress project configuration and E2E test assets.
+
+Two E2E suites live here:
+
+| Suite | Tool | Entry | Run command |
+|---|---|---|---|
+| **Electron smoke** | Playwright (`_electron`) | `src/specs/electron-smoke.spec.ts` | `pnpm --filter tests-e2e e2e` |
+| **Web UI (launcher)** | Cypress | `src/specs/*.cy.ts` | `pnpm --filter tests-e2e exec cypress run --project tests/e2e` |
+
+## Electron smoke (Playwright)
+
+Boots the packaged Electron binaries of `titan-printsync` and `titan-plotsync`,
+waits for a renderer window, and asserts the window title. Requires the app
+`out/` bundles to exist (run the app builds first):
+
+```bash
+pnpm --filter @titan/titan-printsync build
+pnpm --filter @titan/titan-plotsync build
+pnpm --filter tests-e2e e2e
+```
+
+Run nightly on the public CI runner via `.github/workflows/e2e.yml`
+(`Titan-101-ci`), which wraps the run in `xvfb-run` on Linux.
 
 ## Run Cypress
 

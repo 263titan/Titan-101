@@ -26,7 +26,7 @@
     "test:integration": "pnpm --filter tests-integration test",
     "test:hardware": "pnpm --filter tests-hardware test",
     "test:engines": "cargo test --workspace",
-    "codegen:proto": "ts-proto --proto_path=proto --ts_proto_out=libs/networking/src/grpc/generated --ts_proto_opt=esModuleInterop,outputServices=grpc-js,outputClientImpl=grpc-js,useOptionals=messages,useDate=false,lowerCaseServiceMethods=true proto/colorvision.proto proto/devicesync.proto proto/cert_srv.proto proto/titanflow.proto proto/truepath.proto",
+    "codegen:proto": "node scripts/codegen-proto.mjs",
     "codegen:all": "pnpm run codegen:proto",
     "electron:build": "pnpm --filter @titan/titan-plotsync build && pnpm --filter @titan/titan-printsync build",
     "electron:package": "electron-builder --win --x64 --mac --linux",

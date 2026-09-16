@@ -2,10 +2,12 @@
   "name": "tests-e2e",
   "version": "0.1.0",
   "private": true,
-  "scripts": {
-    "test": "cypress run"
+"scripts": {
+    "test": "cypress run",
+    "e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "cypress": "^15.19.0",
     "typescript": "~5.8.3"
   }
