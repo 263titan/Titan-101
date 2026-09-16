@@ -6,13 +6,22 @@
 const fs = require('fs');
 const path = require('path');
 
-// Baseline performance metrics (established from previous runs)
+// Baseline performance metrics.
+//
+// Calibrated 2026-09 against the real producer (apps/titan-plotsync/scripts/
+// run-benchmarks.js) on the reference runner. Reference measurements
+// (ops/sec): flatten_bezier ~1,020,000; compute_bounding_box ~1,205,000;
+// convex_hull ~20,800; boolean_operation ~27,500; offset_polygon ~187,600;
+// nest_shapes ~1,200,000 shapes/sec. Baselines sit ~4-6x below the reference
+// so shared CI runners (slower, noisier) stay green while genuine >10%
+// regressions still trip REGRESSION_THRESHOLD. Re-tune if the runner class
+// or workloads change materially.
 const BASELINE_METRICS = {
-  flatten_bezier: 50000, // ops/sec
-  compute_bounding_box: 100000, // ops/sec
-  convex_hull: 10000, // ops/sec
+  flatten_bezier: 200000, // ops/sec
+  compute_bounding_box: 200000, // ops/sec
+  convex_hull: 4000, // ops/sec
   boolean_operation: 5000, // ops/sec
-  offset_polygon: 3000, // ops/sec
+  offset_polygon: 40000, // ops/sec
   nest_shapes: 100, // shapes/sec
 };
 

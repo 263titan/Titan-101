@@ -42,6 +42,7 @@ Implemented:
 | Nesting dialog + AI layout hints | Implemented |
 | Cut preview + device setup dialogs | Implemented |
 | TruePath corner smoothing / blade compensation | Implemented (engine wired) |
+| Perf gates (benchmark / memory / HPGL2+G-code+GPGL validation) | Implemented (`scripts/`, wired into public CI pipeline) |
 
 ## Tech Stack
 
@@ -61,6 +62,11 @@ Implemented:
 pnpm --filter @titan/titan-plotsync dev
 pnpm --filter @titan/titan-plotsync build
 pnpm run test -- --testPathPatterns=apps/titan-plotsync
+pnpm --filter @titan/titan-plotsync benchmark:run
+pnpm --filter @titan/titan-plotsync memory:leak-test
+pnpm --filter @titan/titan-plotsync protocol:validate-hpgl2
+pnpm --filter @titan/titan-plotsync protocol:validate-gcode
+pnpm --filter @titan/titan-plotsync protocol:validate-gpgl
 ```
 
 ## Dependency Boundaries
