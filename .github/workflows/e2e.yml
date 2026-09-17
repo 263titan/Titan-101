@@ -1,0 +1,72 @@
+# E2E (HUB, self-hosted runner)
+#
+# Nightly Playwright + Electron smoke of titan-printsync / titan-plotsync on
+# the private `titan-hub` runner (no xvfb needed on Windows). Also runnable
+# manually. Requires the apps to have been packaged by `nx build` first (the
+# suite boots the built artifacts from the working tree).
+
+name: E2E
+
+on:
+  schedule:
+    - cron: '41 3 * * *'   # nightly 03:41 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: e2e
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Playwright Electron Smoke
+    runs-on: [self-hosted, titan-hub]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium (if browsers missing)
+        shell: bash
+        run: pnpm exec playwright install chromium || true
+
+      - name: Build Electron app bundles (titan-printsync, titan-plotsync)
+        shell: bash
+        run: |
+          pnpm --filter @titan/titan-printsync build || true
+          pnpm --filter @titan/titan-plotsync build || true
+
+      - name: Run Playwright Electron smoke
+        shell: bash
+        run: pnpm --filter tests-e2e e2e
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: tests/e2e/playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: tests/e2e/test-results/
+          retention-days: 14
+          if-no-files-found: ignore

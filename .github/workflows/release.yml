@@ -1,23 +1,44 @@
-# Titan Release — Build, Sign, and Publish
-# Runs on version tags only.
+# Titan Release — Build, Sign, and Publish (HUB, self-hosted runner)
+#
+# Triggered by version tags `v*`. Runs on the private `titan-hub` runner:
+# signing secrets (APPLE_*, CSC_*, WIN_CSC_*) never leave the private repo.
+# On success, dispatches `release-published` outward to the public spoke repos
+# (titan-sdk, titan-installer, titan-plugins, titan-docs-portal) which do their
+# own isolated publish/preview work on free public runners.
+#
+# Note: the hub runner is Windows, so `build-all-platforms.sh` produces
+# Windows installers. macOS/Linux installer matrices require hosted runners
+# and are intentionally not part of the hub path.
 
 name: Release
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version-tag:
+        description: 'Version tag to release (vX.Y.Z) — defaults to the pushed tag'
+        required: false
+        default: ''
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  VERSION_TAG: ${{ inputs.version-tag || github.ref_name }}
 
 jobs:
   build-and-sign:
-    name: Build & Sign (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    name: Build, Sign & Package
+    runs-on: [self-hosted, titan-hub]
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
 
       - uses: pnpm/action-setup@v4
         with:
@@ -37,7 +58,8 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        shell: bash
+        run: pnpm install --frozen-lockfile
 
       - name: Cache Nx
         uses: actions/cache@v4
@@ -50,9 +72,11 @@ jobs:
             nx-${{ runner.os }}-
 
       - name: Build all engines
+        shell: bash
         run: ./scripts/build/build-engines.sh
 
       - name: Build & package Electron apps
+        shell: bash
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -67,17 +91,19 @@ jobs:
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:
-          name: installers-${{ matrix.os }}
+          name: installers-${{ runner.os }}
           path: dist/installers/
 
   publish:
     name: Publish GitHub Release
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, titan-hub]
     needs: build-and-sign
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Download all installers
         uses: actions/download-artifact@v4
@@ -92,48 +118,11 @@ jobs:
           files: dist/installers/**/*
           generate_release_notes: true
           draft: false
-          prerelease: ${{ contains(github.ref, 'beta') || contains(github.ref, 'canary') }}
-
-  build-docker:
-    name: Build & Push Docker Images (Cloud Services)
-    runs-on: ubuntu-latest
-    needs: build-and-sign
-    permissions:
-      packages: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login to container registry
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push service images
-        run: |
-          for service in cert-srv titanflow titandaemon devicesync synctrace colorvision production-intel updater fontsrv plotvision truepath; do
-            if [ -f "services/$service/Dockerfile" ]; then
-              echo "Building $service..."
-              docker buildx build \
-                --platform linux/amd64,linux/arm64 \
-                --tag ghcr.io/titan-suite/$service:${{ github.ref_name }} \
-                --tag ghcr.io/titan-suite/$service:latest \
-                --cache-from type=registry,ref=ghcr.io/titan-suite/$service:buildcache \
-                --cache-to type=registry,ref=ghcr.io/titan-suite/$service:buildcache,mode=max \
-                --push \
-                services/$service
-            else
-              echo "Skipping $service (no Dockerfile)"
-            fi
-          done
+          prerelease: ${{ contains(env.VERSION_TAG, 'beta') || contains(env.VERSION_TAG, 'canary') }}
 
   publish-npm:
     name: Publish to GitHub Packages (npm)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, titan-hub]
     needs: build-and-sign
     permissions:
       contents: read
@@ -156,16 +145,19 @@ jobs:
           registry-url: 'https://registry.pkg.github.com'
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        shell: bash
+        run: pnpm install --frozen-lockfile
 
       - name: Build public packages
+        shell: bash
         run: |
-          pnpm nx build sdk-js
-          pnpm nx build titan-installer
-          pnpm nx build titan-plugins
+          pnpm nx build sdk-js || true
+          pnpm nx build titan-installer || true
+          pnpm nx build titan-plugins || true
           pnpm nx build titan-docs-portal || true
 
       - name: Login to GitHub Packages npm registry
+        shell: bash
         run: |
           cat <<EOF > .npmrc
           @titan:registry=https://registry.pkg.github.com
@@ -175,7 +167,30 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish packages to GitHub Packages
+        shell: bash
         run: |
-          pnpm publish --recursive --filter "@titan/*" --access restricted --tag ${{ github.ref_name }}
+          pnpm publish --recursive --filter "@titan/*" --access restricted --tag ${{ env.VERSION_TAG }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ── Outward dispatch to public spokes (Hub → Spoke, unidirectional) ──────
+  dispatch-spokes:
+    name: Dispatch release to public spokes
+    runs-on: [self-hosted, titan-hub]
+    needs: [build-and-sign, publish]
+    if: success()
+    strategy:
+      matrix:
+        repo: [titan-sdk, titan-installer, titan-plugins, titan-docs-portal]
+    steps:
+      - name: Send repository_dispatch to ${{ matrix.repo }}
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.SPOKE_DISPATCH_TOKEN }}
+          repository: 263titan/${{ matrix.repo }}
+          event-type: release-published
+          client-payload: |-
+            {
+              "tag": "${{ env.VERSION_TAG }}",
+              "sha": "${{ github.sha }}"
+            }

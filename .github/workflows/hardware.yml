@@ -1,8 +1,10 @@
-# Hardware Lab Tests (manual only)
+# Hardware Lab Tests (HUB, self-hosted runner)
 #
-# Hardware-in-loop tests require the `hardware-lab` environment (TITAN_LAB_HOST)
-# and real lab devices. They were scheduled weekly, consuming PRIVATE Actions
-# minutes. Kept manual-only here; run on-demand via workflow_dispatch.
+# Hardware-in-loop tests run on the private `titan-hub` runner that sits on
+# the lab network, so `TITAN_LAB_HOST` is reachable over local gRPC without
+# exposing test benches publicly. Set `vars.TITAN_LAB_HOST` in the
+# `hardware-lab` environment; until then the test step is skipped.
+# Toolchain on the runner: Node 22, pnpm 11, Rust 1.97.
 
 name: Hardware Lab Tests
 
@@ -17,12 +19,14 @@ on:
 jobs:
   hardware-tests:
     name: Hardware-in-Loop Tests
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, titan-hub]
     timeout-minutes: 30
     environment: hardware-lab
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
         with:
@@ -51,17 +55,15 @@ jobs:
             nx-${{ runner.os }}-hardware-
             nx-${{ runner.os }}-
 
-      - run: pnpm install --no-frozen-lockfile
+      - name: Install dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
         env:
           CI: 'true'
 
-      - name: Install system dependencies for Rust crates
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev
-
       - name: Build DeviceSync + TruePath
         continue-on-error: true
-        env:
-          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+        shell: bash
         run: |
           pnpm nx build devicesync || echo "::warning::DeviceSync build failed (tsconfig rootDir issue with motion-hal)"
           pnpm nx build truepath || echo "::warning::TruePath build failed"
@@ -73,7 +75,7 @@ jobs:
           TITAN_LAB: 'true'
           TITAN_LAB_HOST: ${{ vars.TITAN_LAB_HOST }}
           TITAN_DEVICE_FILTER: ${{ inputs.device }}
-          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+        shell: bash
         run: |
           mkdir -p tests/hardware/results
           pnpm nx run tests-hardware:test 2>&1 | tee tests/hardware/results/output.log || {

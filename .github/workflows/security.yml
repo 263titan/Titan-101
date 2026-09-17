@@ -1,27 +1,30 @@
-# Titan Security — Dependency CVE Scan and SAST (manual only)
+# Titan Security — Dependency CVE Scan, Secret Scanning and SAST (HUB, self-hosted)
 #
-# DEPRECATED automatic path: the daily 02:00 UTC schedule used to consume
-# PRIVATE Actions minutes on this repo. Automated daily scanning now runs on
-# the PUBLIC Titan-101-ci repo (`.github/workflows/security.yml` there),
-# checking out this repo via REPO_ACCESS on free public minutes.
-#
-# Kept ONLY for manual runs (workflow_dispatch) so CodeQL SAST / secrets
-# scanning remain available on-demand here.
+# Runs daily on the private `titan-hub` runner: pnpm/cargo CVE audits,
+# TruffleHog secret scan, and CodeQL SAST. Because this runs in the private
+# repo context, the SARIF could be uploaded to code-scanning; personal-account
+# repos lack GHAS, so `upload: false` + artifact retention is kept.
 
 name: Security
 
 on:
+  schedule:
+    - cron: '2 2 * * *'    # daily 02:02 UTC
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   dependency-audit:
     name: Dependency CVE Audit
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, titan-hub]
     permissions:
       contents: read
-      checks: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
         with:
@@ -33,9 +36,11 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        shell: bash
+        run: pnpm install --frozen-lockfile
 
       - name: Audit npm dependencies
+        shell: bash
         run: pnpm audit --audit-level=high
 
       - name: Audit Rust dependencies
@@ -45,7 +50,7 @@ jobs:
 
   sast:
     name: Static Analysis (SAST)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, titan-hub]
     permissions:
       security-events: write
       actions: read
@@ -56,6 +61,8 @@ jobs:
         language: ['javascript-typescript']
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
@@ -64,13 +71,9 @@ jobs:
           build-mode: 'none'
 
       - name: Perform CodeQL Analysis
-        # NOTE: upload stays false because Code Scanning (GHAS) is unavailable
-        # to private repos on personal accounts. Analysis still runs and the
-        # SARIF is kept as a workflow artifact; the enforced gates are the
-        # dependency audits (pnpm + cargo) and secret scanning in this file.
         uses: github/codeql-action/analyze@v4
         with:
-          category: "/language:${{ matrix.language }}"
+          category: '/language:${{ matrix.language }}'
           upload: false
 
       - name: Upload Scan Results
@@ -81,7 +84,7 @@ jobs:
 
   secret-scan:
     name: Secret Scanning
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, titan-hub]
     steps:
       - uses: actions/checkout@v4
         with:

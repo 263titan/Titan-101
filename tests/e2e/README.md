@@ -21,8 +21,9 @@ pnpm --filter @titan/titan-plotsync build
 pnpm --filter tests-e2e e2e
 ```
 
-Run nightly on the public CI runner via `.github/workflows/e2e.yml`
-(`Titan-101-ci`), which wraps the run in `xvfb-run` on Linux.
+Run nightly on the private hub runner via `.github/workflows/e2e.yml`
+(Titan-101, `runs-on: [self-hosted, titan-hub]`); no `xvfb-run` is needed on
+the Windows hub.
 
 ## Run Cypress
 

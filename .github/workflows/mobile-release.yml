@@ -1,3 +1,10 @@
+# Mobile EAS Build & Submit (HUB, self-hosted runner)
+#
+# EAS builds for iOS (ARKit + WebRTC) and Android (ARCore + WebRTC). Runs on
+# the private `titan-hub` runner so `EXPO_TOKEN` never leaves the private
+# repo. `eas build`/`eas submit` orchestrate EAS cloud builds, so the hub
+# only needs Node/pnpm + the EAS CLI.
+
 name: Mobile EAS Build & Submit
 
 on:
@@ -26,11 +33,13 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   build-ios:
     name: EAS Build — iOS (ARKit + WebRTC)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, titan-hub]
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -44,20 +53,24 @@ jobs:
           cache: 'pnpm'
 
       - name: Install workspace dependencies
-        run: pnpm install --no-frozen-lockfile
+        shell: bash
+        run: pnpm install --frozen-lockfile
 
       - name: Install EAS CLI
+        shell: bash
         run: pnpm add -g eas-cli
 
       - name: Authenticate with Expo
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        shell: bash
         run: eas whoami
 
       - name: EAS Build — iOS Production
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         working-directory: apps/titan-mobile-sync
+        shell: bash
         run: |
           eas build \
             --platform ios \
@@ -70,6 +83,7 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         working-directory: apps/titan-mobile-sync
+        shell: bash
         run: |
           eas submit \
             --platform ios \
@@ -81,11 +95,13 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   build-android:
     name: EAS Build — Android (ARCore + WebRTC)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, titan-hub]
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -99,20 +115,24 @@ jobs:
           cache: 'pnpm'
 
       - name: Install workspace dependencies
-        run: pnpm install --no-frozen-lockfile
+        shell: bash
+        run: pnpm install --frozen-lockfile
 
       - name: Install EAS CLI
+        shell: bash
         run: pnpm add -g eas-cli
 
       - name: Authenticate with Expo
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        shell: bash
         run: eas whoami
 
       - name: EAS Build — Android Production
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         working-directory: apps/titan-mobile-sync
+        shell: bash
         run: |
           eas build \
             --platform android \
@@ -125,6 +145,7 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         working-directory: apps/titan-mobile-sync
+        shell: bash
         run: |
           eas submit \
             --platform android \

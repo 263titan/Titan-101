@@ -8,56 +8,45 @@
 - Nx 23 as the build system
 
 ## CI Workflows
-ALL CI runs on the PUBLIC `263titan/Titan-101-ci` runner repo on GitHub-hosted
-minutes (Titan-101 is a private personal-account repo whose Actions minutes are
-quota-limited — do NOT add push/pull_request/schedule autocritriggers that run
-workflows on Titan-101 itself). CI MUST all pass; results are reported as commit
-statuses (`ci/titan101-*`) on the private repo.
+ALL CI/CD runs on the PRIVATE `Titan-101` repo as the **hub**, executed by a
+**self-hosted runner** (`runs-on: [self-hosted, titan-hub]`) — zero
+GitHub-hosted minutes, immune to billing gates, and production secrets stay
+in the private repo. Public repos are **spokes**: they only receive
+`repository_dispatch` events outward from the hub (never the reverse) and run
+their own isolated, secret-free jobs on free public runners.
 
-How it flows (Titan-101-ci, the runner repo):
-1. **`auto-ci.yml`** — scheduled poller (every 15 min, `cron: */15`) + manual
-   `workflow_dispatch`. Reads Titan-101 `main` HEAD and open PR heads via
-   `REPO_ACCESS`, skips SHAs that already carry a `ci/titan101-*` commit status
-   (dedup; a pending `ci/titan101-poll` marker prevents double-triggering),
-   then invokes the pipeline reusably.
-2. **`pipeline.yml`** — reusable workflow (`workflow_call`) that checks out the
-   private repo via `REPO_ACCESS` (with `submodules: recursive` at the pinned
-   gitlinks) and runs: Install Dependencies (`pnpm install --frozen-lockfile`)
-   → Detect Affected → Build (Rust Engines) → Build (TypeScript) → Lint & Type
-   Check (incl. commitlint on the tested range + generated-gRPC sync gate) →
-   Unit Tests → Performance Gates (benchmark / memory-safety / protocol).
-   `finalize` job flips the `ci/titan101-poll` marker to success/failure.
-   All third-party actions are pinned to full commit SHAs.
-3. **`ci.yml`** (runner repo) — legacy/manual entry point via
-   `repository_dispatch` (`run-ci`) or `workflow_dispatch`; delegates to
-   `pipeline.yml`. Used only for ad-hoc runs now.
-4. **`security.yml`** (runner repo) — daily (08:23 UTC) dependency CVE audit
-   (`pnpm audit --audit-level high`, `rustsec/audit-check` cargo audit) + secret
-   scanning (TruffleHog, pinned) over the private checkout; posts
-   `ci/titan101-security`. CodeQL stays on the PRIVATE repo (`security.yml`
-   there, manual-only) because code-scanning upload binds to the running repo
-   and would leak private findings onto the public repo.
-5. **`e2e.yml`** (runner repo) — nightly (03:41 UTC) Playwright + Electron smoke
-   of `titan-printsync` and `titan-plotsync` under `xvfb-run`; posts
-   `ci/titan101-e2e`. Suite lives in `tests/e2e`
-   (`pnpm --filter tests-e2e e2e`, `nx tests-e2e:e2e`).
+Hub flow:
+1. **`ci.yml`** — `push` to `main` / `pull_request` / manual. Checkout
+   (submodules recursive, full history) → `pnpm install --frozen-lockfile` →
+   affected TS + Rust builds → unit tests → lint/typecheck → `cargo fmt` /
+   `cargo clippy` → generated-gRPC sync gate (`pnpm run codegen:proto`;
+   `git diff --exit-code -- proto libs/networking/src/grpc/generated`) →
+   commitlint on the tested range. All jobs run on the hub runner.
+2. **`e2e.yml`** — nightly (03:41 UTC) + manual. Playwright + Electron smoke
+   (`pnpm --filter tests-e2e e2e`); no xvfb needed on the Windows hub.
+3. **`security.yml`** — nightly (02:02 UTC) + manual. `pnpm audit
+   --audit-level high`, `rustsec/audit-check` cargo audit, TruffleHog secret
+   scan, CodeQL SAST (`upload: false`, SARIF kept as artifact).
+4. **`hardware.yml`** — manual. Hardware-in-loop lab tests against
+   `vars.TITAN_LAB_HOST` in the `hardware-lab` environment (unset → skipped).
+5. **`release.yml`** — `push` tag `v*` + manual. Build/sign/package on the hub,
+   create GitHub Release, GHCR service images, GitHub Packages npm publish,
+   then `repository_dispatch` `release-published` **outward** to
+   `263titan/titan-sdk`, `titan-installer`, `titan-plugins`,
+   `titan-docs-portal` (requires `SPOKE_DISPATCH_TOKEN`).
+6. **`desktop-release.yml`** / **`mobile-release.yml`** — `push` tag `v*.*.*`
+   + manual, hub runner. napi-rs/C++/Electron (win32-x64) packaging; EAS
+   builds for iOS/Android.
 
-On the PRIVATE repo, the following workflows are manual-only (`workflow_dispatch`),
-never auto-triggered, so they consume no private minutes: `ci-dispatch.yml`,
-`performance-gates.yml`, `security.yml`, `hardware.yml`, `storybook.yml`.
-The scheduled `security.yml`/`hardware.yml` scans were DEMOTED to manual to stop
-private-minute burn; daily SAST/CVE scanning is intended to run on Titan-101-ci
-(`security.yml` there) instead.
-
-CD (tag `v*`) pipelines: `release.yml`, `desktop-release.yml`,
-`mobile-release.yml` remain on the private repo — they require signing secrets
-(`WIN_CSC_LINK`, Apple certs, `EXPO_TOKEN`, etc.) that must NOT be stored on a
-public repo. Keep their triggers tag/manual-only.
+The former public poller pipeline (`263titan/Titan-101-ci` + all its
+monorepo-checkout workflows) is **retired** to enforce the IP boundary — no
+proprietary source, build logs, or production secrets may be exposed to
+public runners.
 
 All CI must pass:
 1. **CI Pipeline** — Install Dependencies → Detect Affected → Build (Rust Engines) → Build (TypeScript) → Lint & Type Check → Unit Tests
 2. **Performance Gates** — benchmark:all / memory:test / protocol:validate (folded into the pipeline)
-3. **Security** — Dependency CVE Audit, Secret Scanning, Static Analysis (manual on private, or via Titan-101-ci scheduled scan)
+3. **Security** — Dependency CVE Audit, Secret Scanning, Static Analysis (hub nightly `security.yml` + manual `hardware`/`performance-gates` dispatches)
 
 ## Key Technical Details
 

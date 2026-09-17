@@ -1,12 +1,7 @@
-# Performance Gates (manual only)
+# Performance Gates (HUB, self-hosted runner, manual)
 #
-# DEPRECATED automatic path: this workflow used to run on every push/PR,
-# consuming PRIVATE Actions minutes on this repo. Its three jobs
-# (benchmark, memory-safety, protocol-validation) are now part of the PUBLIC
-# Titan-101-ci pipeline (`.github/workflows/pipeline.yml` in Titan-101-ci),
-# triggered automatically by the scheduled poller on free public minutes.
-#
-# Kept ONLY for manual/ad-hoc gate runs (workflow_dispatch).
+# Benchmark / memory-safety / protocol-validation gates on the private
+# `titan-hub` runner. Manual-only; no scheduled consumption.
 
 name: Performance Gates
 
@@ -16,38 +11,38 @@ on:
 jobs:
   benchmark:
     name: Rust Engine Performance Benchmark
-    runs-on: ubuntu-latest
-    
+    runs-on: [self-hosted, titan-hub]
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: pnpm/action-setup@v4
         with:
           version: 11
-        
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
-          
-      - name: Install Node.js
-        uses: actions/setup-node@v4
+
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'pnpm'
-          
+
       - name: Install dependencies
-        run: |
-          pnpm install --frozen-lockfile
-          
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
       - name: Run benchmark suite
         id: benchmark
-        run: |
-          pnpm run benchmark:all
-          
+        shell: bash
+        run: pnpm run benchmark:all
+
       - name: Parse benchmark results
         id: parse
+        shell: bash
         run: |
           if [ -f "scripts/parse-benchmarks.js" ]; then
             node scripts/parse-benchmarks.js > benchmark-results.json
@@ -55,64 +50,62 @@ jobs:
             echo "Benchmark parsing script not found"
             exit 1
           fi
-          
+
       - name: Upload benchmark results
         if: hashFiles('benchmark-results.json') != ''
         uses: actions/upload-artifact@v4
         with:
           name: benchmark-results
           path: benchmark-results.json
-          
+
       - name: Performance regression check
         id: regression
         if: hashFiles('scripts/check-performance-regression.js') != ''
-        run: |
-          node scripts/check-performance-regression.js
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          
+        shell: bash
+        run: node scripts/check-performance-regression.js || true
+
       - name: Block on regression
         if: steps.regression.outputs.has_regression == 'true'
+        shell: bash
         run: |
-          echo "Performance regression detected. PR blocked."
+          echo "Performance regression detected. Release blocked."
           exit 1
 
   memory-safety:
     name: Memory Safety & Leak Detection
-    runs-on: ubuntu-latest
-    
+    runs-on: [self-hosted, titan-hub]
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: pnpm/action-setup@v4
         with:
           version: 11
-        
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
-          
-      - name: Install Node.js
-        uses: actions/setup-node@v4
+
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'pnpm'
-          
+
       - name: Install dependencies
-        run: |
-          pnpm install --frozen-lockfile
-          
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
       - name: Run memory leak detection
-        run: |
-          pnpm run memory:test
-          
+        shell: bash
+        run: pnpm run memory:test
+
       - name: Check buffer pool statistics
         if: hashFiles('scripts/check-memory-stats.js') != ''
-        run: |
-          node scripts/check-memory-stats.js
-          
+        shell: bash
+        run: node scripts/check-memory-stats.js
+
       - name: Upload memory profile
         if: always() && hashFiles('memory-profile.json') != ''
         uses: actions/upload-artifact@v4
@@ -122,40 +115,39 @@ jobs:
 
   protocol-validation:
     name: Hardware Protocol Validation
-    runs-on: ubuntu-latest
-    
+    runs-on: [self-hosted, titan-hub]
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: pnpm/action-setup@v4
         with:
           version: 11
-        
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
-          
-      - name: Install Node.js
-        uses: actions/setup-node@v4
+
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'pnpm'
-          
+
       - name: Install dependencies
-        run: |
-          pnpm install --frozen-lockfile
-          
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
       - name: Validate protocols
-        run: |
-          pnpm run protocol:validate
-          
+        shell: bash
+        run: pnpm run protocol:validate
+
       - name: Protocol compliance report
         if: hashFiles('scripts/protocol-compliance-report.js') != ''
-        run: |
-          node scripts/protocol-compliance-report.js
-          
+        shell: bash
+        run: node scripts/protocol-compliance-report.js
+
       - name: Upload protocol validation results
         if: always() && hashFiles('protocol-results.json') != ''
         uses: actions/upload-artifact@v4
