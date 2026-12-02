@@ -11,7 +11,7 @@ on:
 jobs:
   benchmark:
     name: Rust Engine Performance Benchmark
-    runs-on: [self-hosted, titan-hub]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,7 +73,7 @@ jobs:
 
   memory-safety:
     name: Memory Safety & Leak Detection
-    runs-on: [self-hosted, titan-hub]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -115,7 +115,7 @@ jobs:
 
   protocol-validation:
     name: Hardware Protocol Validation
-    runs-on: [self-hosted, titan-hub]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
