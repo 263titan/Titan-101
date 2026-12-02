@@ -27,7 +27,7 @@ env:
 
 jobs:
   # ────────────────────────────────────────────────────────────────────────────
-  # JOB 1: Build napi-rs engines + C++ titanrippen (win32-x64) on the hub
+  # JOB 1: Build napi-rs engines + C++ titanrippen (win32-x64) on hosted Windows
   # ────────────────────────────────────────────────────────────────────────────
   build-native-addons:
     name: Build Native Rust + C++ Addons (win32-x64)
@@ -157,7 +157,7 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile
 
-      - name: Import Apple Developer Certificate (macOS only — skipped on hub)
+      - name: Import Apple Developer Certificate (macOS only — skipped on Windows runner)
         if: runner.os == 'macOS'
         env:
           APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
