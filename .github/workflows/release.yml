@@ -1,14 +1,5 @@
-# Titan Release — Build, Sign, and Publish (HUB, self-hosted runner)
-#
-# Triggered by version tags `v*`. Runs on the private `titan-hub` runner:
-# signing secrets (APPLE_*, CSC_*, WIN_CSC_*) never leave the private repo.
-# On success, dispatches `release-published` outward to the public spoke repos
-# (titan-sdk, titan-installer, titan-plugins, titan-docs-portal) which do their
-# own isolated publish/preview work on free public runners.
-#
-# Note: the hub runner is Windows, so `build-all-platforms.sh` produces
-# Windows installers. macOS/Linux installer matrices require hosted runners
-# and are intentionally not part of the hub path.
+# Titan Release — Build, Sign, and Publish on GitHub-hosted runners.
+# Windows packaging uses windows-latest; publishing and dispatch use Ubuntu runners.
 
 name: Release
 
@@ -32,7 +23,7 @@ env:
 jobs:
   build-and-sign:
     name: Build, Sign & Package
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
 
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +87,7 @@ jobs:
 
   publish:
     name: Publish GitHub Release
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
     needs: build-and-sign
     permissions:
       contents: write
@@ -122,7 +113,7 @@ jobs:
 
   publish-npm:
     name: Publish to GitHub Packages (npm)
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
     needs: build-and-sign
     permissions:
       contents: read
@@ -176,7 +167,7 @@ jobs:
   # ── Outward dispatch to public spokes (Hub → Spoke, unidirectional) ──────
   dispatch-spokes:
     name: Dispatch release to public spokes
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
     needs: [build-and-sign, publish]
     if: success()
     strategy:
