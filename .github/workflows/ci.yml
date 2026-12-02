@@ -18,6 +18,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -78,8 +81,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - id: affected
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          BASE="$BASE_SHA"
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="origin/main"; fi
           AFFECTED=$(pnpm nx show projects --affected --base="$BASE")
           # titanrippen needs MSVC; titan-mobile-sync needs EAS cloud (see mobile-release.yml).
@@ -118,9 +123,11 @@ jobs:
             nx-${{ runner.os }}-
       - name: Build TypeScript projects
         shell: bash
+        env:
+          AFFECTED_PROJECTS: ${{ needs.affected.outputs.ts-projects }}
         run: |
-          if [ -n "${{ needs.affected.outputs.ts-projects }}" ]; then
-            pnpm nx run-many --target=build --projects=${{ needs.affected.outputs.ts-projects }} --parallel=4
+          if [ -n "$AFFECTED_PROJECTS" ]; then
+            pnpm nx run-many --target=build --projects="$AFFECTED_PROJECTS" --parallel=4
           else
             echo "No TS projects affected"
           fi
@@ -159,9 +166,11 @@ jobs:
             nx-${{ runner.os }}-
       - name: Build Rust engine projects
         shell: bash
+        env:
+          AFFECTED_PROJECTS: ${{ needs.affected.outputs.rust-projects }}
         run: |
-          if [ -n "${{ needs.affected.outputs.rust-projects }}" ]; then
-            pnpm nx run-many --target=build --projects=${{ needs.affected.outputs.rust-projects }} --parallel=4
+          if [ -n "$AFFECTED_PROJECTS" ]; then
+            pnpm nx run-many --target=build --projects="$AFFECTED_PROJECTS" --parallel=4
           else
             echo "No Rust projects affected"
           fi
@@ -199,8 +208,10 @@ jobs:
             nx-${{ runner.os }}-
       - name: Run affected unit tests
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          BASE="$BASE_SHA"
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="origin/main"; fi
           pnpm nx affected --target=test --base="$BASE" --parallel=4 --exclude=tests-hardware
 
@@ -243,14 +254,18 @@ jobs:
             nx-${{ runner.os }}-
       - name: Lint affected
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          BASE="$BASE_SHA"
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="origin/main"; fi
           pnpm nx affected --target=lint --base="$BASE" --parallel=4 --max-warnings=0
       - name: Type check affected
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          BASE="$BASE_SHA"
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="origin/main"; fi
           pnpm nx affected --target=typecheck --base="$BASE" --parallel=4
       - name: Rust formatting
@@ -267,6 +282,8 @@ jobs:
       - name: commitlint (tested range)
         if: github.event_name == 'pull_request'
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          BASE="${{ github.event.pull_request.base.sha }}"
-          pnpm exec commitlint --from "$BASE" --to "${{ github.event.pull_request.head.sha }}"
+          pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA"
