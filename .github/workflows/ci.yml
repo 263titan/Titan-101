@@ -224,10 +224,7 @@ jobs:
           pnpm nx affected --target=test --base="$BASE" --parallel=4 --exclude=tests-hardware
 
       - name: Upload coverage
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
 
   # ── Lint & Type Check ─────────────────────────────────────────────────────
   quality:
@@ -287,6 +284,10 @@ jobs:
       - name: Rust clippy (workspace)
         shell: bash
         run: cargo clippy --workspace -- -D warnings
+      - name: Install protoc
+        shell: pwsh
+        run: choco install protoc --no-progress -y
+
       - name: Verify generated gRPC code is in sync
         shell: bash
         run: |
