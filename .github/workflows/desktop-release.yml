@@ -12,10 +12,18 @@ on:
     tags:
       - 'v*.*.*'
   workflow_dispatch:
+    inputs:
+      version-tag:
+        description: 'Version tag to create (vX.Y.Z)'
+        required: true
+        type: string
 
 concurrency:
   group: desktop-release-${{ github.ref }}
   cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.version-tag || github.ref_name }}
 
 jobs:
   # ────────────────────────────────────────────────────────────────────────────
@@ -60,6 +68,16 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile
 
+      - name: Validate release tag
+        shell: bash
+        env:
+          TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "::error::Invalid release tag: expected vX.Y.Z with an optional prerelease suffix."
+            exit 1
+          fi
+
       - name: Build napi-rs Native Engines (win32-x64)
         shell: bash
         run: |
@@ -67,7 +85,7 @@ jobs:
             --target=build:native \
             --projects=motion-hal,plotvision-engine,simulation-core,ai-engine,nest-engine,telemetry-engine \
             --extra-args="--target x86_64-pc-windows-msvc" \
-            --parallel=4 || true
+            --parallel=4
 
       - name: Set up MSVC environment (Windows)
         if: runner.os == 'Windows'
@@ -82,7 +100,7 @@ jobs:
 
       - name: Verify native addon checksums
         shell: bash
-        run: node scripts/verify-native-checksums.js win32-x64 || true
+        run: node scripts/verify-native-checksums.js win32-x64
 
       - name: Upload Native Binaries
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -101,6 +119,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: build-native-addons
     runs-on: windows-latest
+    permissions:
+      contents: write
 
     env:
       NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
@@ -131,7 +151,7 @@ jobs:
 
       - name: Reconstruct Native Addon Structure
         shell: bash
-        run: npx tsx scripts/assemble-native-addons.ts || true
+        run: npx tsx scripts/assemble-native-addons.ts
 
       - name: Install workspace dependencies
         shell: bash
@@ -168,7 +188,7 @@ jobs:
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-        run: pnpm exec nx run titan-printsync:package || true
+        run: pnpm exec nx run titan-printsync:package
 
       - name: Build & Package titan-plotsync
         shell: bash
@@ -180,13 +200,15 @@ jobs:
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-        run: pnpm exec nx run titan-plotsync:package || true
+        run: pnpm exec nx run titan-plotsync:package
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: main
           generate_release_notes: true
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
           files: |
             dist/apps/titan-printsync/*.exe
             dist/apps/titan-printsync/*.msi
@@ -200,10 +222,9 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   release-integrity-report:
     name: Release Integrity & Sign-Off Report
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: package-electron
     runs-on: windows-latest
-    if: always()
+    if: always() && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
