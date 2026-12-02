@@ -4,22 +4,17 @@
 # This workflow validates relevant builds only; physical hardware-in-loop
 # testing must be performed by a separately operated lab process.
 
-name: Hardware Lab Tests
+name: Hardware Build Validation
 
 permissions:
   contents: read
 
 on:
   workflow_dispatch:
-    inputs:
-      device:
-        description: 'Specific device to test (leave empty for all)'
-        required: false
-        default: ''
 
 jobs:
   hardware-tests:
-    name: Hardware-in-Loop Tests
+    name: DeviceSync and TruePath Build Validation
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -73,11 +68,3 @@ jobs:
           echo "::notice::Hosted runners cannot access the private hardware lab."
           echo "DeviceSync and TruePath build validation completed; physical device tests are not run by this workflow."
 
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: hardware-test-results
-          path: tests/hardware/results/
-          retention-days: 90
-          if-no-files-found: ignore
