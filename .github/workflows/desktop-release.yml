@@ -11,6 +11,9 @@
 
 name: Desktop Production Release Pipeline
 
+permissions:
+  contents: read
+
 on:
   push:
     tags:
@@ -70,7 +73,7 @@ jobs:
             --target=build:native \
             --projects=motion-hal,plotvision-engine,simulation-core,ai-engine,nest-engine,telemetry-engine \
             --extra-args="--target x86_64-pc-windows-msvc" \
-            --parallel=4 || true
+            --parallel=4
 
       - name: Set up MSVC environment (Windows)
         if: runner.os == 'Windows'
@@ -85,7 +88,7 @@ jobs:
 
       - name: Verify native addon checksums
         shell: bash
-        run: node scripts/verify-native-checksums.js win32-x64 || true
+        run: node scripts/verify-native-checksums.js win32-x64
 
       - name: Upload Native Binaries
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -103,6 +106,8 @@ jobs:
     name: Package & Sign Desktop Electron Shells
     needs: build-native-addons
     runs-on: [self-hosted, titan-hub]
+    permissions:
+      contents: write
 
     env:
       NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
@@ -133,7 +138,7 @@ jobs:
 
       - name: Reconstruct Native Addon Structure
         shell: bash
-        run: npx tsx scripts/assemble-native-addons.ts || true
+        run: npx tsx scripts/assemble-native-addons.ts
 
       - name: Install workspace dependencies
         shell: bash
@@ -170,7 +175,7 @@ jobs:
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-        run: pnpm exec nx run titan-printsync:package || true
+        run: pnpm exec nx run titan-printsync:package
 
       - name: Build & Package titan-plotsync
         shell: bash
@@ -182,13 +187,13 @@ jobs:
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-        run: pnpm exec nx run titan-plotsync:package || true
+        run: pnpm exec nx run titan-plotsync:package
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           generate_release_notes: true
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
           files: |
             dist/apps/titan-printsync/*.exe
             dist/apps/titan-printsync/*.msi
@@ -204,8 +209,6 @@ jobs:
     name: Release Integrity & Sign-Off Report
     needs: package-electron
     runs-on: [self-hosted, titan-hub]
-    if: always()
-
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -219,7 +222,13 @@ jobs:
       - name: Generate SHA-256 Checksum Manifest
         shell: bash
         run: |
-          find release-artifacts -type f | sort | xargs sha256sum > CHECKSUMS.txt
+          if ! find release-artifacts -type f -print -quit | grep -q .; then
+            echo "::error::No release artifacts were downloaded; refusing to generate an empty integrity report."
+            exit 1
+          fi
+          while IFS= read -r -d '' file; do
+            sha256sum "$file"
+          done < <(find release-artifacts -type f -print0 | sort -z) > CHECKSUMS.txt
           cat CHECKSUMS.txt
 
       - name: Upload Checksum Manifest
