@@ -35,6 +35,10 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile
 
+      - name: Test performance gate scripts
+        shell: bash
+        run: node --test scripts/performance-gates.test.cjs
+
       - name: Run benchmark suite
         id: benchmark
         shell: bash
