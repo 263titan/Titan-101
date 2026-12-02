@@ -30,40 +30,50 @@ const REGRESSION_THRESHOLD = 10; // 10% degradation is considered regression
 
 function parseBenchmarkResults() {
   const benchmarkPath = path.join(process.cwd(), 'benchmark-output.json');
-  
+
   if (!fs.existsSync(benchmarkPath)) {
-    console.error('Benchmark output file not found');
-    process.exit(1);
+    throw new Error('Benchmark output file not found');
   }
-  
+
   const benchmarkData = JSON.parse(fs.readFileSync(benchmarkPath, 'utf8'));
-  const results = [];
-  
-  for (const operation in benchmarkData) {
-    const current = benchmarkData[operation].opsPerSecond;
-    const baseline = BASELINE_METRICS[operation] || current;
+  if (!benchmarkData || typeof benchmarkData !== 'object' || Array.isArray(benchmarkData)) {
+    throw new TypeError('Benchmark output must be an operation map');
+  }
+
+  const expectedOperations = Object.keys(BASELINE_METRICS);
+  const actualOperations = Object.keys(benchmarkData);
+  const missing = expectedOperations.filter((operation) => !Object.hasOwn(benchmarkData, operation));
+  const unexpected = actualOperations.filter((operation) => !Object.hasOwn(BASELINE_METRICS, operation));
+  if (missing.length || unexpected.length) {
+    throw new Error(`Benchmark operation mismatch; missing=[${missing.join(', ')}], unexpected=[${unexpected.join(', ')}]`);
+  }
+
+  const results = expectedOperations.map((operation) => {
+    const current = benchmarkData[operation]?.opsPerSecond;
+    if (typeof current !== 'number' || !Number.isFinite(current) || current <= 0) {
+      throw new TypeError(`Benchmark ${operation} must report a positive finite opsPerSecond value`);
+    }
+    const baseline = BASELINE_METRICS[operation];
     const changePercent = ((current - baseline) / baseline) * 100;
-    const status = changePercent < -REGRESSION_THRESHOLD ? 'fail' : 'pass';
-    
-    results.push({
+    return {
       operation,
       opsPerSecond: current,
       baseline,
       changePercent,
-      status,
-    });
-  }
-  
+      status: changePercent < -REGRESSION_THRESHOLD ? 'fail' : 'pass',
+    };
+  });
+
   const output = {
     timestamp: new Date().toISOString(),
     results,
     summary: {
       total: results.length,
-      passed: results.filter(r => r.status === 'pass').length,
-      failed: results.filter(r => r.status === 'fail').length,
+      passed: results.filter((result) => result.status === 'pass').length,
+      failed: results.filter((result) => result.status === 'fail').length,
     },
   };
-  
+
   console.log(JSON.stringify(output, null, 2));
   return output;
 }
