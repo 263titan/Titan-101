@@ -63,6 +63,16 @@ jobs:
             nx-${{ runner.os }}-release-
             nx-${{ runner.os }}-
 
+      - name: Validate release tag
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ env.VERSION_TAG }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "::error::Invalid release tag: expected vX.Y.Z with an optional prerelease suffix."
+            exit 1
+          fi
+
       - name: Build all engines
         shell: bash
         run: ./scripts/build/build-engines.sh
@@ -145,10 +155,10 @@ jobs:
       - name: Build public packages
         shell: bash
         run: |
-          pnpm nx build sdk-js || true
-          pnpm nx build titan-installer || true
-          pnpm nx build titan-plugins || true
-          pnpm nx build titan-docs-portal || true
+          pnpm nx build sdk-js
+          pnpm nx build titan-installer
+          pnpm nx build titan-plugins
+          pnpm nx build titan-docs-portal
 
       - name: Login to GitHub Packages npm registry
         shell: bash
@@ -163,17 +173,16 @@ jobs:
       - name: Publish packages to GitHub Packages
         shell: bash
         run: |
-          pnpm publish --recursive --filter "@titan/*" --access restricted --tag ${{ env.VERSION_TAG }}
+          pnpm publish --recursive --filter "@titan/*" --access restricted --tag "$VERSION_TAG"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # ── Outward dispatch to public spokes (Hub → Spoke, unidirectional) ──────
   dispatch-spokes:
     name: Dispatch release to public spokes
-    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     needs: [build-and-sign, publish]
-    if: success()
+    if: success() && (github.event_name == 'push' || github.ref == 'refs/heads/main')
     strategy:
       matrix:
         repo: [titan-sdk, titan-installer, titan-plugins, titan-docs-portal]
