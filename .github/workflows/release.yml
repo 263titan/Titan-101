@@ -12,6 +12,9 @@
 
 name: Release
 
+permissions:
+  contents: read
+
 on:
   push:
     tags: ['v*']
@@ -151,10 +154,10 @@ jobs:
       - name: Build public packages
         shell: bash
         run: |
-          pnpm nx build sdk-js || true
-          pnpm nx build titan-installer || true
-          pnpm nx build titan-plugins || true
-          pnpm nx build titan-docs-portal || true
+          pnpm nx build sdk-js
+          pnpm nx build titan-installer
+          pnpm nx build titan-plugins
+          pnpm nx build titan-docs-portal
 
       - name: Login to GitHub Packages npm registry
         shell: bash
