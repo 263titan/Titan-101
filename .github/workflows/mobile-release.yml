@@ -7,6 +7,9 @@
 
 name: Mobile EAS Build & Submit
 
+permissions:
+  contents: read
+
 on:
   push:
     tags:
