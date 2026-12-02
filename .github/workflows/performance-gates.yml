@@ -1,4 +1,4 @@
-# Performance Gates (HUB, self-hosted runner, manual)
+# PlotSync Geometry Performance Gates (HUB, self-hosted runner, manual; JS fallback)
 #
 # Benchmark / memory-safety / protocol-validation gates on the private
 # `titan-hub` runner. Manual-only; no scheduled consumption.
@@ -13,7 +13,7 @@ on:
 
 jobs:
   benchmark:
-    name: Rust Engine Performance Benchmark
+    name: PlotSync Geometry Performance Benchmark (JS fallback)
     runs-on: [self-hosted, titan-hub]
     steps:
       - uses: actions/checkout@v4
