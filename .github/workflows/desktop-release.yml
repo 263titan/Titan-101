@@ -1,13 +1,6 @@
-# Desktop Production Release Pipeline (HUB, self-hosted runner)
-#
-# Builds napi-rs Rust engines + the titanrippen C++ engine on the private
-# `titan-hub` (Windows) runner, packages/signs the Electron shells, and
-# creates the GitHub Release. Signing secrets never leave the private repo.
-#
-# NOTE: the hub is a single Windows runner, so only the win32-x64 native
-# addon is produced here. The darwin-x64 / darwin-arm64 addons require hosted
-# macOS runners and are intentionally out of the hub path; the package step
-# is configured not to fail on the missing dmg globs.
+# Desktop production release on ephemeral GitHub-hosted Windows runners.
+# Windows native addons require MSVC; windows-latest provides Visual Studio build tools.
+# Signing credentials are used only by release jobs, never pull-request CI.
 
 name: Desktop Production Release Pipeline
 
@@ -27,7 +20,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   build-native-addons:
     name: Build Native Rust + C++ Addons (win32-x64)
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
 
     env:
       NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
@@ -102,7 +95,7 @@ jobs:
   package-electron:
     name: Package & Sign Desktop Electron Shells
     needs: build-native-addons
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
 
     env:
       NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
@@ -203,7 +196,7 @@ jobs:
   release-integrity-report:
     name: Release Integrity & Sign-Off Report
     needs: package-electron
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
     if: always()
 
     steps:
