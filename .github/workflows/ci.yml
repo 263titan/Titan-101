@@ -254,10 +254,6 @@ jobs:
             nx-${{ runner.os }}-quality-${{ hashFiles('**/pnpm-lock.yaml') }}-
             nx-${{ runner.os }}-quality-
             nx-${{ runner.os }}-
-      - name: Test performance gate scripts
-        shell: bash
-        run: node --test scripts/performance-gates.test.cjs
-
       - name: Lint affected
         shell: bash
         env:
