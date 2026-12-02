@@ -28,6 +28,7 @@ concurrency:
 jobs:
   # ── Setup ─────────────────────────────────────────────────────────────────
   setup:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: Install Dependencies
     runs-on: [self-hosted, titan-hub]
     steps:
@@ -59,6 +60,7 @@ jobs:
 
   # ── Detect Affected ───────────────────────────────────────────────────────
   affected:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: Detect Affected Projects
     runs-on: [self-hosted, titan-hub]
     needs: setup
@@ -95,6 +97,7 @@ jobs:
 
   # ── TypeScript Build ──────────────────────────────────────────────────────
   build-ts:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: Build (TypeScript)
     runs-on: [self-hosted, titan-hub]
     needs: affected
@@ -134,6 +137,7 @@ jobs:
 
   # ── Rust Engine Build ─────────────────────────────────────────────────────
   build-rust:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: Build (Rust Engines)
     runs-on: [self-hosted, titan-hub]
     needs: affected
@@ -177,6 +181,7 @@ jobs:
 
   # ── Unit Tests ────────────────────────────────────────────────────────────
   test:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: Unit Tests
     runs-on: [self-hosted, titan-hub]
     needs: [build-ts, build-rust]
@@ -222,6 +227,7 @@ jobs:
 
   # ── Lint & Type Check ─────────────────────────────────────────────────────
   quality:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: Lint & Type Check
     runs-on: [self-hosted, titan-hub]
     needs: setup
