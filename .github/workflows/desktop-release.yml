@@ -20,6 +20,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   build-native-addons:
     name: Build Native Rust + C++ Addons (win32-x64)
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
 
     env:
@@ -94,6 +95,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   package-electron:
     name: Package & Sign Desktop Electron Shells
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     needs: build-native-addons
     runs-on: windows-latest
 
@@ -195,6 +197,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   release-integrity-report:
     name: Release Integrity & Sign-Off Report
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     needs: package-electron
     runs-on: windows-latest
     if: always()
