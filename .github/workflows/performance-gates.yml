@@ -60,16 +60,9 @@ jobs:
 
       - name: Performance regression check
         id: regression
-        if: hashFiles('scripts/check-performance-regression.js') != ''
         shell: bash
-        run: node scripts/check-performance-regression.js || true
+        run: node scripts/check-performance-regression.js
 
-      - name: Block on regression
-        if: steps.regression.outputs.has_regression == 'true'
-        shell: bash
-        run: |
-          echo "Performance regression detected. Release blocked."
-          exit 1
 
   memory-safety:
     name: Memory Safety & Leak Detection
