@@ -8,7 +8,7 @@ const path = require('path');
 
 // Baseline performance metrics.
 //
-// Calibrated 2026-09 against the real producer (apps/titan-plotsync/scripts/
+// Calibrated 2026-09 against the JavaScript fallback producer (apps/titan-plotsync/scripts/
 // run-benchmarks.js) on the reference runner. Reference measurements
 // (ops/sec): flatten_bezier ~1,020,000; compute_bounding_box ~1,205,000;
 // convex_hull ~20,800; boolean_operation ~27,500; offset_polygon ~187,600;
