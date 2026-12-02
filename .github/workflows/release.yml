@@ -23,6 +23,7 @@ env:
 jobs:
   build-and-sign:
     name: Build, Sign & Package
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
 
     steps:
