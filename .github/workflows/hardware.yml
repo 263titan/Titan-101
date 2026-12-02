@@ -59,11 +59,10 @@ jobs:
           CI: 'true'
 
       - name: Build DeviceSync + TruePath
-        continue-on-error: true
         shell: bash
         run: |
-          pnpm nx build devicesync || echo "::warning::DeviceSync build failed (tsconfig rootDir issue with motion-hal)"
-          pnpm nx build truepath || echo "::warning::TruePath build failed"
+          pnpm nx build devicesync
+          pnpm nx build truepath
           cargo build --release -p truepath-engine
 
       - name: Hardware-in-loop test notice
