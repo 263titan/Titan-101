@@ -7,6 +7,9 @@
 
 name: E2E
 
+permissions:
+  contents: read
+
 on:
   schedule:
     - cron: '41 3 * * *'   # nightly 03:41 UTC
@@ -41,13 +44,13 @@ jobs:
 
       - name: Install Playwright Chromium (if browsers missing)
         shell: bash
-        run: pnpm exec playwright install chromium || true
+        run: pnpm exec playwright install chromium
 
       - name: Build Electron app bundles (titan-printsync, titan-plotsync)
         shell: bash
         run: |
-          pnpm --filter @titan/titan-printsync build || true
-          pnpm --filter @titan/titan-plotsync build || true
+          pnpm --filter @titan/titan-printsync build
+          pnpm --filter @titan/titan-plotsync build
 
       - name: Run Playwright Electron smoke
         shell: bash
