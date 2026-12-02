@@ -1,9 +1,4 @@
-# Titan Security — Dependency CVE Scan, Secret Scanning and SAST (HUB, self-hosted)
-#
-# Runs daily on the private `titan-hub` runner: pnpm/cargo CVE audits,
-# TruffleHog secret scan, and CodeQL SAST. Because this runs in the private
-# repo context, the SARIF could be uploaded to code-scanning; personal-account
-# repos lack GHAS, so `upload: false` + artifact retention is kept.
+# Dependency CVE audit, secret scanning and SAST on ephemeral GitHub-hosted runners.
 
 name: Security
 
@@ -18,7 +13,7 @@ permissions:
 jobs:
   dependency-audit:
     name: Dependency CVE Audit
-    runs-on: [self-hosted, titan-hub]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
@@ -50,7 +45,7 @@ jobs:
 
   sast:
     name: Static Analysis (SAST)
-    runs-on: [self-hosted, titan-hub]
+    runs-on: ubuntu-latest
     permissions:
       security-events: write
       actions: read
@@ -84,7 +79,7 @@ jobs:
 
   secret-scan:
     name: Secret Scanning
-    runs-on: [self-hosted, titan-hub]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
