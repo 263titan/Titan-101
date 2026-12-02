@@ -28,6 +28,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   build-ios:
     name: EAS Build — iOS (ARKit + WebRTC)
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -90,6 +91,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   build-android:
     name: EAS Build — Android (ARCore + WebRTC)
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
