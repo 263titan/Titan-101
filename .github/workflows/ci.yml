@@ -1,13 +1,8 @@
-# Titan CI — Affected Build and Test (HUB, self-hosted runner)
+# Titan CI — Affected Build and Test on GitHub-hosted Windows runners.
 #
-# The ONLY CI pipeline for the proprietary monorepo. Runs on the private
-# self-hosted runner (`titan-hub`) so builds, tests and code never leave the
-# private environment and no GitHub-hosted minutes are consumed.
-#
-# Toolchain required on the runner (see AGENTS.md):
-#   Node.js 22, pnpm 11, Rust 1.97 (MSVC target) + rustfmt/clippy, protoc
-#   (> v3 with matching header), Git for Windows (bash), and the Windows
-#   build tools (VS Build Tools + C++ workload) for native crates.
+# Standard CI uses ephemeral GitHub-hosted runners. Hardware-in-loop access is
+# intentionally excluded; see hardware.yml for the hosted, compile-only check.
+# Required toolchain: Node.js 22, pnpm 11, Rust 1.97 (MSVC), protoc, and VS C++ tools.
 
 name: CI
 
@@ -18,6 +13,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -26,29 +24,33 @@ jobs:
   # ── Setup ─────────────────────────────────────────────────────────────────
   setup:
     name: Install Dependencies
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0  # Full history needed for nx affected
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'pnpm'
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: 1.97.0
           components: rustfmt, clippy
 
       - name: Cache Rust
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Install protoc
+        shell: pwsh
+        run: choco install protoc --no-progress -y
 
       - name: Install dependencies
         shell: bash
@@ -57,19 +59,19 @@ jobs:
   # ── Detect Affected ───────────────────────────────────────────────────────
   affected:
     name: Detect Affected Projects
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
     needs: setup
     outputs:
       ts-projects: ${{ steps.affected.outputs.ts }}
       rust-projects: ${{ steps.affected.outputs.rust }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'pnpm'
@@ -78,10 +80,21 @@ jobs:
         run: pnpm install --frozen-lockfile
       - id: affected
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          BASE="$BASE_SHA"
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="origin/main"; fi
           AFFECTED=$(pnpm nx show projects --affected --base="$BASE")
+          # Project identifiers are written to GITHUB_OUTPUT and later passed to Nx.
+          # Reject control characters and shell/argument metacharacters before using them.
+          while IFS= read -r project; do
+            [ -z "$project" ] && continue
+            if [[ ! "$project" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+              echo "Unsafe Nx project identifier: $project" >&2
+              exit 1
+            fi
+          done <<< "$AFFECTED"
           # titanrippen needs MSVC; titan-mobile-sync needs EAS cloud (see mobile-release.yml).
           TS_PROJS=$(echo "$AFFECTED" | grep -v -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor|titanrippen|titan-mobile-sync)' | tr '\n' ',' | sed 's/,$//' || true)
           RUST_PROJS=$(echo "$AFFECTED" | grep -E '(titangeometry|titanboolean|titanoffset|truepath-engine|plotvision-engine|titancolor)' | tr '\n' ',' | sed 's/,$//' || true)
@@ -91,16 +104,16 @@ jobs:
   # ── TypeScript Build ──────────────────────────────────────────────────────
   build-ts:
     name: Build (TypeScript)
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
     needs: affected
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'pnpm'
@@ -108,7 +121,7 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile
       - name: Cache Nx
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .nx/cache
           key: nx-${{ runner.os }}-build-ts-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ github.sha }}
@@ -118,9 +131,11 @@ jobs:
             nx-${{ runner.os }}-
       - name: Build TypeScript projects
         shell: bash
+        env:
+          AFFECTED_PROJECTS: ${{ needs.affected.outputs.ts-projects }}
         run: |
-          if [ -n "${{ needs.affected.outputs.ts-projects }}" ]; then
-            pnpm nx run-many --target=build --projects=${{ needs.affected.outputs.ts-projects }} --parallel=4
+          if [ -n "$AFFECTED_PROJECTS" ]; then
+            pnpm nx run-many --target=build --projects="$AFFECTED_PROJECTS" --parallel=4
           else
             echo "No TS projects affected"
           fi
@@ -128,28 +143,28 @@ jobs:
   # ── Rust Engine Build ─────────────────────────────────────────────────────
   build-rust:
     name: Build (Rust Engines)
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
     needs: affected
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'pnpm'
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: 1.97.0
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Install dependencies
         shell: bash
         run: pnpm install --frozen-lockfile
       - name: Cache Nx
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .nx/cache
           key: nx-${{ runner.os }}-build-rust-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ github.sha }}
@@ -159,9 +174,11 @@ jobs:
             nx-${{ runner.os }}-
       - name: Build Rust engine projects
         shell: bash
+        env:
+          AFFECTED_PROJECTS: ${{ needs.affected.outputs.rust-projects }}
         run: |
-          if [ -n "${{ needs.affected.outputs.rust-projects }}" ]; then
-            pnpm nx run-many --target=build --projects=${{ needs.affected.outputs.rust-projects }} --parallel=4
+          if [ -n "$AFFECTED_PROJECTS" ]; then
+            pnpm nx run-many --target=build --projects="$AFFECTED_PROJECTS" --parallel=4
           else
             echo "No Rust projects affected"
           fi
@@ -169,27 +186,27 @@ jobs:
   # ── Unit Tests ────────────────────────────────────────────────────────────
   test:
     name: Unit Tests
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
     needs: [build-ts, build-rust]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'pnpm'
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: 1.97.0
       - name: Install dependencies
         shell: bash
         run: pnpm install --frozen-lockfile
       - name: Cache Nx
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .nx/cache
           key: nx-${{ runner.os }}-test-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ github.sha }}
@@ -199,33 +216,36 @@ jobs:
             nx-${{ runner.os }}-
       - name: Run affected unit tests
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          BASE="$BASE_SHA"
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="origin/main"; fi
           pnpm nx affected --target=test --base="$BASE" --parallel=4 --exclude=tests-hardware
 
       - name: Upload coverage
-        uses: codecov/codecov-action@v5
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
 
   # ── Lint & Type Check ─────────────────────────────────────────────────────
   quality:
     name: Lint & Type Check
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
     needs: setup
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'pnpm'
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: 1.97.0
           components: rustfmt, clippy
@@ -233,7 +253,7 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile
       - name: Cache Nx
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .nx/cache
           key: nx-${{ runner.os }}-quality-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ github.sha }}
@@ -241,24 +261,32 @@ jobs:
             nx-${{ runner.os }}-quality-${{ hashFiles('**/pnpm-lock.yaml') }}-
             nx-${{ runner.os }}-quality-
             nx-${{ runner.os }}-
+      - name: Test performance gate scripts
+        shell: bash
+        run: node --test scripts/performance-gates.test.cjs
+
       - name: Lint affected
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          BASE="$BASE_SHA"
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="origin/main"; fi
-          pnpm nx affected --target=lint --base="$BASE" --parallel=4 --max-warnings=0 || true
+          pnpm nx affected --target=lint --base="$BASE" --parallel=4 --max-warnings=0
       - name: Type check affected
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          BASE="$BASE_SHA"
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="origin/main"; fi
-          pnpm nx affected --target=typecheck --base="$BASE" --parallel=4 || true
+          pnpm nx affected --target=typecheck --base="$BASE" --parallel=4
       - name: Rust formatting
         shell: bash
-        run: cargo fmt --all -- --check || true
+        run: cargo fmt --all -- --check
       - name: Rust clippy (workspace)
         shell: bash
-        run: cargo clippy --workspace -- -D warnings || true
+        run: cargo clippy --workspace -- -D warnings
       - name: Verify generated gRPC code is in sync
         shell: bash
         run: |
@@ -267,6 +295,8 @@ jobs:
       - name: commitlint (tested range)
         if: github.event_name == 'pull_request'
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          BASE="${{ github.event.pull_request.base.sha }}"
-          pnpm exec commitlint --from "$BASE" --to "${{ github.event.pull_request.head.sha }}" || true
+          pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA"
