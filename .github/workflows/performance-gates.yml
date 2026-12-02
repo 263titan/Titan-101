@@ -1,7 +1,5 @@
-# Performance Gates (HUB, self-hosted runner, manual)
-#
-# Benchmark / memory-safety / protocol-validation gates on the private
-# `titan-hub` runner. Manual-only; no scheduled consumption.
+# Performance Gates on GitHub-hosted Linux runners (manual).
+# Benchmark / memory-safety / protocol-validation gates; no private runner required.
 
 name: Performance Gates
 
