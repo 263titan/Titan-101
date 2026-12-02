@@ -86,7 +86,7 @@ jobs:
           fetch-depth: 0
 
       - name: Run TruffleHog
-        uses: trufflesecurity/trufflehog@main
+        uses: trufflesecurity/trufflehog@e32e7455a7cade3bf7e5d8497476e8598553ebea
         with:
           path: ./
           base: ${{ github.event.repository.default_branch }}
