@@ -8,6 +8,9 @@
 
 name: Hardware Lab Tests
 
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
     inputs:
@@ -62,11 +65,11 @@ jobs:
           CI: 'true'
 
       - name: Build DeviceSync + TruePath
-        continue-on-error: true
+        if: vars.TITAN_LAB_HOST != ''
         shell: bash
         run: |
-          pnpm nx build devicesync || echo "::warning::DeviceSync build failed (tsconfig rootDir issue with motion-hal)"
-          pnpm nx build truepath || echo "::warning::TruePath build failed"
+          pnpm nx build devicesync
+          pnpm nx build truepath
           cargo build --release -p truepath-engine
 
       - name: Run hardware tests
