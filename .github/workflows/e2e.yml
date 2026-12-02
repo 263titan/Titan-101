@@ -1,9 +1,4 @@
-# E2E (HUB, self-hosted runner)
-#
-# Nightly Playwright + Electron smoke of titan-printsync / titan-plotsync on
-# the private `titan-hub` runner (no xvfb needed on Windows). Also runnable
-# manually. Requires the apps to have been packaged by `nx build` first (the
-# suite boots the built artifacts from the working tree).
+# Nightly Playwright + Electron smoke tests on a GitHub-hosted Windows runner.
 
 name: E2E
 
@@ -19,7 +14,7 @@ concurrency:
 jobs:
   e2e:
     name: Playwright Electron Smoke
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
