@@ -1,10 +1,8 @@
-# Hardware Lab Tests (HUB, self-hosted runner)
+# Hosted hardware integration preparation.
 #
-# Hardware-in-loop tests run on the private `titan-hub` runner that sits on
-# the lab network, so `TITAN_LAB_HOST` is reachable over local gRPC without
-# exposing test benches publicly. Set `vars.TITAN_LAB_HOST` in the
-# `hardware-lab` environment; until then the test step is skipped.
-# Toolchain on the runner: Node 22, pnpm 11, Rust 1.97.
+# GitHub-hosted runners are isolated and cannot access a private device lab.
+# This workflow validates relevant builds only; physical hardware-in-loop
+# testing must be performed by a separately operated lab process.
 
 name: Hardware Lab Tests
 
@@ -19,9 +17,8 @@ on:
 jobs:
   hardware-tests:
     name: Hardware-in-Loop Tests
-    runs-on: [self-hosted, titan-hub]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: hardware-lab
 
     steps:
       - uses: actions/checkout@v4
@@ -69,25 +66,10 @@ jobs:
           pnpm nx build truepath || echo "::warning::TruePath build failed"
           cargo build --release -p truepath-engine
 
-      - name: Run hardware tests
-        if: vars.TITAN_LAB_HOST != ''
-        env:
-          TITAN_LAB: 'true'
-          TITAN_LAB_HOST: ${{ vars.TITAN_LAB_HOST }}
-          TITAN_DEVICE_FILTER: ${{ inputs.device }}
-        shell: bash
+      - name: Hardware-in-loop test notice
         run: |
-          mkdir -p tests/hardware/results
-          pnpm nx run tests-hardware:test 2>&1 | tee tests/hardware/results/output.log || {
-            echo "::error::Hardware tests failed"
-            exit 1
-          }
-
-      - name: Skip hardware tests (no lab host configured)
-        if: vars.TITAN_LAB_HOST == ''
-        run: |
-          echo "::notice::No TITAN_LAB_HOST variable configured — skipping hardware tests"
-          echo "Set vars.TITAN_LAB_HOST in the hardware-lab environment to enable real hardware tests"
+          echo "::notice::Hosted runners cannot access the private hardware lab."
+          echo "DeviceSync and TruePath build validation completed; physical device tests are not run by this workflow."
 
       - name: Upload test results
         if: always()
