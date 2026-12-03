@@ -529,54 +529,104 @@ export type { JsPoint };
 // clean offsetting. These calls are asynchronous (IPC to the main process),
 // so they never block the renderer — unlike the sync approximations above.
 
+function isValidPolygon(points: unknown): points is JsPoint[] {
+  return Array.isArray(points) && points.length >= 3 && points.every((point) =>
+    point !== null &&
+    typeof point === 'object' &&
+    Number.isFinite((point as JsPoint).x) &&
+    Number.isFinite((point as JsPoint).y)
+  );
+}
+
+function isValidPolygonSet(value: unknown): value is JsPoint[][] {
+  return Array.isArray(value) && value.every(isValidPolygon);
+}
+
+function unavailable(error: string): ExactGeometryResult {
+  return { polygons: [], exact: false, source: 'unavailable', error };
+}
+
 export interface ExactGeometryResult {
   polygons: JsPoint[][];
-  /** True when computed by the native Rust engine; false = JS approximation. */
+  /** True only when computed successfully by the native Rust engine. */
   exact: boolean;
-  source: 'native-rust' | 'js-fallback';
+  source: 'native-rust' | 'js-fallback' | 'unavailable';
+  /** Present when no safe exact result could be produced. */
+  error?: string;
 }
 
 function nativeEngine(): { booleanOperation?: (...args: unknown[]) => Promise<unknown>; offsetPolygon?: (...args: unknown[]) => Promise<unknown> } | null {
+  if (typeof window === 'undefined') return null;
   const engine = (window as unknown as { titanPlotsync?: { engine?: Record<string, (...args: unknown[]) => Promise<unknown>> } }).titanPlotsync?.engine;
   return engine ?? null;
 }
 
 /**
- * Exact polygon boolean via the Rust engine. Falls back to the approximate
- * JS implementation when the native bridge is unavailable, with the result
- * wrapper reporting which path produced the answer.
+ * Exact polygon boolean via the Rust engine. Never substitutes approximate
+ * geometry for production operations: callers must explicitly decide how to
+ * handle an unavailable exact result.
  */
 export async function exactBooleanOperation(subject: JsPoint[], clip: JsPoint[], op: BooleanOp): Promise<ExactGeometryResult> {
-  const engine = nativeEngine();
-  if (engine?.booleanOperation) {
-    try {
-      const res = await engine.booleanOperation(subject, clip, op) as
-        { success: boolean; polygons?: JsPoint[][]; error?: string };
-      if (res.success && res.polygons && res.polygons.length > 0) {
-        return { polygons: res.polygons, exact: true, source: 'native-rust' };
-      }
-      if (!res.success && res.error) console.warn('[EngineBridge] native boolean failed:', res.error);
-    } catch (err) {
-      console.warn('[EngineBridge] native boolean IPC error:', err);
-    }
+  if (!isValidPolygon(subject) || !isValidPolygon(clip)) {
+    return unavailable('Boolean operation requires two polygons with at least three finite points each.');
   }
-  return { polygons: js_boolean_operation(subject, clip, op), exact: false, source: 'js-fallback' };
+  if (!['union', 'subtract', 'intersect', 'xor'].includes(op)) {
+    return unavailable('Unsupported polygon boolean operation.');
+  }
+
+  const engine = nativeEngine();
+  if (typeof engine?.booleanOperation !== 'function') {
+    return unavailable('Native boolean engine is unavailable; approximate geometry was not substituted.');
+  }
+  try {
+    const result: unknown = await engine.booleanOperation(subject, clip, op);
+    if (result === null || typeof result !== 'object') {
+      return unavailable('Native boolean engine returned an invalid response.');
+    }
+    const response = result as { success?: unknown; polygons?: unknown; error?: unknown };
+    if (response.success === true && isValidPolygonSet(response.polygons)) {
+      // An empty set is a valid exact result (for example, disjoint intersection).
+      return { polygons: response.polygons, exact: true, source: 'native-rust' };
+    }
+    const message = typeof response.error === 'string' ? response.error : 'Native boolean engine returned invalid polygon data.';
+    return unavailable(message);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn('[EngineBridge] native boolean IPC error:', message);
+    return unavailable(message);
+  }
 }
 
-/** Exact polygon offset (round/bevel/miter joins with self-intersection cleanup). */
+/** Exact polygon offset. No approximate substitute is returned on failure. */
 export async function exactOffsetPolygon(points: JsPoint[], distance: number, join: JoinStyle = 'round', tolerance = 0.1): Promise<ExactGeometryResult> {
-  const engine = nativeEngine();
-  if (engine?.offsetPolygon) {
-    try {
-      const res = await engine.offsetPolygon(points, distance, join, tolerance) as
-        { success: boolean; polygons?: JsPoint[][]; error?: string };
-      if (res.success && res.polygons && res.polygons.length > 0) {
-        return { polygons: res.polygons, exact: true, source: 'native-rust' };
-      }
-      if (!res.success && res.error) console.warn('[EngineBridge] native offset failed:', res.error);
-    } catch (err) {
-      console.warn('[EngineBridge] native offset IPC error:', err);
-    }
+  if (!isValidPolygon(points)) {
+    return unavailable('Offset operation requires a polygon with at least three finite points.');
   }
-  return { polygons: js_offset_polygon(points, distance, join, tolerance), exact: false, source: 'js-fallback' };
+  if (!Number.isFinite(distance) || !Number.isFinite(tolerance) || tolerance <= 0) {
+    return unavailable('Offset distance and tolerance must be finite; tolerance must be greater than zero.');
+  }
+  if (!['miter', 'round', 'bevel'].includes(join)) {
+    return unavailable('Unsupported polygon offset join style.');
+  }
+
+  const engine = nativeEngine();
+  if (typeof engine?.offsetPolygon !== 'function') {
+    return unavailable('Native offset engine is unavailable; approximate geometry was not substituted.');
+  }
+  try {
+    const result: unknown = await engine.offsetPolygon(points, distance, join, tolerance);
+    if (result === null || typeof result !== 'object') {
+      return unavailable('Native offset engine returned an invalid response.');
+    }
+    const response = result as { success?: unknown; polygons?: unknown; error?: unknown };
+    if (response.success === true && isValidPolygonSet(response.polygons)) {
+      return { polygons: response.polygons, exact: true, source: 'native-rust' };
+    }
+    const message = typeof response.error === 'string' ? response.error : 'Native offset engine returned invalid polygon data.';
+    return unavailable(message);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn('[EngineBridge] native offset IPC error:', message);
+    return unavailable(message);
+  }
 }

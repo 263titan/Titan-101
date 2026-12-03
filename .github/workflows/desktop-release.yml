@@ -6,10 +6,13 @@
 #
 # NOTE: the hub is a single Windows runner, so only the win32-x64 native
 # addon is produced here. The darwin-x64 / darwin-arm64 addons require hosted
-# macOS runners and are intentionally out of the hub path; the package step
-# is configured not to fail on the missing dmg globs.
+# macOS runners and are intentionally out of the hub path. The release gate
+# requires the expected Windows installer outputs and fails if none are produced.
 
 name: Desktop Production Release Pipeline
+
+permissions:
+  contents: read
 
 on:
   push:
@@ -33,29 +36,29 @@ jobs:
       NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           submodules: recursive
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'pnpm'
 
       - name: Install Rust stable toolchain (MSVC target)
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: x86_64-pc-windows-msvc
 
       - name: Cache Rust build artifacts
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: x86_64-pc-windows-msvc
 
@@ -70,11 +73,11 @@ jobs:
             --target=build:native \
             --projects=motion-hal,plotvision-engine,simulation-core,ai-engine,nest-engine,telemetry-engine \
             --extra-args="--target x86_64-pc-windows-msvc" \
-            --parallel=4 || true
+            --parallel=4
 
       - name: Set up MSVC environment (Windows)
         if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
 
       - name: Build & smoke-test titanrippen C++ engine
         shell: bash
@@ -85,10 +88,10 @@ jobs:
 
       - name: Verify native addon checksums
         shell: bash
-        run: node scripts/verify-native-checksums.js win32-x64 || true
+        run: node scripts/verify-native-checksums.js win32-x64
 
       - name: Upload Native Binaries
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: native-bindings-win32-x64
           retention-days: 7
@@ -103,29 +106,31 @@ jobs:
     name: Package & Sign Desktop Electron Shells
     needs: build-native-addons
     runs-on: [self-hosted, titan-hub]
+    permissions:
+      contents: write
 
     env:
       NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           submodules: recursive
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'pnpm'
 
       - name: Download All Native Addon Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: artifacts/native
           pattern: native-bindings-*
@@ -133,7 +138,7 @@ jobs:
 
       - name: Reconstruct Native Addon Structure
         shell: bash
-        run: npx tsx scripts/assemble-native-addons.ts || true
+        run: npx tsx scripts/assemble-native-addons.ts
 
       - name: Install workspace dependencies
         shell: bash
@@ -170,7 +175,7 @@ jobs:
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-        run: pnpm exec nx run titan-printsync:package || true
+        run: pnpm exec nx run titan-printsync:package
 
       - name: Build & Package titan-plotsync
         shell: bash
@@ -182,13 +187,27 @@ jobs:
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-        run: pnpm exec nx run titan-plotsync:package || true
+        run: pnpm exec nx run titan-plotsync:package
+
+      - name: Upload packaged installers for integrity verification
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-installers
+          path: |
+            dist/apps/titan-printsync/*.exe
+            dist/apps/titan-printsync/*.msi
+            dist/apps/titan-printsync/*.zip
+            dist/apps/titan-plotsync/*.exe
+            dist/apps/titan-plotsync/*.msi
+            dist/apps/titan-plotsync/*.zip
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           generate_release_notes: true
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
           files: |
             dist/apps/titan-printsync/*.exe
             dist/apps/titan-printsync/*.msi
@@ -204,26 +223,31 @@ jobs:
     name: Release Integrity & Sign-Off Report
     needs: package-electron
     runs-on: [self-hosted, titan-hub]
-    if: always()
-
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
-      - name: Download All Release Artifacts
-        uses: actions/download-artifact@v4
+      - name: Download packaged installers
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          name: release-installers
           path: release-artifacts
 
       - name: Generate SHA-256 Checksum Manifest
         shell: bash
         run: |
-          find release-artifacts -type f | sort | xargs sha256sum > CHECKSUMS.txt
+          if ! find release-artifacts -type f -print -quit | grep -q .; then
+            echo "::error::No release artifacts were downloaded; refusing to generate an empty integrity report."
+            exit 1
+          fi
+          while IFS= read -r -d '' file; do
+            sha256sum "$file"
+          done < <(find release-artifacts -type f -print0 | sort -z) > CHECKSUMS.txt
           cat CHECKSUMS.txt
 
       - name: Upload Checksum Manifest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-checksums
           path: CHECKSUMS.txt
