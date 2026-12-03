@@ -1,9 +1,4 @@
-# Mobile EAS Build & Submit (HUB, self-hosted runner)
-#
-# EAS builds for iOS (ARKit + WebRTC) and Android (ARCore + WebRTC). Runs on
-# the private `titan-hub` runner so `EXPO_TOKEN` never leaves the private
-# repo. `eas build`/`eas submit` orchestrate EAS cloud builds, so the hub
-# only needs Node/pnpm + the EAS CLI.
+# Mobile EAS Build & Submit on GitHub-hosted Linux runners.
 
 name: Mobile EAS Build & Submit
 
@@ -36,7 +31,8 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   build-ios:
     name: EAS Build — iOS (ARKit + WebRTC)
-    runs-on: [self-hosted, titan-hub]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -98,7 +94,8 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   build-android:
     name: EAS Build — Android (ARCore + WebRTC)
-    runs-on: [self-hosted, titan-hub]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

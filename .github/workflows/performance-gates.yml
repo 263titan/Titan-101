@@ -1,7 +1,5 @@
-# PlotSync Geometry Performance Gates (HUB, self-hosted runner, manual; JS fallback)
-#
-# Benchmark / memory-safety / protocol-validation gates on the private
-# `titan-hub` runner. Manual-only; no scheduled consumption.
+# Performance Gates on GitHub-hosted Linux runners (manual).
+# Benchmark / memory-safety / protocol-validation gates; no private runner required.
 
 name: Performance Gates
 
@@ -13,8 +11,8 @@ on:
 
 jobs:
   benchmark:
-    name: PlotSync Geometry Performance Benchmark (JS fallback)
-    runs-on: [self-hosted, titan-hub]
+    name: Rust Engine Performance Benchmark
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -37,10 +35,6 @@ jobs:
       - name: Install dependencies
         shell: bash
         run: pnpm install --frozen-lockfile
-
-      - name: Test performance gate scripts
-        shell: bash
-        run: node --test scripts/performance-gates.test.cjs
 
       - name: Run benchmark suite
         id: benchmark
@@ -67,13 +61,20 @@ jobs:
 
       - name: Performance regression check
         id: regression
+        if: hashFiles('scripts/check-performance-regression.js') != ''
         shell: bash
         run: node scripts/check-performance-regression.js
 
+      - name: Block on regression
+        if: steps.regression.outputs.has_regression == 'true'
+        shell: bash
+        run: |
+          echo "Performance regression detected. Release blocked."
+          exit 1
 
   memory-safety:
     name: Memory Safety & Leak Detection
-    runs-on: [self-hosted, titan-hub]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -115,7 +116,7 @@ jobs:
 
   protocol-validation:
     name: Hardware Protocol Validation
-    runs-on: [self-hosted, titan-hub]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

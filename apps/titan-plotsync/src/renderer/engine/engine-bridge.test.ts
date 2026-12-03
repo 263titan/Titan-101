@@ -12,7 +12,6 @@ describe('exact native geometry bridge', () => {
     } else {
       Reflect.deleteProperty(globalThis, 'window');
     }
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require('./engine-bridge') as typeof import('./engine-bridge');
   }
 
