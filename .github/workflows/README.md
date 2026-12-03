@@ -43,7 +43,8 @@ with access only to those repositories.
   `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_CERTIFICATE_P12`,
   `APPLE_CERTIFICATE_PASSWORD`.
 - Mobile: `EXPO_TOKEN`.
-- Optional CI: `CODECOV_TOKEN`, `NX_CLOUD_ACCESS_TOKEN`.
+- CI: `CODECOV_TOKEN` (required for trusted-repository coverage uploads).
+- Optional CI: `NX_CLOUD_ACCESS_TOKEN`.
 - Hub-to-spoke dispatch: `SPOKE_DISPATCH_TOKEN`.
 
 ### Hardware testing limitation
