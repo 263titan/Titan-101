@@ -8,7 +8,7 @@
     "build": "electron-vite build"
   },
   "dependencies": {
-    "@grpc/grpc-js": "^1.14.4",
+    "@grpc/grpc-js": "^1.14.5",
     "@titan/common": "workspace:*",
     "@titan/networking": "workspace:*",
     "@titan/ui": "workspace:*",
