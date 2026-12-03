@@ -276,15 +276,6 @@ jobs:
       - name: Rust clippy (workspace)
         shell: bash
         run: cargo clippy --workspace -- -D warnings
-      - name: Install protoc
-        shell: pwsh
-        run: choco install protoc --no-progress -y
-
-      - name: Verify generated gRPC code is in sync
-        shell: bash
-        run: |
-          pnpm run codegen:proto
-          git diff --exit-code -- proto libs/networking/src/grpc/generated
       - name: commitlint (tested range)
         if: github.event_name == 'pull_request'
         shell: bash
@@ -293,3 +284,29 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA"
+  # protoc-gen-ts_proto is a POSIX executable shim under pnpm on Linux.
+  # Run code generation on Ubuntu rather than invoking the Windows .cmd shim.
+  verify-proto:
+    name: Verify generated gRPC code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 11
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - name: Install protobuf compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y protobuf-compiler
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Verify generated gRPC code is in sync
+        run: |
+          pnpm run codegen:proto
+          git diff --exit-code -- proto libs/networking/src/grpc/generated
