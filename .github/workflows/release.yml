@@ -12,9 +12,8 @@ on:
   workflow_dispatch:
     inputs:
       version-tag:
-        description: 'Version tag to release (vX.Y.Z) — defaults to the pushed tag'
-        required: false
-        default: ''
+        description: 'Required version tag to release (vX.Y.Z) when dispatching manually from main'
+        required: true
 
 concurrency:
   group: release-${{ github.ref_name }}
@@ -137,9 +136,10 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36afbd3f7d6820020 # v4
         with:
           fetch-depth: 0
+          submodules: recursive
 
       - name: Setup pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
