@@ -17,8 +17,9 @@ performance, mobile EAS orchestration, and publishing.
 1. **`ci.yml`** — push to `main` / pull_request / manual. Windows-hosted
    checkout (full history) → pnpm install → affected TS + Rust builds → unit
    tests → lint/typecheck → `cargo fmt` / `cargo clippy` → generated-gRPC
-   sync gate → commitlint. Fork PRs run secret-free validation; Codecov upload
-   is skipped for fork PRs.
+   sync gate → commitlint. Secret-bearing CI jobs run only for trusted
+   same-repository PRs; Codecov uploads use `CODECOV_TOKEN` and are skipped
+   for fork PRs. The protobuf sync job is secret-free and runs on Ubuntu.
 2. **`e2e.yml`** — nightly + manual. Playwright + Electron smoke on
    `windows-latest`.
 3. **`security.yml`** — nightly + manual. pnpm/cargo CVE audit, TruffleHog
@@ -76,7 +77,7 @@ All CI must pass:
 ### Generated gRPC Code (proto sync gate)
 - `pnpm run codegen:proto` regenerates `libs/networking/src/grpc/generated/*.ts` from `proto/*.proto` via `scripts/codegen-proto.mjs` (protoc + the `protoc-gen-ts_proto` plugin from `ts-proto`)
 - `ts-proto` v2.x ships NO `ts-proto` CLI binary (only the protoc plugin) — never revert to the old `ts-proto --proto_path=...` script
-- Requires `protoc` on PATH (CI setup job installs `protoc` with Chocolatey on Windows-hosted runners; Windows devs need protoc.exe or WSL)
+- Requires `protoc` on PATH (the Ubuntu protobuf sync job installs pinned protoc 29.3 with `arduino/setup-protoc`; Windows devs need protoc.exe or WSL)
 - CI regenerates then diffs (`git diff --exit-code`) so committed generated code always matches the plugin output; commit regenerated files in the same commit as proto changes
 
 ### Rust/C++ Projects
