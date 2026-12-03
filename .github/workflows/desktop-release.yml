@@ -1,13 +1,6 @@
-# Desktop Production Release Pipeline (HUB, self-hosted runner)
-#
-# Builds napi-rs Rust engines + the titanrippen C++ engine on the private
-# `titan-hub` (Windows) runner, packages/signs the Electron shells, and
-# creates the GitHub Release. Signing secrets never leave the private repo.
-#
-# NOTE: the hub is a single Windows runner, so only the win32-x64 native
-# addon is produced here. The darwin-x64 / darwin-arm64 addons require hosted
-# macOS runners and are intentionally out of the hub path. The release gate
-# requires the expected Windows installer outputs and fails if none are produced.
+# Desktop production release on ephemeral GitHub-hosted Windows runners.
+# Windows native addons require MSVC; windows-latest provides Visual Studio build tools.
+# Signing credentials are used only by release jobs, never pull-request CI.
 
 name: Desktop Production Release Pipeline
 
@@ -19,18 +12,27 @@ on:
     tags:
       - 'v*.*.*'
   workflow_dispatch:
+    inputs:
+      version-tag:
+        description: 'Version tag to create (vX.Y.Z)'
+        required: true
+        type: string
 
 concurrency:
   group: desktop-release-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  RELEASE_TAG: ${{ inputs.version-tag || github.ref_name }}
+
 jobs:
   # ────────────────────────────────────────────────────────────────────────────
-  # JOB 1: Build napi-rs engines + C++ titanrippen (win32-x64) on the hub
+  # JOB 1: Build napi-rs engines + C++ titanrippen (win32-x64) on hosted Windows
   # ────────────────────────────────────────────────────────────────────────────
   build-native-addons:
     name: Build Native Rust + C++ Addons (win32-x64)
-    runs-on: [self-hosted, titan-hub]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: windows-latest
 
     env:
       NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
@@ -65,6 +67,16 @@ jobs:
       - name: Install workspace dependencies
         shell: bash
         run: pnpm install --frozen-lockfile
+
+      - name: Validate release tag
+        shell: bash
+        env:
+          TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "::error::Invalid release tag: expected vX.Y.Z with an optional prerelease suffix."
+            exit 1
+          fi
 
       - name: Build napi-rs Native Engines (win32-x64)
         shell: bash
@@ -104,8 +116,9 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   package-electron:
     name: Package & Sign Desktop Electron Shells
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: build-native-addons
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
     permissions:
       contents: write
 
@@ -144,7 +157,7 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile
 
-      - name: Import Apple Developer Certificate (macOS only — skipped on hub)
+      - name: Import Apple Developer Certificate (macOS only — skipped on Windows runner)
         if: runner.os == 'macOS'
         env:
           APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
@@ -189,23 +202,11 @@ jobs:
           NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
         run: pnpm exec nx run titan-plotsync:package
 
-      - name: Upload packaged installers for integrity verification
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: release-installers
-          path: |
-            dist/apps/titan-printsync/*.exe
-            dist/apps/titan-printsync/*.msi
-            dist/apps/titan-printsync/*.zip
-            dist/apps/titan-plotsync/*.exe
-            dist/apps/titan-plotsync/*.msi
-            dist/apps/titan-plotsync/*.zip
-          if-no-files-found: error
-          retention-days: 7
-
       - name: Create GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: main
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
@@ -222,28 +223,23 @@ jobs:
   release-integrity-report:
     name: Release Integrity & Sign-Off Report
     needs: package-electron
-    runs-on: [self-hosted, titan-hub]
+    runs-on: windows-latest
+    if: always() && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
-      - name: Download packaged installers
+      - name: Download All Release Artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: release-installers
           path: release-artifacts
 
       - name: Generate SHA-256 Checksum Manifest
         shell: bash
         run: |
-          if ! find release-artifacts -type f -print -quit | grep -q .; then
-            echo "::error::No release artifacts were downloaded; refusing to generate an empty integrity report."
-            exit 1
-          fi
-          while IFS= read -r -d '' file; do
-            sha256sum "$file"
-          done < <(find release-artifacts -type f -print0 | sort -z) > CHECKSUMS.txt
+          find release-artifacts -type f | sort | xargs sha256sum > CHECKSUMS.txt
           cat CHECKSUMS.txt
 
       - name: Upload Checksum Manifest

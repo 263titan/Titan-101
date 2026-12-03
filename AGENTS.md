@@ -8,45 +8,40 @@
 - Nx 23 as the build system
 
 ## CI Workflows
-ALL CI/CD runs on the PRIVATE `Titan-101` repo as the **hub**, executed by a
-**self-hosted runner** (`runs-on: [self-hosted, titan-hub]`) — zero
-GitHub-hosted minutes, immune to billing gates, and production secrets stay
-in the private repo. Public repos are **spokes**: they only receive
-`repository_dispatch` events outward from the hub (never the reverse) and run
-their own isolated, secret-free jobs on free public runners.
 
-Hub flow:
-1. **`ci.yml`** — `push` to `main` / `pull_request` / manual. Checkout
-   (submodules recursive, full history) → `pnpm install --frozen-lockfile` →
-   affected TS + Rust builds → unit tests → lint/typecheck → `cargo fmt` /
-   `cargo clippy` → generated-gRPC sync gate (`pnpm run codegen:proto`;
-   `git diff --exit-code -- proto libs/networking/src/grpc/generated`) →
-   commitlint on the tested range. All jobs run on the hub runner.
-2. **`e2e.yml`** — nightly (03:41 UTC) + manual. Playwright + Electron smoke
-   (`pnpm --filter tests-e2e e2e`); no xvfb needed on the Windows hub.
-3. **`security.yml`** — nightly (02:02 UTC) + manual. `pnpm audit
-   --audit-level high`, `rustsec/audit-check` cargo audit, TruffleHog secret
-   scan, CodeQL SAST (`upload: false`, SARIF kept as artifact).
-4. **`hardware.yml`** — manual. Hardware-in-loop lab tests against
-   `vars.TITAN_LAB_HOST` in the `hardware-lab` environment (unset → skipped).
-5. **`release.yml`** — `push` tag `v*` + manual. Build/sign/package on the hub,
-   create GitHub Release, GHCR service images, GitHub Packages npm publish,
-   then `repository_dispatch` `release-published` **outward** to
-   `263titan/titan-sdk`, `titan-installer`, `titan-plugins`,
-   `titan-docs-portal` (requires `SPOKE_DISPATCH_TOKEN`).
-6. **`desktop-release.yml`** / **`mobile-release.yml`** — `push` tag `v*.*.*`
-   + manual, hub runner. napi-rs/C++/Electron (win32-x64) packaging; EAS
-   builds for iOS/Android.
+All automated CI/CD workflows use ephemeral **GitHub-hosted runners**. No
+workflow requires a private or self-hosted runner. The runner OS matches the
+target: Windows for MSVC/native C++ and Electron packaging; Ubuntu for security,
+performance, mobile EAS orchestration, and publishing.
 
-The former public poller pipeline (`263titan/Titan-101-ci` + all its
-monorepo-checkout workflows) is **retired** to enforce the IP boundary — no
-proprietary source, build logs, or production secrets may be exposed to
-public runners.
+1. **`ci.yml`** — push to `main` / pull_request / manual. Windows-hosted
+   checkout (full history) → pnpm install → affected TS + Rust builds → unit
+   tests → lint/typecheck → `cargo fmt` / `cargo clippy` → generated-gRPC
+   sync gate → commitlint. Fork PRs run secret-free validation; Codecov upload
+   is skipped for fork PRs.
+2. **`e2e.yml`** — nightly + manual. Playwright + Electron smoke on
+   `windows-latest`.
+3. **`security.yml`** — nightly + manual. pnpm/cargo CVE audit, TruffleHog
+   secret scan, CodeQL SAST on `ubuntu-latest`.
+4. **`hardware.yml`** — manual hosted compile validation. GitHub-hosted
+   runners cannot access private device LANs; this workflow does not claim to
+   execute physical hardware-in-loop tests.
+5. **`release.yml`** — version tags + manual dispatch from `main`. Windows
+   build/sign/package, then Ubuntu release publishing and outward
+   `repository_dispatch` to the public spokes.
+6. **`desktop-release.yml`** / **`mobile-release.yml`** — version tags +
+   manual dispatch from `main`. Windows-hosted MSVC/C++/Electron packaging;
+   Ubuntu-hosted EAS orchestration for iOS/Android.
+
+Release jobs containing signing or publishing credentials are constrained to
+version-tag pushes or manual dispatches from `main`. Pull-request CI does not
+receive release credentials. Keep job permissions minimal and protect release
+tags and repository secrets.
 
 All CI must pass:
 1. **CI Pipeline** — Install Dependencies → Detect Affected → Build (Rust Engines) → Build (TypeScript) → Lint & Type Check → Unit Tests
-2. **Performance Gates** — benchmark:all / memory:test / protocol:validate (folded into the pipeline)
-3. **Security** — Dependency CVE Audit, Secret Scanning, Static Analysis (hub nightly `security.yml` + manual `hardware`/`performance-gates` dispatches)
+2. **Performance Gates** — benchmark:all / memory:test / protocol:validate
+3. **Security** — Dependency CVE Audit, Secret Scanning, Static Analysis
 
 ## Key Technical Details
 
@@ -81,7 +76,7 @@ All CI must pass:
 ### Generated gRPC Code (proto sync gate)
 - `pnpm run codegen:proto` regenerates `libs/networking/src/grpc/generated/*.ts` from `proto/*.proto` via `scripts/codegen-proto.mjs` (protoc + the `protoc-gen-ts_proto` plugin from `ts-proto`)
 - `ts-proto` v2.x ships NO `ts-proto` CLI binary (only the protoc plugin) — never revert to the old `ts-proto --proto_path=...` script
-- Requires `protoc` on PATH (CI quality job installs `protobuf-compiler`; Windows devs need protoc.exe or WSL)
+- Requires `protoc` on PATH (CI setup job installs `protoc` with Chocolatey on Windows-hosted runners; Windows devs need protoc.exe or WSL)
 - CI regenerates then diffs (`git diff --exit-code`) so committed generated code always matches the plugin output; commit regenerated files in the same commit as proto changes
 
 ### Rust/C++ Projects
@@ -132,7 +127,7 @@ All CI must pass:
 7. `@nx/esbuild` module resolution → Ensure `@nx/esbuild` is in root `package.json` devDependencies
 8. Commit message format error → Follow Conventional Commits format enforced by `@commitlint/cli`
 9. Generated gRPC sync gate fails (`codegen:proto` produces a diff) → Regenerate with `pnpm run codegen:proto` (requires `protoc`) and commit the regenerated files in the same commit as the proto change
-10. `protoc: command not found` in the quality job → Ensure `protobuf-compiler` is in the apt install step (alongside `libudev-dev`) and that it runs BEFORE the generated-gRPC sync step
+10. `protoc: command not found` in the quality job → Ensure the CI setup job installs `protoc` before the generated-gRPC sync step
 
 ## Git Workflow
 - Use `git commit --no-verify` to bypass nx pre-commit hooks that may fail with EPIPE errors
