@@ -88,7 +88,9 @@ jobs:
           # Reject control characters and shell/argument metacharacters before using them.
           while IFS= read -r project; do
             [ -z "$project" ] && continue
-            if [[ ! "$project" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+            # Nx supports scoped names such as @titan/motion-hal.
+            # Permit one optional scope while rejecting shell metacharacters.
+            if [[ ! "$project" =~ ^(@[A-Za-z0-9][A-Za-z0-9._-]*/)?[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
               echo "Unsafe Nx project identifier: $project" >&2
               exit 1
             fi
@@ -306,10 +308,11 @@ jobs:
         with:
           node-version: '22'
           cache: 'pnpm'
+      # Match the compiler version used to generate the committed TypeScript.
       - name: Install protobuf compiler
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y protobuf-compiler
+        uses: arduino/setup-protoc@c65c819552d16ad3c9b72d9dfd5ba5237b9c906b # v3
+        with:
+          version: "29.3"
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Verify generated gRPC code is in sync
