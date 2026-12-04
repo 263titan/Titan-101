@@ -2,7 +2,7 @@
 
 ## GitHub-hosted runner model
 
-All automated workflows use ephemeral GitHub-hosted runners; no workflow
+All automated workflows use Node.js 24 and ephemeral GitHub-hosted runners; no workflow
 requires a private or self-hosted runner. Use the runner OS that matches the
 build target: Windows for MSVC/Electron packaging and Linux for audits,
 performance checks, mobile EAS orchestration, and publishing.
@@ -11,12 +11,12 @@ performance checks, mobile EAS orchestration, and publishing.
 |---|---|---|---|
 | `ci.yml` | `windows-latest` | push `main`, PR, manual | Affected TS + Rust builds, unit tests, lint/typecheck, clippy, gRPC sync, commitlint |
 | `e2e.yml` | `windows-latest` | nightly + manual | Playwright + Electron smoke of titan-printsync / titan-plotsync |
-| `hardware.yml` | `ubuntu-latest` | manual | DeviceSync/TruePath build validation; no physical lab access |
-| `security.yml` | `ubuntu-latest` | daily + manual | pnpm/cargo CVE audit + TruffleHog + CodeQL SAST |
-| `performance-gates.yml` | `ubuntu-latest` | manual | benchmark / memory-safety / protocol-validation |
-| `release.yml` | `windows-latest` + `ubuntu-latest` | tag `v*` + manual | Build/sign/package, GitHub Release, npm publish, then dispatch to spokes |
+| `hardware.yml` | `ubuntu-26.04` | manual | DeviceSync/TruePath build validation; no physical lab access |
+| `security.yml` | `ubuntu-26.04` | daily + manual | pnpm/cargo CVE audit + TruffleHog + CodeQL SAST |
+| `performance-gates.yml` | `ubuntu-26.04` | manual | benchmark / memory-safety / protocol-validation |
+| `release.yml` | `windows-latest` + `ubuntu-26.04` | tag `v*` + manual | Build/sign/package, GitHub Release, npm publish, then dispatch to spokes |
 | `desktop-release.yml` | `windows-latest` | tag `v*.*.*` + manual | napi-rs + C++ titanrippen + Electron packaging (win32-x64) |
-| `mobile-release.yml` | `ubuntu-latest` | tag `v*.*.*` + manual | EAS builds for iOS / Android |
+| `mobile-release.yml` | `ubuntu-26.04` | tag `v*.*.*` + manual | EAS builds for iOS / Android |
 
 ### Security boundaries
 
