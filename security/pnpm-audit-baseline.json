@@ -1,0 +1,914 @@
+{
+  "generatedAt": "2026-12-04",
+  "source": "pnpm audit --audit-level=low on PR #77",
+  "totalInstances": 128,
+  "uniqueAdvisories": 113,
+  "temporary": true,
+  "remediationPolicy": "Remove each advisory entry as its affected dependency is upgraded and verified by CI. The check fails on any advisory not listed here. This baseline is not a waiver or completion claim.",
+  "advisories": [
+    {
+      "id": "GHSA-jqcg-44mw-7w3h",
+      "package": "proxy-addr",
+      "severity": "critical",
+      "title": "proxy-addr vulnerable to IP spoofing via IPv4-mapped",
+      "patched": ">=2.0.8",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-pqg4-j6r4-53mv",
+      "package": "shell-quote",
+      "severity": "critical",
+      "title": "shell-quote: `quote()` command injection via a line",
+      "patched": ">=1.11.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-8r5x-fm3f-whwj",
+      "package": "handlebars",
+      "severity": "critical",
+      "title": "Handlebars: JavaScript Injection via AST Type",
+      "patched": ">=4.7.10",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-p8wg-vrv2-v86f",
+      "package": "handlebars",
+      "severity": "critical",
+      "title": "Handlebars: JavaScript Injection via Own Property",
+      "patched": ">=4.7.10",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-qw65-cvwx-89v3",
+      "package": "fast-uri",
+      "severity": "high",
+      "title": "fast-uri vulnerable to authority injection via an",
+      "patched": ">=3.1.7",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-58mr-gqgx-xq4g",
+      "package": "fast-uri",
+      "severity": "high",
+      "title": "fast-uri vulnerable to host confusion via an unclosed",
+      "patched": "(unknown)",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-qmv3-fv6v-rmhq",
+      "package": "electron",
+      "severity": "high",
+      "title": "Electron: Sandboxed preload code cache can be poisoned",
+      "patched": ">=43.5.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-rfgv-xxqx-mfg5",
+      "package": "undici",
+      "severity": "high",
+      "title": "undici vulnerable to Denial of Service via unrequested",
+      "patched": ">=7.29.1",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-w293-vg96-wgc3",
+      "package": "undici",
+      "severity": "high",
+      "title": "undici vulnerable to TLS certificate validation bypass",
+      "patched": ">=7.29.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-qhr7-859c-m2p7",
+      "package": "brace-expansion",
+      "severity": "high",
+      "title": "brace-expansion: DoS via uncontrolled recursion on",
+      "patched": ">=5.0.11",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-6j4f-fj2g-mc7p",
+      "package": "brace-expansion",
+      "severity": "high",
+      "title": "brace-expansion: DoS via uncontrolled recursion in",
+      "patched": ">=5.0.10",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-m9gg-hp2v-232j",
+      "package": "@grpc/grpc-js",
+      "severity": "high",
+      "title": "@grpc/grpc-js: In certain configurations,",
+      "patched": ">=1.14.5",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-68fv-2mgg-jv7q",
+      "package": "source-map-js",
+      "severity": "high",
+      "title": "source-map-js allows event-loop denial of service",
+      "patched": ">=1.2.2",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-w3vv-58gj-gw77",
+      "package": "nx",
+      "severity": "high",
+      "title": "Nx daemon and plugin worker sockets are accessible to",
+      "patched": ">=23.1.2",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-vc2v-76pw-4v95",
+      "package": "compression",
+      "severity": "high",
+      "title": "compression vulnerable to Denial of Service via memory",
+      "patched": ">=1.8.2",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-q3jh-wrc6-jgq8",
+      "package": "follow-redirects",
+      "severity": "high",
+      "title": "follow-redirects array-form headers bypass",
+      "patched": ">=1.16.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-8r9p-f939-6h3c",
+      "package": "follow-redirects",
+      "severity": "high",
+      "title": "follow-redirects sensitiveHeaders regex escaping can",
+      "patched": ">=1.16.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-587h-7wmj-h5pm",
+      "package": "vite",
+      "severity": "high",
+      "title": "launch-editor: `fs.existsSync()` existence check can",
+      "patched": ">=6.4.4",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-mrhx-c7xc-m3w5",
+      "package": "zod",
+      "severity": "high",
+      "title": "Zod can exhaust memory while validating oversized",
+      "patched": ">=4.6.6",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-jr5w-w6x2-84p9",
+      "package": "electron",
+      "severity": "high",
+      "title": "Electron: Mitigation for compromised eMudhra",
+      "patched": ">=43.8.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-27r3-jxmh-p828",
+      "package": "body-parser",
+      "severity": "high",
+      "title": "body-parser vulnerable to Denial of Service via",
+      "patched": ">=1.20.9",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-xjj6-f33q-929c",
+      "package": "undici",
+      "severity": "high",
+      "title": "undici vulnerable to Denial of Service via unhandled",
+      "patched": ">=7.30.1",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-4w7w-5xrc-9h26",
+      "package": "undici",
+      "severity": "high",
+      "title": "undici vulnerable to cache poisoning and cross-user",
+      "patched": ">=7.30.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-2m5v-pch6-74hx",
+      "package": "undici",
+      "severity": "high",
+      "title": "undici vulnerable to TLS certificate validation bypass",
+      "patched": ">=7.30.1",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-qrxm-fqhp-jwvm",
+      "package": "undici",
+      "severity": "high",
+      "title": "undici vulnerable to Denial of Service via TLS 1.2",
+      "patched": ">=7.30.1",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-3f7j-7jwc-fxfj",
+      "package": "systeminformation",
+      "severity": "high",
+      "title": "systeminformation vulnerable to Windows command",
+      "patched": ">=5.33.16",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-qr28-fpjm-wq7f",
+      "package": "decode-uri-component",
+      "severity": "high",
+      "title": "decode-uri-component vulnerable to denial of service",
+      "patched": ">=0.5.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-mrwp-f3q8-3g9p",
+      "package": "follow-redirects",
+      "severity": "high",
+      "title": "follow-redirects: Cross-realm sensitiveHeaders arrays",
+      "patched": ">=1.16.2",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-7wch-p9px-956x",
+      "package": "node-forge",
+      "severity": "high",
+      "title": "Forge: Regular expression denial of service in PEM",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-jc66-7q78-782g",
+      "package": "node-forge",
+      "severity": "high",
+      "title": "Forge: PKCS#12 MAC forgery and constant-key PBE via",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-8hrf-8g6f-7xwp",
+      "package": "node-forge",
+      "severity": "high",
+      "title": "Forge: Denial of service in TLS record processing via",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-hqq3-7jhf-c5jx",
+      "package": "node-forge",
+      "severity": "high",
+      "title": "Forge: Denial of service in TLS record processing via",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-5x38-2vff-x55p",
+      "package": "node-forge",
+      "severity": "high",
+      "title": "Forge: X.509 basicConstraints bypass in",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-rhr8-3pm8-cq29",
+      "package": "node-forge",
+      "severity": "high",
+      "title": "Forge: ASN.1 resource exhaustion via BIT STRING",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-6qrw-m8cv-hcxf",
+      "package": "node-forge",
+      "severity": "high",
+      "title": "Forge: RSA PKCS#1 v1.5 signature forgery via",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-2g46-22mc-6gwp",
+      "package": "node-forge",
+      "severity": "high",
+      "title": "node-forge: RSA PKCS#1 v1.5 signature forgery via",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-37g9-w4hg-h9qr",
+      "package": "ws",
+      "severity": "high",
+      "title": "ws: Memory exhaustion DoS via unbounded automatic pong",
+      "patched": ">=8.23.0",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-hvp5-3mrg-q5hg",
+      "package": "http-proxy-middleware",
+      "severity": "high",
+      "title": "http-proxy-middleware: Unauthenticated remote gateway",
+      "patched": ">=3.0.11",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-25mm-r35j-6hgm",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar UnpackSync never completes sync-stream",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-mhqm-9wj8-w7r4",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink containment bypass via nested",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-jmj2-9c5q-vw73",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink linkpath containment bypass via",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-hqgx-p3r3-2cfg",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: SymbolicLink extraction escapes the",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-gvrf-jx37-rjv5",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink linkpath escape check is lexical:",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-6wwr-g865-f46r",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Nested symlink target can escape node-tar",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-4pf9-5fpx-xmr6",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink target escapes the extraction",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-3wwj-8j6r-q339",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink containment bypass via chained",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-98v3-7xjr-fg83",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar async extraction deadlocks permanently when",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-wpwg-r92p-fjjh",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Incomplete NUL-byte truncation in ustar,",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-rgjp-p5j7-w36x",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar parses PAX extended headers by",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-qv2w-fc3h-pm27",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Archive framing differential from PAX size",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-mpg7-vg3p-wc3m",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Newline injection in PAX extended-header",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-ffhw-4r4q-5cwv",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Global PAX extended header injects",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-7c32-79xj-j3jp",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: A small archive exhausts memory or CPU",
+      "patched": ">=8.0.2",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-72fp-85cc-g945",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar crashes the process with an uncaught",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-ph3c-p786-j4rp",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Non-finite PAX size (Infinity) bypasses",
+      "patched": ">=7.5.24",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-xm6h-2993-3ch9",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar PathReservations.getDirs() quadratic memory",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-9hmx-4f52-v64x",
+      "package": "tar",
+      "severity": "high",
+      "title": "node-tar: Decompression within the ratio limit is",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-3wwx-pv8p-q78v",
+      "package": "undici",
+      "severity": "moderate",
+      "title": "undici vulnerable to Denial of Service via unhandled",
+      "patched": ">=7.29.1",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-pmjh-fq2x-6v4x",
+      "package": "undici",
+      "severity": "moderate",
+      "title": "undici vulnerable to Denial of Service via orphaned",
+      "patched": ">=7.29.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-3xpg-4rpp-hhhm",
+      "package": "undici",
+      "severity": "moderate",
+      "title": "undici vulnerable to Denial of Service via unbounded",
+      "patched": ">=7.29.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-2jfj-6hjv-fm6j",
+      "package": "undici",
+      "severity": "moderate",
+      "title": "undici vulnerable to cross-user cookie disclosure via",
+      "patched": ">=7.29.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-rx4f-c7p8-82vq",
+      "package": "undici",
+      "severity": "moderate",
+      "title": "undici vulnerable to Denial of Service via",
+      "patched": ">=7.29.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-hrr3-gc8f-f4qj",
+      "package": "fast-uri",
+      "severity": "moderate",
+      "title": "fast-uri vulnerable to inconsistent host case",
+      "patched": ">=3.1.8",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-q2hr-2g5m-vwhr",
+      "package": "brace-expansion",
+      "severity": "moderate",
+      "title": "brace-expansion: Quadratic-time expansion of the",
+      "patched": ">=5.0.12",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-hrvq-x7jp-36xv",
+      "package": "nx",
+      "severity": "moderate",
+      "title": "Nx: Path traversal in nx migrate package-migrations",
+      "patched": ">=23.2.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-xw65-4hp5-5hc7",
+      "package": "handlebars",
+      "severity": "moderate",
+      "title": "Handlebars: JavaScript Injection via Unsafe Inline",
+      "patched": ">=4.7.10",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-698v-4r3x-3vcv",
+      "package": "vite",
+      "severity": "moderate",
+      "title": "launch-editor: escapeCmdArgs() omits % escaping on",
+      "patched": ">=6.4.4",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-r825-w8mm-5pxw",
+      "package": "vite",
+      "severity": "moderate",
+      "title": "launch-editor: Editor CLI flag misinterpretation",
+      "patched": ">=6.4.4",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-rq7h-c2jc-7f22",
+      "package": "vite",
+      "severity": "moderate",
+      "title": "Vite: Files outside `server.fs.allow` could be served",
+      "patched": ">=6.4.4",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-vfpm-58rq-9qcg",
+      "package": "vite",
+      "severity": "moderate",
+      "title": "Vite: First 4 bytes of files outside of `server.fs`",
+      "patched": ">=8.2.4",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-fw47-9c62-h3vw",
+      "package": "electron",
+      "severity": "moderate",
+      "title": "Electron: HID and USB permission checks can be",
+      "patched": ">=43.7.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-2p8c-gr87-2676",
+      "package": "electron",
+      "severity": "moderate",
+      "title": "Electron: SameSite cookie restrictions are not applied",
+      "patched": ">=43.7.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-x562-297c-g43g",
+      "package": "electron",
+      "severity": "moderate",
+      "title": "Electron: Pointer lock permission requests can be",
+      "patched": ">=43.7.6",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-997q-gvvc-jwmx",
+      "package": "electron",
+      "severity": "moderate",
+      "title": "Electron: openExternal permission requests can be",
+      "patched": ">=43.7.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-4qv8-2p9j-2685",
+      "package": "undici",
+      "severity": "moderate",
+      "title": "undici vulnerable to Denial of Service via unbounded",
+      "patched": ">=7.30.1",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-f72v-6w45-q472",
+      "package": "undici",
+      "severity": "moderate",
+      "title": "undici vulnerable to Subresource Integrity bypass via",
+      "patched": ">=7.30.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-w74x-v6f9-j3xg",
+      "package": "fast-uri",
+      "severity": "moderate",
+      "title": "fast-uri vulnerable to URI scheme spoofing via",
+      "patched": ">=3.1.9",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-wjr9-j795-jxcr",
+      "package": "fast-uri",
+      "severity": "moderate",
+      "title": "fast-uri vulnerable to host confusion via unchecked",
+      "patched": ">=3.1.9",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-rj75-hqrm-r3gf",
+      "package": "postcss-selector-parser",
+      "severity": "moderate",
+      "title": "PostCSS: Quadratic complexity in flat selector parsing",
+      "patched": ">=7.1.6",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-9fm3-97px-rjf6",
+      "package": "undici",
+      "severity": "moderate",
+      "title": "undici WebSocket client vulnerable to Denial of",
+      "patched": ">=7.30.1",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-55wc-3pg8-jfw6",
+      "package": "undici",
+      "severity": "moderate",
+      "title": "undici vulnerable to Denial of Service via unhandled",
+      "patched": ">=7.30.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-7648-jmwf-vw7j",
+      "package": "systeminformation",
+      "severity": "moderate",
+      "title": "systeminformation has prototype pollution in",
+      "patched": ">=5.33.13",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-6wvx-3r32-xmcg",
+      "package": "node-forge",
+      "severity": "moderate",
+      "title": "Forge: Prototype Pollution in forge.http cookie",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-525v-9gp9-w22h",
+      "package": "node-forge",
+      "severity": "moderate",
+      "title": "Forge: TLS client crash when the server sends no",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-5cwg-6vw7-rj6p",
+      "package": "node-forge",
+      "severity": "moderate",
+      "title": "Forge: AES-GCM authentication bypass via unvalidated",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-g3hv-75wg-m249",
+      "package": "minimatch",
+      "severity": "moderate",
+      "title": "minimatch has potential denial of service via",
+      "patched": ">=11.0.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-h46v-rmh6-fq4f",
+      "package": "node-forge",
+      "severity": "moderate",
+      "title": "Forge: X.509 pathLenConstraint not enforced by",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-w4xr-hqv8-ch44",
+      "package": "node-forge",
+      "severity": "moderate",
+      "title": "Forge: TLS client crash on an unsupported ServerHello",
+      "patched": ">=1.4.3",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-j8rw-jp99-435v",
+      "package": "node-forge",
+      "severity": "moderate",
+      "title": "Forge: TLS client crash on a handshake record received",
+      "patched": ">=1.4.3",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-3g3m-2fjr-6pw4",
+      "package": "glob",
+      "severity": "moderate",
+      "title": "Glob: AbortSignal cancellation bypass allows",
+      "patched": ">=13.0.7",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-6cv4-p8m7-4r25",
+      "package": "node-forge",
+      "severity": "moderate",
+      "title": "Forge: ReDoS in forge.http response header and cookie",
+      "patched": ">=1.4.3",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-qxr8-q827-836c",
+      "package": "glob",
+      "severity": "moderate",
+      "title": "Glob : `ignore` patterns lack the braceExpandMax limit",
+      "patched": ">=14.0.6",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-vp89-2qrg-8fwc",
+      "package": "http-proxy-middleware",
+      "severity": "moderate",
+      "title": "http-proxy-middleware smuggles a second request when",
+      "patched": ">=3.0.10",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-c859-jr93-m5j4",
+      "package": "minimatch",
+      "severity": "moderate",
+      "title": "minimatch: minimatch.escape() output matches more or",
+      "patched": ">=11.0.8",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-p96f-8xj2-g85p",
+      "package": "tar",
+      "severity": "moderate",
+      "title": "node-tar: ReadEntry pending PAX size reapplication",
+      "patched": ">=8.0.0",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-r53p-7pc4-xj5r",
+      "package": "undici",
+      "severity": "low",
+      "title": "undici vulnerable to downstream response splitting via",
+      "patched": ">=7.29.1",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-2gqq-gqf2-x968",
+      "package": "undici",
+      "severity": "low",
+      "title": "undici vulnerable to response truncation via oversized",
+      "patched": ">=7.29.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-8436-99hf-9mmv",
+      "package": "undici",
+      "severity": "low",
+      "title": "undici vulnerable to caching and replay of unsafe HTTP",
+      "patched": ">=7.29.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-f596-whhp-79r4",
+      "package": "@grpc/grpc-js",
+      "severity": "low",
+      "title": "@grpc/grpc-js: The server transmits some error",
+      "patched": ">=1.14.5",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-9jrq-w75r-8gcw",
+      "package": "vite",
+      "severity": "low",
+      "title": "Vite: Cross origin script execution through Vite",
+      "patched": ">=6.4.4",
+      "instances": 2
+    },
+    {
+      "id": "GHSA-98mx-cjp9-gchm",
+      "package": "electron",
+      "severity": "low",
+      "title": "Electron: Extension tabs.query returns tab URLs and",
+      "patched": ">=43.5.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-3qxv-5xgr-q7w9",
+      "package": "electron",
+      "severity": "low",
+      "title": "Electron: Frame subscription trusts GPU-supplied frame",
+      "patched": ">=43.7.3",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-h3v5-h239-pg29",
+      "package": "electron",
+      "severity": "low",
+      "title": "Electron: Off-screen rendering on macOS trusts",
+      "patched": ">=43.7.3",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-xhq7-xmqj-769h",
+      "package": "fast-uri",
+      "severity": "low",
+      "title": "fast-uri vulnerable to improper path equivalence in",
+      "patched": ">=3.1.9",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-333x-w4r6-6crp",
+      "package": "fast-uri",
+      "severity": "low",
+      "title": "fast-uri vulnerable to scheme injection via an",
+      "patched": ">=3.1.9",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-4vjg-vx72-qq4g",
+      "package": "systeminformation",
+      "severity": "low",
+      "title": "systeminformation has path traversal in Linux",
+      "patched": ">=5.33.14",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-4642-5mcj-2rqw",
+      "package": "node-forge",
+      "severity": "low",
+      "title": "Forge: ASN.1 OID first arc truncation in asn1.oidToDer",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-h6cr-wjv9-3cpp",
+      "package": "node-forge",
+      "severity": "low",
+      "title": "Forge: Denial of Service via infinite loop in",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-4487-j8r4-4g2f",
+      "package": "node-forge",
+      "severity": "low",
+      "title": "Forge: verifyCertificateChain() removes trusted CA",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-9wg5-mj3p-v49q",
+      "package": "node-forge",
+      "severity": "low",
+      "title": "Forge: Certificate signature verified with the",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-2vgq-wchc-25w7",
+      "package": "node-forge",
+      "severity": "low",
+      "title": "Forge: Incomplete PKCS#7 padding validation in AES/DES",
+      "patched": ">=1.4.1",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-6889-vf6x-f3g5",
+      "package": "node-forge",
+      "severity": "low",
+      "title": "Forge: Ed25519 signature verification accepts",
+      "patched": ">=1.4.3",
+      "instances": 1
+    },
+    {
+      "id": "GHSA-w73w-hhm4-q25p",
+      "package": "node-forge",
+      "severity": "low",
+      "title": "Forge: RSA multi-prime private keys are read as",
+      "patched": ">=1.4.4",
+      "instances": 1
+    }
+  ]
+}
