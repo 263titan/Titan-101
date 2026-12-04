@@ -3,6 +3,9 @@
   "version": "0.1.1",
   "private": true,
   "description": "Titan Production Suite — The Next-Gen All-in-One Production Platform",
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "clean": "pnpm -r --if-present exec rimraf dist .turbo build || true; cargo clean || true",
     "fresh": "pnpm clean || true; rimraf node_modules pnpm-lock.yaml || true; pnpm install",

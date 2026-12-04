@@ -5,7 +5,11 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-ort = "2.0.0-rc.9"
+# Link ONNX Runtime statically; avoid ort-sys copy-dylibs, which assumes
+# target examples/deps directories exist and fails on clean Windows runners.
+# CPU inference remains available; package optional execution-provider DLLs
+# explicitly if a GPU provider is enabled in this engine.
+ort = { version = "2.0.0-rc.9", default-features = false, features = ["api-27", "download-binaries", "ndarray", "std", "tls-native", "tracing"] }
 serde = { workspace = true }
 
 [lints]
