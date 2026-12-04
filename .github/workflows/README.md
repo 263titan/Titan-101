@@ -2,7 +2,7 @@
 
 ## GitHub-hosted runner model
 
-All automated workflows use ephemeral GitHub-hosted runners; no workflow
+All automated workflows use Node.js 24 and ephemeral GitHub-hosted runners; no workflow
 requires a private or self-hosted runner. Use the runner OS that matches the
 build target: Windows for MSVC/Electron packaging and Linux for audits,
 performance checks, mobile EAS orchestration, and publishing.
